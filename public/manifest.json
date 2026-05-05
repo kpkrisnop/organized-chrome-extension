@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Organized",
+  "version": "1.0.0",
+  "description": "Local-first bookmark manager — your personal New Tab page.",
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "permissions": [
+    "tabs",
+    "storage"
+  ]
+}

@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Affinity / design files
+*.af
+
+# Data & planning docs
+organized.json
+MASTER_PLAN.md
+
+# Local env
+.env
+.env.local
