@@ -24,12 +24,29 @@ Tick a step in the same pull request that finishes it.
 ## Working together
 
 - Branch from `main`, named `v2/<step>-<word>`, for example `v2/3-add-and-sort`. Never push to `main`.
-- Every pull request: what changed, how it was checked, and a screenshot in light and dark for anything visible. `npm test` and `npm run build` pass.
+- Every pull request: what changed and how it was checked. `npm test` and `npm run build` pass.
+- **Proof KP can check by eye:** anything visible gets screenshots in light and dark, before and after, in the pull request's **Artifacts** tab. See below.
 - KP reviews and merges. Start the next step from the new `main`.
 - Something here is wrong, unclear or harder than it looks: ask in the pull request before building something else.
 - Do not add features that are not in this file. Write ideas in the pull request.
 - **This repo is public.** No real bookmarks, keys, tokens, home addresses or private screenshots in commits, pull requests or test data. `organized.json` is ignored by git for this reason.
 - Try the extension in a **separate Chrome profile**, with a Notion database made for testing. Never with KP's boards.
+
+### Proof in the Artifacts tab
+
+KP reviews by looking at pictures, not by reading the diff. Pull request artifacts are a GitHub preview: each person turns them on under **profile picture > Feature preview > Pull request artifacts**.
+
+1. Once: `gh extension install github/gh-pr-artifact`
+2. Take real screenshots of the built extension, with sample data only. Look at each one before publishing: this repo is public.
+3. Write `proof.md` outside the repo: one line per thing KP must check, with its picture under it. Say plainly what was not checked.
+4. Publish it, and publish again under the same name after every change that makes it out of date:
+
+```bash
+gh pr-artifact publish <number> --name proof --body-file proof.md \
+  --attach ./before.png --attach ./after.png
+```
+
+Put the link to the artifact in the pull request's description. If publishing fails, add the screenshots to the description instead. A cloud session may be able to do neither: then say so in the description and list what to look at. KP's Claude takes the screenshots and publishes them before the merge.
 
 ## Rules that protect people's links
 
