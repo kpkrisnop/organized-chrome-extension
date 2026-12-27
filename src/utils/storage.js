@@ -1,5 +1,8 @@
+import { withDefaults } from './settings'
+
 const LISTS_KEY = 'organized_lists'
-const THEME_KEY = 'organized_theme'
+export const THEME_KEY = 'organized_theme'
+export const SETTINGS_KEY = 'organized_settings'
 const BACKUP_KEY = 'organized_backup'
 const BOARDS_KEY = 'organized_boards'
 const ACTIVE_KEY = 'organized_active_board'
@@ -140,7 +143,14 @@ export async function loadOverview(boards) {
 export const touchesOverview = (changes) =>
   Object.keys(changes).some((k) => k === KEYS_KEY || /^organized_(lists|notion|notion_status)(:|$)/.test(k))
 
-/* ── Theme ── */
+/* ── Settings of this computer ── */
+
+export const loadSettings = async () => withDefaults(await read(SETTINGS_KEY))
+/** Only what changes is written, so a default can still change in a later version. */
+export const updateSettings = (changes) =>
+  navigator.locks.request('organized-settings', async () => store({ [SETTINGS_KEY]: { ...(await read(SETTINGS_KEY)), ...changes } }))
+
+/* ── Theme: light, dark or system ── */
 
 export const loadTheme = async () => (await read(THEME_KEY)) ?? 'light'
 export const saveTheme = (theme) => store({ [THEME_KEY]: theme })

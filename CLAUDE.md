@@ -60,7 +60,9 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - Only the open board syncs by itself. Whatever changes another one (connect, import) calls `onSync(id)`.
 - Any board can be deleted except the last one, also `MAIN`, so never assume that `MAIN` exists: fall back to the first board of the list. `MAIN` keeps its old storage key.
 - `saveConnection` clears the base in the same write. Changing a connection is a new `conn` id.
-- A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work.
+- A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work. With `setting` (and `options` for a choice) it gets its control by itself, also in the search results.
+- `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`. Both show at once in every open tab.
+- Card layout and size are `data-layout` and `data-size` on the board, and CSS variables (`--card-*`). Compact and Medium are the look of 1.1.0.
 
 ## Development Commands
 
@@ -68,7 +70,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Import check + order of collections + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + order of collections + settings + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from `~/Documents/KP/organized_chrome_extension`, not from `dist/`. An unpacked extension's id, and so its data, follows its folder path: update that folder in place and press Reload. **Never Remove it or load it from another path**; the boards would be gone.
@@ -79,8 +81,10 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `settingsParts`
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
+- `src/utils/settings.js` — the settings of this computer and their defaults
+- `src/utils/tabs.js` — `openLink`: new tab, this tab, or the tab that already shows the page
 - `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
 - `public/manifest.json` — MV3 manifest
 

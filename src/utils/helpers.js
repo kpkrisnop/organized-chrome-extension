@@ -12,6 +12,11 @@ export function getFaviconUrl(url) {
   }
 }
 
+/** The website of a link, as it is shown: without `www.` */
+export function getHost(url) {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' }
+}
+
 /** A link as it is typed or pasted: `example.com` works too. */
 export function makeCard(link, title = '') {
   const typed = link.trim()

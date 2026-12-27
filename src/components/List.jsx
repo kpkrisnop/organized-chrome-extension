@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useDroppable } from '@dnd-kit/core'
-import { useSortable, SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
+import { useSortable, SortableContext, rectSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import Icon from './Icon'
@@ -8,7 +8,7 @@ import Menu from './Menu'
 import { makeCard } from '../utils/helpers'
 
 /** isLine: only the header, while a collection is dragged. */
-export default function List({ list, isLine, isNew, onInsertBefore, onRename, onMove, onDelete, onCardAdd, onCardEdit, onCardDelete }) {
+export default function List({ list, layout, isLine, isNew, onInsertBefore, onRename, onMove, onDelete, onCardAdd, onCardOpen, onCardEdit, onCardDelete }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(list.title)
   const [isAddingCard, setIsAddingCard] = useState(false)
@@ -130,10 +130,10 @@ export default function List({ list, isLine, isNew, onInsertBefore, onRename, on
       </div>
 
       {/* Cards */}
-      {!isLine && <SortableContext items={cardIds} strategy={rectSortingStrategy}>
+      {!isLine && <SortableContext items={cardIds} strategy={layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
-            <Card key={card.id} card={card} listId={list.id} onDelete={handleDeleteCard} onEdit={onCardEdit} />
+            <Card key={card.id} card={card} listId={list.id} onOpen={onCardOpen} onDelete={handleDeleteCard} onEdit={onCardEdit} />
           ))}
 
           {/* Inline new card input */}

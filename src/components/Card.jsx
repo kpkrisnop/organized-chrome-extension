@@ -1,9 +1,9 @@
 import { useState, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { getFaviconUrl } from "../utils/helpers";
+import { getFaviconUrl, getHost } from "../utils/helpers";
 
-export default function Card({ card, listId, onDelete, onEdit }) {
+export default function Card({ card, listId, onOpen, onDelete, onEdit }) {
   const {
     attributes,
     listeners,
@@ -23,19 +23,18 @@ export default function Card({ card, listId, onDelete, onEdit }) {
   const opened = useRef({}); // what the dialog showed first: only what was changed in it is saved
   const hoverTimer = useRef(null);
 
+  const name = card.customTitle || card.title || card.url;
+
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
   };
 
   function handleLinkClick(e) {
-    e.preventDefault();
     e.stopPropagation();
-    if (typeof chrome !== "undefined" && chrome.tabs) {
-      chrome.tabs.create({ url: card.url });
-    } else {
-      window.open(card.url, "_blank");
-    }
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // Chrome opens it in a new tab or window
+    e.preventDefault();
+    onOpen(card.url);
   }
 
   function handleActionClick(e) {
@@ -92,17 +91,20 @@ export default function Card({ card, listId, onDelete, onEdit }) {
             e.target.style.display = "none";
           }}
         />
-        <a
-          href={card.url}
-          className="card-link"
-          title={card.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={handleLinkClick}
-          draggable={false}
-        >
-          {card.customTitle || card.title || card.url}
-        </a>
+        <div className="card-text">
+          <a
+            href={card.url}
+            className="card-link"
+            title={`${name}\n${card.url}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            draggable={false}
+          >
+            {name}
+          </a>
+          <span className="card-host">{getHost(card.url)}</span>
+        </div>
         <button
           className={`card-action${isEditMode ? " card-action--edit" : ""}`}
           onClick={handleActionClick}

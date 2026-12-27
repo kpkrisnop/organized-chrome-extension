@@ -3,6 +3,7 @@ import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage
 import BoardsPane from './BoardsPane'
 import Dialog from './Dialog'
 import KeysPane from './KeysPane'
+import SettingControl from './SettingControl'
 import Icon from './Icon'
 
 const COMMAND = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -10,9 +11,11 @@ const COMMAND = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const TOPICS = {
   boards: { title: 'Boards', icon: 'board', about: 'Boards live on this computer. Connect one to a Notion database if you want it synced.' },
   keys: { title: 'Notion keys', icon: 'key', about: 'API keys, kept apart from boards. Several boards can use one key.' },
+  look: { title: 'Appearance', icon: 'look', about: 'How your boards look on this computer.' },
+  links: { title: 'Links and tabs', icon: 'open', about: 'What happens when you click a link.' },
   shortcuts: { title: 'Shortcuts', icon: 'keyboard', about: 'Work without the mouse.' },
 }
-const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This computer', ['shortcuts']]]
+const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This computer', ['look', 'links', 'shortcuts']]]
 
 /* What the search finds. A setting is added here in the step that makes it work. */
 const ENTRIES = [
@@ -20,11 +23,27 @@ const ENTRIES = [
   { topic: 'boards', name: 'Connect a board to Notion', about: 'Choose a key and a database, sync now, or disconnect' },
   { topic: 'boards', name: 'Import and export', about: 'Inside each board, as a JSON file' },
   { topic: 'keys', name: 'Add, rename, replace or remove an API key', about: 'Notion keys (tokens), kept in this browser' },
+  {
+    topic: 'look', name: 'Theme', about: 'System follows this computer', setting: 'theme',
+    options: [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']],
+  },
+  {
+    topic: 'look', name: 'Card layout', about: 'How the links in a collection are shown', setting: 'layout', hasPictures: true,
+    options: [['compact', 'Compact'], ['cards', 'Cards'], ['list', 'List'], ['icons', 'Icons']],
+  },
+  {
+    topic: 'look', name: 'Card size', about: 'Width and text size of every card', setting: 'size',
+    options: [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']],
+  },
+  { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
+  { topic: 'links', name: 'Open links in', about: 'Where a click on a link opens it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
+  { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },
   { topic: 'shortcuts', name: 'Settings', about: 'Opens this window', keys: [COMMAND, ','] },
 ]
 
 const matches = (query, entry) => {
-  const text = `${TOPICS[entry.topic].title} ${entry.name} ${entry.about}`.toLowerCase()
+  const options = entry.options?.map(([, label]) => label).join(' ') ?? ''
+  const text = `${TOPICS[entry.topic].title} ${entry.name} ${entry.about} ${options}`.toLowerCase()
   return query.toLowerCase().split(/\s+/).every((word) => text.includes(word))
 }
 
@@ -45,8 +64,8 @@ function useOverview(boards) {
   return overview
 }
 
-/** view: { topic, boardId, keyId, isNew }: the topic, and what is unfolded in it. */
-export default function Settings({ view, onView, onClose, boards, progress, ...actions }) {
+/** view: { topic, boardId, keyId, isNew }: the topic, and what is unfolded in it. values: the settings by name, with the theme. */
+export default function Settings({ view, onView, onClose, values, onChange, boards, progress, ...actions }) {
   const [query, setQuery] = useState('')
   const overview = useOverview(boards)
   const topic = TOPICS[view.topic]
@@ -60,6 +79,8 @@ export default function Settings({ view, onView, onClose, boards, progress, ...a
     setQuery('')
     onView(next)
   }
+
+  const control = (entry) => entry.setting && <SettingControl entry={entry} value={values[entry.setting]} onChange={onChange} />
 
   const found = query.trim() && ENTRIES.filter((entry) => matches(query.trim(), entry))
 
@@ -100,7 +121,8 @@ export default function Settings({ view, onView, onClose, boards, progress, ...a
               {!found.length && <p className="settings-about">No setting matches.</p>}
               {found.map((entry) => (
                 <Row key={entry.name} entry={entry}>
-                  {!entry.keys && <button className="btn" onClick={() => go({ topic: entry.topic })}>Open {TOPICS[entry.topic].title}</button>}
+                  {control(entry)}
+                  {!entry.keys && !entry.setting && <button className="btn" onClick={() => go({ topic: entry.topic })}>Open {TOPICS[entry.topic].title}</button>}
                 </Row>
               ))}
             </>
@@ -110,7 +132,9 @@ export default function Settings({ view, onView, onClose, boards, progress, ...a
               <p className="settings-about">{topic.about}</p>
               {view.topic === 'boards' && overview && <BoardsPane overview={overview} progress={progress} view={view} onView={onView} {...actions} />}
               {view.topic === 'keys' && overview && <KeysPane overview={overview} view={view} onView={onView} onSync={actions.onSync} />}
-              {view.topic === 'shortcuts' && ENTRIES.filter((entry) => entry.keys).map((entry) => <Row key={entry.name} entry={entry} />)}
+              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys)).map((entry) => (
+                <Row key={entry.name} entry={entry}>{control(entry)}</Row>
+              ))}
             </>
           )}
         </div>
@@ -122,7 +146,7 @@ export default function Settings({ view, onView, onClose, boards, progress, ...a
 
 function Row({ entry, children }) {
   return (
-    <div className="settings-row">
+    <div className={`settings-row${entry.hasPictures ? ' settings-row--tall' : ''}`}>
       <div>
         <b>{entry.name}</b>
         <small>{entry.about}</small>
