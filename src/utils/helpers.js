@@ -32,17 +32,21 @@ export function parseOrganizedFile(file) {
   })
 }
 
+const text = (value) => (value && typeof value !== 'object' ? String(value) : '')
+const icon = (value) => (/^(data:image\/|https?:)/.test(text(value)) ? { favIconUrl: value } : {})
+
 export function normalizeImportedData(data) {
   if (!data || !Array.isArray(data.lists)) return []
   return data.lists.map((list) => ({
     id: generateId(),
-    title: list.title || 'Untitled',
+    title: text(list.title) || 'Untitled',
     cards: (list.cards || []).map((card) => ({
       id: generateId(),
-      title: card.title || '',
-      url: card.url || '',
-      customTitle: card.customTitle || card.title || '',
-      customDescription: card.customDescription || '',
+      title: text(card.title),
+      url: text(card.url),
+      customTitle: text(card.customTitle) || text(card.title),
+      customDescription: text(card.customDescription),
+      ...icon(card.favIconUrl),
     })),
   }))
 }

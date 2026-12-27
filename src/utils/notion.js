@@ -6,6 +6,7 @@ const VERSION = '2025-09-03'
 const GAP_MS = 340 // Notion allows about 3 requests per second per key
 const TIMEOUT_MS = 45_000
 const TRIES = 4
+const MAX_WAIT_MS = 60_000 // a longer wait is left to a later sync: this one holds the lock of the board
 
 const TITLE_COLUMN = 'Name'
 const COLUMNS = { URL: 'url', Collection: 'select', Description: 'rich_text', Order: 'number' }
@@ -59,13 +60,14 @@ export async function request(token, method, path, body) {
       if (res.ok) return await res.json()
       const info = await res.json().catch(() => ({}))
       error = new NotionError(res.status, info.code ?? 'error', info.message ?? res.statusText)
+      error.saved = info.additional_data?.committed_resource_id // a 503 can come after the row was made
       wait = Number(res.headers.get('Retry-After')) * 1000 || wait
     } catch (e) {
       error = new NotionError(0, 'network', String(e))
     }
     const nothingDone = [409, 429, 529].includes(error.status)
     const again = nothingDone || (isRead && (error.status === 0 || error.status >= 500))
-    if (!again || attempt >= TRIES) throw error
+    if (!again || attempt >= TRIES || wait > MAX_WAIT_MS) throw error
     await sleep(wait)
   }
 }
@@ -140,6 +142,7 @@ export async function readSource(token, dataSourceId) {
   }
   return {
     name: plain(ds.title) || '(untitled)',
+    descColumn: ds.properties.Description.id,
     title: Object.keys(ds.properties).find((p) => ds.properties[p].type === 'title'),
     options: (ds.properties.Collection.select?.options ?? []).map((o) => o.name),
   }
@@ -202,8 +205,16 @@ function cells(row, titleColumn) {
   return out
 }
 
-export const createRow = async (token, dataSourceId, titleColumn, row) =>
-  (await request(token, 'POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties: cells(row, titleColumn) })).id
+export async function createRow(token, dataSourceId, titleColumn, row) {
+  try {
+    return (await request(token, 'POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties: cells(row, titleColumn) })).id
+  } catch (e) {
+    if (e.saved) return e.saved
+    throw e
+  }
+}
 export const updateRow = (token, pageId, titleColumn, changes) =>
   request(token, 'PATCH', `/pages/${pageId}`, { properties: cells(changes, titleColumn) })
+/** Undo of trashRow: the same row, with whatever the user keeps in other columns. */
+export const restoreRow = (token, pageId) => request(token, 'PATCH', `/pages/${pageId}`, { in_trash: false })
 export const trashRow = (token, pageId) => request(token, 'PATCH', `/pages/${pageId}`, { in_trash: true })

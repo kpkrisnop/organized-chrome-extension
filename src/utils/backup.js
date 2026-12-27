@@ -61,9 +61,18 @@ async function describeError(res) {
   return body.message || `GitHub returned ${res.status}.`
 }
 
+/* What git calls this content. Files over 1 MB come back without their content, but always with this. */
+async function blobSha(base64) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+  const blob = new Blob([`blob ${bytes.length}\0`, bytes])
+  const hash = await crypto.subtle.digest('SHA-1', await blob.arrayBuffer())
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 function request(path, token, options = {}) {
   return fetch(`${API}${path}`, {
     ...options,
+    cache: 'no-store', // GitHub allows a minute of caching: an old sha is refused, old content looks "up to date"
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
@@ -83,16 +92,15 @@ export async function pushBackup(lists, config) {
   const content = encodeBase64(JSON.stringify({ version: 3, lists }, null, 2))
   const url = `/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`
 
-  // Fetch the existing file: we need its sha to update, and its content to
-  // avoid committing an identical file every single day.
+  // Fetch the existing file's sha: needed to update it, and to avoid
+  // committing an identical file every single day.
   const existing = await request(url, config.token)
   let sha
   if (existing.ok) {
-    const file = await existing.json()
-    if (file.content?.replace(/\s/g, '') === content) return { skipped: true }
-    sha = file.sha
+    sha = (await existing.json()).sha
+    if (sha === await blobSha(content)) return { skipped: true }
   } else if (existing.status !== 404) {
-    throw new Error(await describeError(existing))
+    throw Object.assign(new Error(await describeError(existing)), { status: existing.status })
   } // 404 = first backup, no sha to send
 
   const res = await request(url, config.token, {
@@ -103,9 +111,12 @@ export async function pushBackup(lists, config) {
       ...(sha && { sha }),
     }),
   })
-  if (!res.ok) throw new Error(await describeError(res))
+  if (!res.ok) throw Object.assign(new Error(await describeError(res)), { status: res.status })
   return { skipped: false }
 }
+
+/** The outcome of a push says nothing about another repo, path or token. */
+export const sameTarget = (a, b) => ['repo', 'path', 'token'].every((k) => a[k] === b[k])
 
 /** The first board keeps the configured file, every other board gets its own next to it. */
 export function configForBoard(config, boardId) {
@@ -114,15 +125,28 @@ export function configForBoard(config, boardId) {
   return { ...config, path: `${path.replace(/\.json$/, '')}-${boardId}.json` }
 }
 
-/** Returns an updated config if it did something, otherwise the same object. */
-export async function maybeBackup(lists, config, boardId = 'main') {
-  if (!shouldRun(config)) return config
+/**
+ * boards: [{ id, lists }], all of them: a backup counts as done only when every board is in it.
+ * Returns what to change in the config, and whether every file was up to date already.
+ */
+export async function backupBoards(boards, config) {
   const now = Date.now()
-  try {
-    await pushBackup(lists, configForBoard(config, boardId))
-    return { ...config, lastRun: now, lastAttempt: now, lastError: '' }
-  } catch (e) {
-    // lastRun is left alone so the next attempt still counts as overdue.
-    return { ...config, lastAttempt: now, lastError: e.message }
+  let lastError = ''
+  let skipped = true
+  let reached = false
+  let refused = false
+  for (const { id, lists } of boards) {
+    if (!lists) continue // nothing was ever stored: do not put an empty file over a good one
+    const target = configForBoard(config, id)
+    try {
+      if (!(await pushBackup(lists, target)).skipped) skipped = false
+      reached = true
+    } catch (e) {
+      refused ||= [401, 403, 429].includes(e.status)
+      lastError ||= id === 'main' ? e.message : `${target.path}: ${e.message}`
+    }
   }
+  // lastAttempt 0: the token works, so one bad file does not make the others wait.
+  // On failure lastRun is left alone so the next attempt still counts as overdue.
+  return { skipped, outcome: { lastAttempt: reached && !refused ? 0 : now, lastError, ...(!lastError && { lastRun: now }) } }
 }

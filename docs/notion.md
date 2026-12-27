@@ -28,11 +28,15 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 ## Rules
 
 - **When:** when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit.
-- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Organized wins.
+- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Organized wins. The order: Notion wins.
+- **The same link added on two computers:** it becomes one if name and note agree. Otherwise both stay.
 - **Deleted on one side, edited on the other:** the edit wins and the link stays.
+- **Typing in Notion during a sync:** each row is looked at again just before it is changed or trashed, and what was typed is merged first.
+- **Undo** brings the same row back from the Notion trash, with your own columns.
+- **A full workspace:** edits are still sent. If more than half of the board was replaced, the old rows stay until there is room.
 - **Deleting** moves the row to the Notion trash, and trashing a row removes the link here.
 - **More than half of a board (and more than 10 links) removed at once:** Organized asks before it trashes the rows.
-- **Notion cannot be read, the database is in the trash, or every row is gone:** nothing is removed here.
+- **Notion cannot be read, the database is in the trash, or every row is gone:** nothing is removed here. That includes the only link of a board: if it was removed on purpose, disconnect and connect again.
 - **Emptied Name, URL or Collection** in Notion is filled in again. An emptied Description is taken over.
 - **Import** into a connected board changes Notion too. The same link in the same collection keeps its row.
 
@@ -41,6 +45,7 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 - The order of the collections and empty collections are not in Notion. Each computer keeps its own.
 - When the last link of a collection is moved or removed in Notion, the collection disappears here.
 - Commas in a collection name become spaces in Notion. Names that differ only by case are one collection there.
-- A link over 2000 characters is left empty in Notion.
+- A link over 2000 characters, or one other computers would refuse (`javascript:`, `data:`), is left empty in Notion. If the row had a link before, Notion keeps the old one.
+- A title over 2000 or a note over 50,000 characters is cut in Notion and on other computers.
 - A free Notion workspace with two or more members has a limited number of blocks, and each row is one.
 - The key is stored unencrypted in this browser profile and is sent only to api.notion.com.

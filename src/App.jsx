@@ -19,13 +19,13 @@ import BackupSettings from './components/BackupSettings'
 import BoardSettings from './components/BoardSettings'
 import { getFaviconUrl, generateId } from './utils/helpers'
 import {
-  MAIN, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBackup, loadBoards, loadConnection, loadLists,
+  MAIN, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadAllLists, loadBackup, loadBoards, loadConnection, loadLists,
   loadStatus, loadTheme, onStorageChange, saveActiveBoard, saveBackup, saveTheme, statusKey, updateBoards, updateLists,
 } from './utils/storage'
 import {
   addCard, addList, editCard, moveCard, moveList, removeCard, removeList, renameList, restoreCard,
 } from './utils/boardEdits'
-import { DEFAULT_BACKUP, maybeBackup, isStale } from './utils/backup'
+import { DEFAULT_BACKUP, backupBoards, isStale, sameTarget, shouldRun } from './utils/backup'
 import { syncBoard } from './utils/sync'
 import './styles/global.css'
 
@@ -70,6 +70,7 @@ export default function App() {
   }, [])
 
   async function openBoard(id) {
+    if (boardRef.current && boardRef.current !== id) sync(boardRef.current) // edits that still waited for the debounce
     boardRef.current = id
     unsaved.current = { edits: 0 }
     setBoardId(id)
@@ -138,14 +139,18 @@ export default function App() {
 
   /* Push to GitHub once edits settle. Every open tab gets here after an edit, so
    * they take turns and read the config again: the second one finds the file
-   * already up to date. Keyed on the board only, never on `backup`: a push
+   * already up to date. All boards are pushed, as stored: the edited one may no
+   * longer be the open one. Keyed on the board only, never on `backup`: a push
    * writes lastRun back into it, which would re-trigger the effect forever. */
   useEffect(() => {
     if (!lists) return
     const timer = setTimeout(() => navigator.locks.request('organized-backup', async () => {
       const config = { ...DEFAULT_BACKUP, ...(await loadBackup()) }
-      const next = await maybeBackup(lists, config, boardId)
-      if (next === config) return // nothing attempted
+      if (!shouldRun(config)) return
+      const { outcome } = await backupBoards(await loadAllLists(), config)
+      const now = { ...config, ...(await loadBackup()) } // read again: the settings may have been changed meanwhile
+      if (!sameTarget(now, config)) return
+      const next = { ...now, ...outcome }
       setBackup(next)
       await saveBackup(next)
     }), BACKUP_DEBOUNCE_MS)
@@ -194,6 +199,9 @@ export default function App() {
     mine.edits++
     try {
       await updateLists(id, (stored) => edit(stored ?? []))
+    } catch (e) {
+      alert(`This change was not saved. Chrome says: ${e.message}\n\nThe board goes back to what was saved last.`)
+      if (unsaved.current === mine) setLists((await loadLists(id)) ?? [])
     } finally {
       if (--mine.edits === 0) {
         const stored = await loadLists(id)
@@ -377,7 +385,6 @@ export default function App() {
       {showBackup && (
         <BackupSettings
           config={backup}
-          lists={lists}
           boardId={boardId}
           onSave={handleBackupSave}
           onClose={() => setShowBackup(false)}

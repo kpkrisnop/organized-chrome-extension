@@ -34,11 +34,11 @@ A board lives in one `chrome.storage.local` key (`organized_lists` for the first
 
 Export and Backup **write byte-identical files**, which is what makes Import a valid restore path. Don't change one format without the other. Both are destructive on restore — replace, not merge.
 
-Export, Import and Backup act on the open board. The first board uses the configured backup path; another board gets its own file beside it (`configForBoard`).
+Export and Import act on the open board. Backup, automatic or by button, pushes every board as stored: the first board uses the configured backup path; another board gets its own file beside it (`configForBoard`).
 
 ### How backup reaches GitHub
 
-No git — an extension has no filesystem or shell. [backup.js](src/utils/backup.js) calls the GitHub **Contents API** over `fetch()`; GitHub builds the commit server-side. Per push: `GET` the file for its `sha` and current content → bail if content is identical (no empty commits) → `PUT` the new base64 content with that `sha`. A 404 on the GET means first-ever backup, so the `PUT` omits `sha` and creates the file.
+No git — an extension has no filesystem or shell. [backup.js](src/utils/backup.js) calls the GitHub **Contents API** over `fetch()`; GitHub builds the commit server-side. Per push: `GET` the file for its `sha`, never from the browser's cache → bail if it is the sha of what we would send (no empty commits) → `PUT` the new base64 content with that `sha`. A 404 on the GET means first-ever backup, so the `PUT` omits `sha` and creates the file.
 
 Requires `host_permissions: ["https://api.github.com/*"]` or Chrome blocks the request.
 
@@ -46,7 +46,7 @@ Requires `host_permissions: ["https://api.github.com/*"]` or Chrome blocks the r
 
 Backups fail silently by nature (expired token, revoked access, deleted repo all look the same), so `isStale()` drives a warning state on the Navbar Backup button when the last *success* is >3 days old, or when backup is enabled but has never succeeded. After a failure, `shouldRun()` backs off for an hour so a dead token doesn't retry on every debounce. Success is never throttled.
 
-The debounce effect in `App.jsx` is keyed on `lists` only, deliberately — a successful push writes `lastRun` back into the backup config, so depending on that config would re-trigger the effect and loop. Config is read through `backupRef`.
+The debounce effect in `App.jsx` is keyed on `lists` only, deliberately — a successful push writes `lastRun` back into the backup config, so depending on that config would re-trigger the effect and loop. Config is read from storage before a push, and again after it: only the outcome is written back, and only if repo, path and token are still the same.
 
 See [docs/adr/0001-no-background-worker.md](docs/adr/0001-no-background-worker.md) for why there is no `chrome.alarms` service worker.
 
@@ -57,7 +57,9 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - One Card is one Notion row, matched by **page id**. There is no id column.
 - `organized_notion_base:<board>` is what Notion held after the last sync. Unsent changes are whatever differs from it; there is no queue.
 - [merge.js](src/utils/merge.js) is pure: `merge()` brings Notion's changes in, `diff()` lists what to send. Change rules there and add a case to `tests/sync.test.mjs`.
-- [sync.js](src/utils/sync.js) order: read all → merge and store board + base in one write → send → look again for new edits.
+- [sync.js](src/utils/sync.js) order: read all → merge and store board + base in one write → send edits, new rows, deletions → look again for new edits.
+- `base.pending` holds the new rows about to be sent, so a sync cut off before the answer knows them again. `base.descColumn` is the id of the Description column: another id means it was made again, so its empty cells are not a wish.
+- `base.trashed` holds the pages of the last 50 deleted links, for undo. An update or a deletion reads its row again first; if it changed, `run` starts over (3 times at most) with `fresh`, the rows known better than a query that lags behind.
 - `connection.conn` is a random id per connection. A running sync stops when it changes, and a base with another id is ignored.
 - **Every board change goes through `updateLists(boardId, change)`** with a pure function from [boardEdits.js](src/utils/boardEdits.js) that finds things by id. Never store a copy of the board a page was holding: with sync, stale copies become deletions in Notion.
 

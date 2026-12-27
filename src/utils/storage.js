@@ -86,6 +86,10 @@ export async function deleteBoard(boardId) {
   return boards
 }
 
+/** [{ id, lists }], lists null if nothing was ever stored. */
+export const loadAllLists = async () =>
+  Promise.all((await loadBoards()).map(async ({ id }) => ({ id, lists: await loadLists(id) })))
+
 export const loadActiveBoard = async () => (await read(ACTIVE_KEY)) ?? MAIN
 export const saveActiveBoard = (boardId) => store({ [ACTIVE_KEY]: boardId })
 

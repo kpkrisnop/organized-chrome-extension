@@ -5,7 +5,7 @@ import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/mer
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
 import { deleteBoard, loadLists, loadStatus, saveConnection, saveKeys, updateLists } from '../src/utils/storage'
-import { addList, editCard, moveCard, removeCard, removeList, renameList } from '../src/utils/boardEdits'
+import { addCard, addList, editCard, moveCard, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
 let disk = {}
@@ -319,6 +319,331 @@ const tests = {
     const wrong = t.notion.addSource({ Name: { title: {} }, Order: { rich_text: {} } })
     await assert.rejects(adoptDatabase(t.notion.token, wrong.id, []), /Order/)
   },
+  async 'a Description column that was deleted and made again does not empty the notes here'() {
+    const t = await setup()
+    await sync()
+    const s = t.notion.sources.get(t.db.dataSourceId)
+    t.notion.deleteColumn(s, 'Description')
+    await sync()
+    assert.match((await loadStatus('main')).error, /"Description"/)
+    await adoptDatabase(t.notion.token, s.id, []) // the same as adding the column by hand, as the error asks
+    await sync(); await t.ok()
+    assert.deepEqual(await loadLists('main'), board())
+    assert.equal(t.values('E').desc, 'note')
+    t.notion.edit(t.row('E').id, { Description: cell.text('') }) // emptied by hand is still taken over
+    await sync(); await t.ok()
+    assert.equal((await loadLists('main'))[1].cards[1].customDescription, '')
+  },
+  async 'a text cut at the limit never ends in half an emoji'() {
+    const t = await setup([{ id: 'l1', title: 'x'.repeat(99) + '🎉', cards: [card('a', 'x'.repeat(1999) + '🎉')] }])
+    await sync(); await t.ok()
+    for (const c of t.notion.calls) assert.ok(JSON.stringify(c.body ?? '').isWellFormed() && !/\\ud[89a-f]/i.test(JSON.stringify(c.body ?? '')))
+    const n = t.writes()
+    await sync()
+    assert.equal(t.writes(), n)
+  },
+  async 'edits and deletions are sent although Notion takes no new rows'() {
+    const t = await setup()
+    await sync()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 403, times: 99 }) // a full free workspace
+    await edit(addCard('l1', card('n1', 'N1')), addCard('l1', card('n2', 'N2')), addCard('l1', card('n3', 'N3')), editCard('a', { customTitle: 'A2' }), removeCard('b'))
+    await sync()
+    assert.match((await loadStatus('main')).error, /full/)
+    assert.ok(t.row('A2') && !t.row('B'))
+    t.notion.failures.length = 0
+    await sync(); await t.ok()
+    assert.equal(t.notion.rows().length, 7)
+  },
+  async 'a long wait asked by Notion is left to a later sync'() {
+    const t = await setup()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 429, headers: { 'Retry-After': '600' }, times: 99 })
+    const n = t.notion.calls.length
+    await sync()
+    assert.match((await loadStatus('main')).error, /busy/)
+    assert.ok(t.notion.calls.slice(n).filter((c) => c.path === '/pages').length <= 3)
+  },
+  async 'a row that was saved with a 503 is not doubled when the query lags'() {
+    const t = await setup()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 503, after: true, times: 1 })
+    t.notion.index = new Map()
+    await sync(); await sync(); await t.ok()
+    assert.equal(t.notion.rows().length, 5)
+  },
+  async 'a row whose answer got lost does not undo an edit made after it'() {
+    const t = await setup()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502, after: true, times: 3 })
+    await sync()
+    await edit(...['a', 'b', 'c', 'd', 'e'].map((id) => editCard(id, { customTitle: id + ' new' })))
+    await sync(); await t.ok()
+    assert.deepEqual(await show(), ['Work: a new b new c new', 'Play, fun: d new e new', 'Empty: '])
+    assert.equal(t.notion.rows().length, 5)
+  },
+  async 'a row whose answer got lost: deleted or moved meanwhile'() {
+    const t = await setup()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502, after: true, times: 3 })
+    await sync()
+    await edit(removeCard('a'), moveCard('b', 'l2', null))
+    await sync(); await t.ok()
+    assert.deepEqual(await show(), ['Work: C', 'Play, fun: D E B', 'Empty: '])
+    assert.equal(t.notion.rows().length, 4)
+  },
+  async 'the same link added on two computers with other names or notes stays two links'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync(); await edit((ls) => addCard(ls[0].id, card('n', 'Mine', 'my note'))(ls)) })
+    await edit(addCard('l1', card('n', 'Yours', 'your note')))
+    await sync(); await t.second(sync); await sync(); await t.ok()
+    assert.match((await show())[0], /^Work: A B C (Yours Mine|Mine Yours)$/)
+    assert.equal(t.values('Yours').desc + t.values('Mine').desc, 'your notemy note')
+  },
+  async 'a new row that was never sent does not claim the same one of another computer'() {
+    const t = await setup()
+    await sync()
+    await t.second(sync)
+    await edit(...Array.from({ length: 9 }, (_, i) => addCard('l1', card('n' + i, 'N' + i))))
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 500, times: 3 })
+    await sync()
+    await t.second(async () => { await edit((ls) => addCard(ls[0].id, card('n8', 'N8'))(ls)); await sync() })
+    await edit(removeCard('n8'))
+    await sync(); await t.ok()
+    assert.ok(t.row('N8'))
+  },
+  async 'a new row that was refused, and the same link with another note from another computer: both stay'() {
+    const t = await setup()
+    await sync()
+    await t.second(sync)
+    await edit(addCard('l1', card('n', 'N', 'mine')))
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 500, times: 1 })
+    await sync()
+    await t.second(async () => { await edit((ls) => addCard(ls[0].id, card('n', 'N', 'theirs'))(ls)); await sync() })
+    await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards.slice(3).map((c) => c.customDescription).sort(), ['mine', 'theirs'])
+  },
+  async 'a board with only links Notion cannot hold goes on when one row is trashed'() {
+    const t = await setup([{ id: 'l', title: 'Work', cards: ['a', 'b', 'c'].map((id) => ({ ...card(id, id), url: 'javascript:' + id })) }])
+    await sync()
+    t.notion.trash(t.row('a').id)
+    await sync(); await t.ok()
+    assert.deepEqual(await show(), ['Work: b c'])
+  },
+  async 'what is typed in Notion while a sync runs is not overwritten or trashed'() {
+    const t = await setup()
+    await sync()
+    const [a, d] = [t.row('A').id, t.row('D').id]
+    let once = true
+    t.notion.after = (m, path) => {
+      if (!once || !path.endsWith('/query')) return
+      once = false
+      t.notion.edit(a, { Name: cell.title('A typed'), Description: cell.text('typed') })
+      t.notion.edit(d, { Description: cell.text('typed') })
+    }
+    await edit(editCard('a', { url: 'https://new.com/' }), removeCard('d'))
+    await sync(); await t.ok()
+    assert.deepEqual(t.values('A typed'), { url: 'https://new.com/', coll: 'Work', desc: 'typed', order: 1 })
+    assert.equal(t.values('D').desc, 'typed')
+    assert.equal((await loadLists('main'))[1].cards.find((c) => c.customTitle === 'D').customDescription, 'typed')
+  },
+  async 'a row whose answer got lost is not doubled when the query lags for some seconds'() {
+    const t = await setup()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502, after: true, times: 3 })
+    t.notion.index = new Map()
+    await sync()
+    const short = globalThis.setTimeout
+    globalThis.setTimeout = (f, ms, ...a) => { if (ms > 5000 && ms <= 10_000) t.notion.index = undefined; return short(f, ms, ...a) } // the lag is over
+    try { await sync() } finally { globalThis.setTimeout = short }
+    await t.ok()
+    assert.equal(t.notion.rows().length, 5)
+  },
+  async 'deleted on one computer, edited on two others: one link with both edits'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync(); await edit(editCard((await loadLists('main'))[0].cards[0].id, { customDescription: 'note' })) })
+    t.notion.trash(t.row('A').id)
+    await edit(editCard('a', { customTitle: 'A2' }))
+    await sync(); await t.second(sync); await sync(); await t.ok()
+    assert.equal(t.notion.rows().length, 5)
+    assert.equal(t.values('A2').desc, 'note')
+  },
+  async 'undo after the deletion was sent brings the same row back'() {
+    const t = await setup()
+    await sync()
+    const s = t.notion.sources.get(t.db.dataSourceId)
+    s.columns.push({ id: 'own', name: 'Own', type: 'rich_text', options: [] })
+    const { id } = t.row('A')
+    t.notion.edit(id, { Own: cell.text('mine') })
+    const list = (await loadLists('main'))[0]
+    await edit(removeCard('a'))
+    await sync()
+    assert.equal(t.row('A'), undefined)
+    await edit(restoreCard(list, list.cards[0], 0))
+    await sync(); await t.ok()
+    assert.equal(t.row('A').id, id)
+    assert.equal(t.notion.rows().length, 5)
+    assert.equal(plain(cellsOf(t.notion.show(t.row('A'))).Own), 'mine')
+    assert.deepEqual(await loadLists('main'), board())
+  },
+  async 'delete and undo while the query still shows old rows: one link, and it comes to rest'() {
+    const t = await setup()
+    await sync()
+    t.notion.index = structuredClone(t.notion.pages)
+    const list = (await loadLists('main'))[0]
+    await edit(removeCard('a'))
+    await sync(); await sync()
+    assert.deepEqual((await show())[0], 'Work: B C')
+    await edit(restoreCard(list, list.cards[0], 0))
+    await sync()
+    t.notion.index = undefined
+    await sync(); await t.ok()
+    assert.deepEqual(await loadLists('main'), board())
+    const n = t.writes()
+    await sync()
+    assert.equal(t.writes(), n)
+    assert.equal(t.notion.rows().length, 5)
+  },
+  async 'https:// added by Organized is not an edit'() {
+    const t = await setup()
+    const row = t.notion.addRow(t.db.dataSourceId, { URL: cell.url('n.com'), Collection: cell.select('Work') })
+    const other = t.notion.addRow(t.db.dataSourceId, { URL: cell.url('o.com'), Collection: cell.select('Work') })
+    t.notion.failures.push({ method: 'PATCH', path: /pages/, status: 500, times: 99 }) // read, but nothing can be written yet
+    await sync()
+    t.notion.failures.length = 0
+    t.notion.edit(row.id, { Name: cell.title('Typed'), URL: cell.url('n.com/typed') })
+    t.notion.trash(other.id)
+    await sync(); await t.ok()
+    assert.equal(t.values('Typed').url, 'https://n.com/typed')
+    assert.deepEqual((await show())[0], 'Work: A B C Typed')
+  },
+  async 'undo and an edit, and Notion fails between the two writes: still one link'() {
+    for (const status of [500, 400]) {
+      const t = await setup()
+      await sync()
+      const list = (await loadLists('main'))[0]
+      await edit(removeCard('a'))
+      await sync()
+      await edit(restoreCard(list, list.cards[0], 0), editCard('a', { customTitle: 'A new' }))
+      let n = 0
+      t.notion.before = (m) => { if (m === 'PATCH' && ++n === 2) t.notion.failures.push({ method: 'PATCH', path: /pages/, status, times: 1 }) }
+      await sync(); await sync(); await sync(); await t.ok()
+      assert.equal(t.notion.rows().length, 5)
+      assert.deepEqual((await show())[0], 'Work: A new B C')
+    }
+  },
+  async 'many removals are asked also when somebody edits in Notion meanwhile'() {
+    const many = (p, n) => ({ id: 'l' + p, title: p, cards: Array.from({ length: n }, (_, i) => card(p + i, p + i)) })
+    const t = await setup([many('old', 20)])
+    await sync()
+    await edit(addList(many('new', 30)), editCard('old0', { customTitle: 'here' }))
+    let once = true
+    t.notion.before = async (m, path) => {
+      if (!once || m !== 'GET' || !path.startsWith('/pages/')) return
+      once = false
+      await edit(removeList('lold'))
+      t.notion.edit(t.row('old0').id, { Description: cell.text('typed') })
+    }
+    await sync()
+    assert.ok((await loadStatus('main')).ask)
+    assert.equal(t.notion.rows().length, 50)
+  },
+  async 'an edit just sent does not go back when the rows are read again'() {
+    const t = await setup()
+    await sync()
+    t.notion.index = structuredClone(t.notion.pages) // the query lags
+    t.notion.edit(t.row('B').id, { Description: cell.text('typed') })
+    await edit(editCard('a', { customTitle: 'A2' }), editCard('b', { customTitle: 'B2' }))
+    await sync()
+    assert.deepEqual((await show())[0], 'Work: A2 B2 C')
+  },
+  async 'an import of which a full workspace takes a part leaves the old rows'() {
+    const t = await setup()
+    await sync()
+    let n = 0
+    t.notion.before = (m, path) => { if (path === '/pages' && ++n > 1) t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 403, times: 1 }) }
+    await edit(() => [{ id: 'n', title: 'New', cards: [card('n1', 'N1'), card('n2', 'N2'), card('n3', 'N3')] }])
+    await sync()
+    assert.match((await loadStatus('main')).error, /kept/)
+    assert.ok(['A', 'B', 'C', 'D', 'E'].every((x) => t.row(x)))
+  },
+  async 'an import into a full workspace leaves the old rows'() {
+    const t = await setup()
+    await sync()
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 403, times: 99 })
+    await edit(() => [{ id: 'n', title: 'New', cards: [card('n1', 'N1'), card('n2', 'N2')] }])
+    await sync()
+    assert.match((await loadStatus('main')).error, /full/)
+    assert.equal(t.notion.rows().length, 5)
+    t.notion.failures.length = 0
+    await sync(); await t.ok()
+    assert.equal(t.notion.rows().length, 2)
+  },
+  async 'the same link twice in a collection: joining keeps both'() {
+    const twice = [{ id: 'l', title: 'Work', cards: [card('a', 'X'), { ...card('a', 'Y', 'note'), id: 'a2' }] }]
+    const t = await setup(twice)
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('Y'), URL: cell.url('https://a.com/'), Collection: cell.select('Work') })
+    await sync(); await t.ok()
+    assert.deepEqual(await show(), ['Work: X Y'])
+    assert.equal(t.values('Y').desc, 'note')
+  },
+  async 'another computer replaced every row: the new ones arrive'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync(); await edit(() => [{ id: 'n', title: 'New', cards: [card('n1', 'N1'), card('n2', 'N2')] }]); await sync(); await t.ok() })
+    await sync(); await t.ok()
+    assert.deepEqual(await show(), ['Empty: ', 'New: N1 N2'])
+  },
+  async 'an import that is cut off does not empty Notion first'() {
+    const t = await setup()
+    await sync()
+    let n = 0
+    t.notion.before = (m, path) => { if ((m === 'PATCH' || path === '/pages') && ++n > 3) t.notion.offline = true }
+    await edit(() => [{ id: 'n', title: 'New', cards: ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'].map((id) => card(id, id)) }])
+    await sync()
+    assert.ok(t.row('A') && t.row('E'))
+  },
+  async 'a database that goes into the trash while it is read removes nothing here'() {
+    const t = await setup()
+    await sync()
+    t.notion.pageSize = 2
+    t.notion.after = (m, path) => { if (path.endsWith('/query')) t.notion.databasesInTrash.add(t.db.databaseId) }
+    await sync()
+    assert.match((await loadStatus('main')).error, /in the trash/)
+    assert.deepEqual(await loadLists('main'), board())
+  },
+  async 'the only link of a board is not removed when Notion lost it'() {
+    const t = await setup([{ id: 'l', title: 'Work', cards: [card('a', 'A')] }])
+    await sync()
+    t.notion.trash(t.row('A').id)
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('') }) // Notion likes to leave blank rows
+    await sync()
+    assert.match((await loadStatus('main')).error, /Every link/)
+    assert.deepEqual(await show(), ['Work: A'])
+  },
+  async 'a link changed to one Notion cannot hold stays, also with a second computer'() {
+    for (const url of ['https://a.com/' + 'z'.repeat(2500), 'javascript:alert(1)']) {
+      const t = await setup()
+      await sync()
+      await t.second(sync)
+      await edit(editCard('a', { url }))
+      await sync(); await t.second(sync); await sync(); await t.ok()
+      assert.equal((await loadLists('main'))[0].cards[0].url, url)
+      const n = t.writes()
+      await t.second(sync); await sync()
+      assert.equal(t.writes(), n)
+    }
+  },
+  async 'a re-made Description column: a newer note and a deletion are not undone by a computer that was away'() {
+    const t = await setup()
+    await sync()
+    await t.second(sync)
+    const s = t.notion.sources.get(t.db.dataSourceId)
+    t.notion.deleteColumn(s, 'Description')
+    await adoptDatabase(t.notion.token, s.id, [])
+    await edit(editCard('e', { customDescription: 'newer' }), editCard('a', { customDescription: 'x' }))
+    await sync()
+    await edit(removeCard('d'))
+    await sync(); await t.ok()
+    await t.second(async () => { await sync(); await t.ok(); assert.deepEqual(await show(), ['Work: A B C', 'Play fun: E']) })
+    assert.equal(t.values('E').desc, 'newer')
+  },
   async 'small rules'() {
     assert.deepEqual(assignOrders([1, 2, 3]), [1, 2, 3])
     assert.deepEqual(assignOrders([3, 1, 2]), [0, 1, 2])
@@ -328,6 +653,10 @@ const tests = {
     assert.equal(usableUrl('localhost:3000'), 'https://localhost:3000')
     assert.equal(usableUrl(' JavaScript:alert(1)'), '')
     assert.equal(usableUrl('chrome://settings'), 'chrome://settings')
+    assert.equal(usableUrl('view-source:javascript:alert(1)'), '')
+    assert.equal(usableUrl('magnet:?xt=1'), 'magnet:?xt=1')
+    assert.equal(usableUrl('//x.com/a'), 'https://x.com/a')
+    assert.equal(usableUrl('example.com:8080/a'), 'https://example.com:8080/a')
     // Random orders always come out rising.
     for (let i = 0; i < 300; i++) {
       const got = assignOrders(Array.from({ length: 12 }, () => (Math.random() < 0.3 ? null : Math.floor(Math.random() * 9))))

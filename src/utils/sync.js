@@ -6,14 +6,16 @@
  * closed) goes on with the next one: unsent changes are simply what differs
  * from the base. See docs/adr/0002-notion-sync.md.
  */
-import { diff, merge } from './merge'
-import { NotionError, createRow, explain, readRow, readRows, readSource, trashRow, updateRow } from './notion'
+import { diff, merge, usableUrl } from './merge'
+import { NotionError, createRow, explain, readRow, readRows, readSource, restoreRow, trashRow, updateRow } from './notion'
 import { loadBase, loadConnection, loadKeys, loadLists, loadStatus, saveBase, saveStatus, updateLists } from './storage'
 
 const FRESH_MS = 60_000
 const PARALLEL = 3
 const SAVE_EVERY = 10
 const MAX_PASSES = 5
+const LAG_MS = 10_000
+const KEEP_TRASHED = 50 // rows that an undo can bring back
 
 class Stopped extends Error {}
 
@@ -55,7 +57,7 @@ export async function syncBoard(boardId, { force = false, mayTrash = 0, onProgre
   })
 }
 
-async function run(boardId, connection, mayTrash, onProgress) {
+async function run(boardId, connection, mayTrash, onProgress, again = 0, fresh = new Map(), firstCount) {
   const { conn, dataSourceId } = connection
   const token = (await loadKeys()).find((k) => k.id === connection.keyId)?.token
   if (!token) throw new Error('The key of this board is gone. Disconnect the board and connect it again.')
@@ -64,43 +66,104 @@ async function run(boardId, connection, mayTrash, onProgress) {
   }
 
   /* Read */
-  const source = await readSource(token, dataSourceId)
-  const rows = await readRows(token, dataSourceId, source.title)
   const stored = await loadBase(boardId)
+  // New rows without an answer: were they made? Notion gets some seconds to show them, or they would be made twice.
+  if (stored?.conn === conn && Object.keys(stored.pending ?? {}).length) {
+    const wait = LAG_MS - (Date.now() - (stored.pendingAt ?? 0))
+    if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, LAG_MS)))
+  }
+  const source = await readSource(token, dataSourceId)
+  let rows = await readRows(token, dataSourceId, source.title)
+  // A query can lag behind. What was read page by page is newer, and a row we trashed does not come back by a late answer.
+  const trashed = new Set(stored?.conn === conn ? Object.values(stored.trashed ?? {}) : [])
+  await pool(rows.filter((r) => trashed.has(r.page) && !fresh.has(r.page)), async (r) => {
+    fresh.set(r.page, await readRow(token, r.page, dataSourceId, source.title))
+  })
+  rows = rows.map((r) => (fresh.has(r.page) ? fresh.get(r.page) : r)).filter(Boolean)
   let known = stored?.conn === conn ? stored.rows : {}
   // The board was lost here (site data cleared): it is not a wish to delete everything.
   if ((await loadLists(boardId)) === null) known = {}
 
   // A query can lag behind, so a missing row is looked up before its link is removed here.
   const present = new Set(rows.map((r) => r.page))
+  const pages = new Set(Object.values(known).map((b) => b.page))
   const missing = Object.values(known).filter((b) => !present.has(b.page))
   const alive = (b) => readRow(token, b.page, dataSourceId, source.title)
-  if (missing.length > 1 && missing.length === Object.keys(known).length
+  if (missing.length && !rows.some((r) => usableUrl(r.url) || pages.has(r.page))
     && !(await Promise.all(missing.slice(0, 3).map(alive))).some(Boolean)) {
-    throw new Error('Every link of this board is gone from the Notion database. Nothing was removed here. Restore them from the Notion trash, or disconnect this board.')
+    throw new Error('Every link of this board is gone from the Notion database. Nothing was removed here. Restore them from the Notion trash. If they were removed on purpose, disconnect this board and connect it again.')
   }
+  const gone = []
   await pool(missing, async (b) => {
     const row = await alive(b)
     if (row) rows.push(row)
+    else gone.push(b)
   })
+  // Gone because the whole database was trashed or closed to us while it was read? Then this throws.
+  if (gone.length) await readSource(token, dataSourceId)
+
+  // A Description column that was deleted and made again is empty. That is not a wish to empty every note here.
+  if (stored?.descColumn && stored.descColumn !== source.descColumn) {
+    const empty = new Set(rows.filter((r) => !r.desc).map((r) => r.page))
+    known = Object.fromEntries(Object.entries(known).map(([id, b]) => [id, empty.has(b.page) ? { ...b, desc: '' } : b]))
+  }
 
   /* Merge: the board and the base are stored together, or not at all */
   await checkConnected()
   const merged = await updateLists(boardId, (lists) => {
-    const m = merge(lists ?? [], known, rows, source.options)
-    return { lists: m.lists, base: { conn, rows: m.rows, asked: stored?.conn === conn && !!stored.asked } }
+    const ids = new Set((lists ?? []).flatMap((l) => l.cards.map((c) => c.id)))
+    // An undo that was cut off: the row is out of the trash, and its link is on the board.
+    const back = Object.entries((stored?.conn === conn && stored.trashed) || {})
+      .map(([id, page]) => [id, rows.find((r) => r.page === page)])
+      .filter(([id, r]) => r && ids.has(id))
+    const m = merge(lists ?? [], { ...Object.fromEntries(back), ...known }, rows, source.options, stored?.conn === conn ? (lists && stored.pending) ?? {} : null)
+    // A trashed row that is back belongs to a link already.
+    const used = new Set(Object.values(m.rows).map((b) => b.page))
+    const stillTrashed = Object.fromEntries(Object.entries((stored?.conn === conn && stored.trashed) || {}).filter(([, page]) => !used.has(page)))
+    return { lists: m.lists, base: { conn, rows: m.rows, descColumn: source.descColumn, trashed: stillTrashed, asked: stored?.conn === conn && !!stored.asked } }
   })
   const base = merged.base
-  const before = Object.keys(base.rows).length // rows made below do not count: they would hide a mass deletion
+  const before = firstCount ?? Object.keys(base.rows).length // rows made below do not count: they would hide a mass deletion
 
   /* Send, and look again for edits made meanwhile */
   const failed = new Map()
   let ask = 0
+  let full // Notion takes no new rows
+  let held = false // deletions that wait for room in Notion
+  let changed = false // somebody edits in Notion right now
+  // Looked at just before it is written: what was typed in Notion since we read it is merged first, not overwritten.
+  const asRead = async (t) => {
+    const row = await readRow(token, t.page, dataSourceId, source.title)
+    const same = row && ['name', 'url', 'desc', 'coll', 'order'].every((f) => row[f] === base.rows[t.id][f])
+    if (!same) {
+      changed = true
+      fresh.set(t.page, row)
+    }
+    return same
+  }
+  const makeRow = async (t) => {
+    const page = base.trashed[t.id]
+    if (page) {
+      try {
+        await restoreRow(token, page)
+      } catch (e) {
+        if (![400, 404].includes(e.status)) throw e
+        delete base.trashed[t.id]
+      }
+      if (base.trashed[t.id]) {
+        await updateRow(token, page, source.title, t.row)
+        delete base.trashed[t.id]
+        fresh.delete(page)
+        return page
+      }
+    }
+    return createRow(token, dataSourceId, source.title, t.row)
+  }
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const todo = diff(pass ? (await loadLists(boardId)) ?? [] : merged.lists, base.rows)
     todo.create = todo.create.filter((t) => !failed.has(t.id))
     // Perhaps an Import during this sync: merge again, so that the same links keep their rows.
-    if (pass && todo.create.length && todo.trash.length) return run(boardId, connection, mayTrash, onProgress)
+    if (pass && todo.create.length && todo.trash.length) return run(boardId, connection, mayTrash, onProgress, again, fresh, before)
     // Half of a board at once is more likely a mistake than a wish. Asked, not done, and asked until it is answered.
     const many = todo.trash.length > 10 && (base.asked || todo.trash.length > before / 2)
     ask = many && todo.trash.length > mayTrash ? todo.trash.length : 0
@@ -109,37 +172,62 @@ async function run(boardId, connection, mayTrash, onProgress) {
       await checkConnected()
       await saveBase(boardId, base)
     }
+    // Deletions last: if an Import is cut off, another computer must not find an empty database.
+    const trash = new Set(todo.trash.map((t) => t.id))
     const jobs = [
-      ...todo.create.map((t) => ({ ...t, run: async () => { base.rows[t.id] = { ...t.row, page: await createRow(token, dataSourceId, source.title, t.row) } } })),
-      ...todo.update.map((t) => ({ ...t, run: async () => { await updateRow(token, t.page, source.title, t.changes); base.rows[t.id] = { ...base.rows[t.id], ...t.changes } } })),
-      ...(ask ? [] : todo.trash).map((t) => ({ ...t, run: async () => { await trashRow(token, t.page); delete base.rows[t.id] } })),
+      ...todo.update.map((t) => ({ ...t, run: async () => { if (!(await asRead(t))) return; await updateRow(token, t.page, source.title, t.changes); base.rows[t.id] = { ...base.rows[t.id], ...t.changes }; fresh.set(t.page, base.rows[t.id]) } })),
+      ...todo.create.map((t) => ({ ...t, run: async () => { if (full) throw full; started.add(t.id); base.rows[t.id] = { ...t.row, page: await makeRow(t) }; delete base.pending[t.id] } })),
+      ...(ask ? [] : todo.trash).map((t) => ({ ...t, run: async () => {
+        // The new rows of an Import were refused: do not leave Notion empty.
+        if (full && trash.size > before / 2) {
+          held = true
+          return failed.set(t.id, null)
+        }
+        if (!(await asRead(t))) return
+        await trashRow(token, t.page)
+        delete base.rows[t.id]
+        fresh.set(t.page, null)
+        base.trashed = Object.fromEntries([...Object.entries(base.trashed), [t.id, t.page]].slice(-KEEP_TRASHED))
+      } })),
     ].filter((job) => !failed.has(job.id))
     if (!jobs.length) break
+    // Noted before they are sent: when the page closes before the answer is stored, the next sync knows them again.
+    base.pending = Object.fromEntries(todo.create.map((t) => [t.id, t.row]))
+    base.pendingAt = Date.now()
+    if (todo.create.length) await saveBase(boardId, base)
+    const started = new Set()
     let done = 0
     onProgress(0, jobs.length)
     try {
-      await pool(jobs, async (job) => {
+      const work = async (job) => {
         await checkConnected()
         try {
           await job.run()
         } catch (e) {
-          if (!(e instanceof NotionError) || e.stop) throw e
+          if (job.row && e.status === 403) full = e // edits and deletions are still taken
+          else if (!(e instanceof NotionError) || e.stop) throw e
           // Trashed in Notion since it was read: the next sync sees that. Anything else is reported.
           failed.set(job.id, e.status === 404 ? null : e)
+          delete base.pending[job.id]
         }
         onProgress(++done, jobs.length)
         if (done % SAVE_EVERY === 0) await saveBase(boardId, base)
-      })
+      }
+      await pool(jobs.filter((job) => !trash.has(job.id)), work)
+      await pool(jobs.filter((job) => trash.has(job.id)), work)
     } finally {
+      for (const id of Object.keys(base.pending)) if (!started.has(id)) delete base.pending[id]
       if ((await loadConnection(boardId))?.conn === conn) await saveBase(boardId, base)
     }
+    if (changed && again < 3) return run(boardId, connection, mayTrash, onProgress, again + 1, fresh, before)
+    if (changed) break // still being edited: the next sync goes on
   }
 
   const errors = [...failed.values()].filter(Boolean)
   return {
     name: source.name,
     ...(ask && { ask, error: `${ask} links were removed here. Should they go to the trash in Notion too?` }),
-    ...(errors.length && { error: `${errors.length} link${errors.length === 1 ? '' : 's'} could not be sent. ${explain(errors[0])}` }),
+    ...(errors.length && { error: `${errors.length} link${errors.length === 1 ? '' : 's'} could not be sent. ${explain(errors[0])}${held ? ' The rows of the removed links were kept: make room in Notion first.' : ''}` }),
   }
 }
 

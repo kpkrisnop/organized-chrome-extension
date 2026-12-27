@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { pushBackup, configForBoard } from '../utils/backup'
+import { backupBoards, configForBoard } from '../utils/backup'
+import { loadAllLists } from '../utils/storage'
 
 function formatWhen(ts) {
   if (!ts) return 'Never'
@@ -9,7 +10,7 @@ function formatWhen(ts) {
   })
 }
 
-export default function BackupSettings({ config, lists, boardId, onSave, onClose }) {
+export default function BackupSettings({ config, boardId, onSave, onClose }) {
   const [enabled, setEnabled] = useState(config.enabled)
   const [repo, setRepo] = useState(config.repo)
   const [path, setPath] = useState(config.path)
@@ -25,17 +26,10 @@ export default function BackupSettings({ config, lists, boardId, onSave, onClose
   async function handleBackupNow() {
     setBusy(true)
     setStatus('')
-    const now = Date.now()
-    try {
-      const { skipped } = await pushBackup(lists, configForBoard(draft(), boardId))
-      onSave({ ...draft(), lastRun: now, lastAttempt: now, lastError: '' })
-      setFailed(false)
-      setStatus(skipped ? 'Already up to date — nothing changed.' : 'Backed up.')
-    } catch (e) {
-      onSave({ ...draft(), lastAttempt: now, lastError: e.message })
-      setFailed(true)
-      setStatus(e.message)
-    }
+    const { skipped, outcome } = await backupBoards(await loadAllLists(), draft())
+    onSave({ ...draft(), ...outcome })
+    setFailed(!!outcome.lastError)
+    setStatus(outcome.lastError || (skipped ? 'Already up to date — nothing changed.' : 'Backed up.'))
     setBusy(false)
   }
 
@@ -104,8 +98,9 @@ export default function BackupSettings({ config, lists, boardId, onSave, onClose
           </button>
           <button
             className="card-input-cancel"
+            disabled={busy}
             onClick={() => {
-              onSave(draft())
+              onSave({ ...draft(), lastError: '' }) // no waiting after a failure: the settings may be right now
               onClose()
             }}
           >
