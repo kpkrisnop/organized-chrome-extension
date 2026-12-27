@@ -13,7 +13,7 @@ function syncHint({ connection, status, progress }) {
 
 export default function Navbar({
   theme, onThemeToggle, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onConnect, onOpenSettings,
-  onNewLink, onNewList, onSortLists,
+  onNewLink, onNewList, onSaveWindow, onSortLists,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
@@ -45,6 +45,7 @@ export default function Navbar({
             { label: 'New collection', icon: 'list', onSelect: onNewList },
             { label: 'New board', icon: 'board', onSelect: onAddBoard },
             null,
+            { label: 'Save window as collection', icon: 'window', onSelect: onSaveWindow },
             { label: 'Sort collections A to Z', icon: 'sort', onSelect: onSortLists },
           ]}
         />

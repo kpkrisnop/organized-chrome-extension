@@ -9,6 +9,7 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 - **Collections** — group links into named lists, drag to reorder cards and lists. While you drag a collection, all of them shrink to one line. The **+** in the top bar adds a link, collection or board, and sorts collections A to Z
 - **Search** — ⌘K or Ctrl+K, or `/`, finds links on all boards, open tabs, collections and commands, also with typing mistakes. In a new tab, click the page first: until then the keys go to Chrome's address bar
 - **Save from any website** — the button in Chrome's toolbar saves the page you are on, with a note, to a board and collection you choose. Pin it from Chrome's puzzle menu
+- **Whole sets of tabs** — save a window as a collection, and open a collection as a tab group
 - **Notes** — write down why you saved a link; Cards and List show it, search finds it, Notion syncs it
 - **Website details** — if you allow it, a saved link gets the website's own description and picture (see [Privacy](#privacy))
 - **Collapse and colour** — a click on a title folds a collection to one line; seven colours in its ⋯ menu
@@ -95,6 +96,7 @@ Import/export uses a simple JSON schema:
 | `activeTab` | Read the page you are on when you press the toolbar button |
 | `scripting` | Read the description and picture of a page: with the toolbar button, or from an open tab if you turned on Website details |
 | All websites (optional) | The same for a link you paste. Chrome asks when you turn on Website details; without it everything else works |
+| `tabGroups` (optional) | Give a tab group the name and colour of its collection. Chrome asks the first time; without it the group has no name |
 | `search` | Search the web from ⌘K with the search engine you chose in Chrome |
 | `unlimitedStorage` | Go past the browser's 10 MB limit for saved boards |
 | `api.notion.com` | Notion sync, only for boards you connect |

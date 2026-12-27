@@ -4,7 +4,7 @@ import Icon from './Icon'
 import List from './List'
 
 /** sorting: { id, top } of the collection that is dragged, and all of them are one line. newListId: its name is being typed. */
-export default function Board({ lists, collapsed, settings, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListMove, onListDelete, onCardAdd, onCardOpen, cardMenu }) {
+export default function Board({ lists, collapsed, settings, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, cardMenu }) {
   const ref = useRef(null)
   const isSorting = Boolean(sorting)
 
@@ -37,6 +37,7 @@ export default function Board({ lists, collapsed, settings, sorting, newListId, 
             onExpand={onListExpand}
             onRename={onListRename}
             onColor={onListColor}
+            onOpenAll={onListOpen}
             onMove={onListMove}
             onDelete={onListDelete}
             onCardAdd={onCardAdd}
