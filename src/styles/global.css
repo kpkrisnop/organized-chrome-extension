@@ -970,6 +970,19 @@ input { font-family: inherit; }
   color: var(--text-secondary);
 }
 
+/* ─── Save window (toolbar button) ──────────────────────────────────────────── */
+.popup,
+.popup #root { height: auto; }
+.popup { width: 340px; }
+.popup-body { padding: 14px; }
+.popup-body h1 { font-size: 15px; font-weight: 600; }
+.popup-body textarea { display: block; resize: vertical; }
+.popup-body .site-preview { margin-top: 0; }
+.popup-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-secondary); }
+.popup-places { display: flex; gap: 8px; }
+.popup-places select { flex: 1; min-width: 0; }
+.popup-save { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ─── Settings window ───────────────────────────────────────────────────────── */
 .settings {
   width: min(1040px, 92vw);

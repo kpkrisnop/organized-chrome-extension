@@ -7,6 +7,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
+      input: ['index.html', 'popup.html'], // the New Tab page, and the window of the toolbar button
       output: {
         // Flat asset paths so manifest can reference them easily
         assetFileNames: 'assets/[name]-[hash][extname]',

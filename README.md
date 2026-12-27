@@ -8,6 +8,7 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 
 - **Collections** — group links into named lists, drag to reorder cards and lists. While you drag a collection, all of them shrink to one line. The **+** in the top bar adds a link, collection or board, and sorts collections A to Z
 - **Search** — ⌘K or Ctrl+K, or `/`, finds links on all boards, open tabs, collections and commands, also with typing mistakes. In a new tab, click the page first: until then the keys go to Chrome's address bar
+- **Save from any website** — the button in Chrome's toolbar saves the page you are on, with a note, to a board and collection you choose. Pin it from Chrome's puzzle menu
 - **Notes** — write down why you saved a link; Cards and List show it, search finds it, Notion syncs it
 - **Website details** — if you allow it, a saved link gets the website's own description and picture (see [Privacy](#privacy))
 - **Collapse and colour** — a click on a title folds a collection to one line; seven colours in its ⋯ menu
@@ -91,7 +92,8 @@ Import/export uses a simple JSON schema:
 |---|---|
 | `tabs` | Read open tabs for the sidebar |
 | `storage` | Persist collections locally |
-| `scripting` | Read the description and picture of an open tab when you save it, only if you turned on Website details |
+| `activeTab` | Read the page you are on when you press the toolbar button |
+| `scripting` | Read the description and picture of a page: with the toolbar button, or from an open tab if you turned on Website details |
 | All websites (optional) | The same for a link you paste. Chrome asks when you turn on Website details; without it everything else works |
 | `search` | Search the web from ⌘K with the search engine you chose in Chrome |
 | `unlimitedStorage` | Go past the browser's 10 MB limit for saved boards |
@@ -103,7 +105,7 @@ Your links stay in this browser, and in your own Notion database if you connect 
 
 - **Icons** come from Google's icon service, which sees the names of the websites you saved.
 - **Pictures**, if you turn on Website details, come from the websites themselves. A website can then see that its picture was loaded, but not by which page. **Settings > Appearance > Show pictures** turns them off.
-- **Website details** are read when you save a link: from the open tab, or by downloading the page once without your cookies.
+- **Website details** are read when you save a link: with the toolbar button from the page you are on, otherwise only if you turned them on, from the open tab or by downloading the page once without your cookies.
 
 ## License
 

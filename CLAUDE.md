@@ -81,6 +81,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 ## Architecture
 
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
+- `popup.html` + `src/popup.jsx` — the window of the toolbar button (`SavePopup`). It writes through `updateLists` and never syncs, see [docs/adr/0004-save-popup.md](docs/adr/0004-save-popup.md). `index.html#board=…&card=…` opens the board at a card
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
 - `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
