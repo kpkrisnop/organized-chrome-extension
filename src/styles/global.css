@@ -255,22 +255,27 @@ input { font-family: inherit; }
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 12px 14px 8px;
+  padding: 12px 14px 8px 10px;
   flex-shrink: 0;
   cursor: grab;
 }
 
+/* In the middle of the top edge. The whole header can be dragged; this only says so. */
 .list-grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50%;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  height: 12px;
   color: var(--text-secondary);
   opacity: 0;
   transition: opacity 0.15s;
 }
 
-.list:hover .list-grip { opacity: 1; }
+.list:hover .list-grip,
+.drag-overlay .list-grip { opacity: 1; }
 
 .list-toggle {
   flex-shrink: 0;
@@ -589,6 +594,7 @@ input { font-family: inherit; }
 }
 
 .drag-overlay--list {
+  position: relative;
   background: var(--bg-list);
   border-radius: 10px;
   padding: 10px 14px;

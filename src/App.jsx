@@ -714,7 +714,7 @@ export default function App() {
       >
         {activeItem?.type === 'list' && (
           <div className="drag-overlay drag-overlay--list">
-            <Icon name="grip" size={14} />
+            <span className="list-grip"><Icon name="grip" /></span>
             <span>{activeItem.label}</span>
           </div>
         )}
