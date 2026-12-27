@@ -161,7 +161,9 @@ input { font-family: inherit; }
 
 /* ─── List ───────────────────────────────────────────────────────────────── */
 .list {
+  position: relative;
   width: 100%;
+  flex-shrink: 0;
   background: var(--bg-list);
   border-radius: 10px;
   display: flex;
@@ -173,31 +175,69 @@ input { font-family: inherit; }
 .list--over { border-color: var(--accent); }
 .list--dragging { opacity: 0.4; }
 
+/* Between two collections: seen when the pointer is there */
+.list-gap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  height: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.12s 0.08s;
+}
+
+.list-gap::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.list-gap span {
+  position: relative;
+  padding: 1px 10px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.list-gap:hover,
+.list-gap:focus-visible { opacity: 1; }
+
+.board--sorting { gap: 6px; }
+.board--sorting .list-header { padding-bottom: 10px; padding-top: 10px; }
+.board--sorting .add-list-btn { visibility: hidden; }
+
 .list-header {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 12px 14px 8px;
   flex-shrink: 0;
+  cursor: grab;
 }
 
-.list-drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.list-grip {
+  display: grid;
+  place-items: center;
   width: 20px;
   height: 20px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  color: var(--text-placeholder);
-  cursor: grab;
+  color: var(--text-secondary);
   opacity: 0;
-  transition: opacity 0.15s, color 0.15s;
+  transition: opacity 0.15s;
 }
 
-.list-drag-handle:active { cursor: grabbing; }
-.list:hover .list-drag-handle { opacity: 1; }
-.list-drag-handle:hover { color: var(--text-secondary); }
+.list:hover .list-grip { opacity: 1; }
 
 .list-title {
   font-size: 13px;
@@ -244,7 +284,9 @@ input { font-family: inherit; }
   transition: opacity 0.15s, background 0.15s;
 }
 
-.list:hover .list-menu-btn { opacity: 1; }
+.list:hover .list-menu-btn,
+.list-menu-btn:focus-visible,
+.list-menu-btn[aria-expanded="true"] { opacity: 1; }
 .list-menu-btn:hover { background: var(--bg-hover); color: var(--text); }
 
 .list-cards {
@@ -405,6 +447,7 @@ input { font-family: inherit; }
 .add-list-btn {
   width: 100%;
   height: 44px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -418,35 +461,6 @@ input { font-family: inherit; }
 }
 
 .add-list-btn:hover { background: var(--bg-hover); color: var(--text); }
-
-.add-list-input-wrapper {
-  width: 100%;
-  background: var(--bg-list);
-  border-radius: 10px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.add-list-input {
-  background: var(--bg-card);
-  border: 1.5px solid var(--accent);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  outline: none;
-  width: 100%;
-}
-
-.add-list-input::placeholder { color: var(--text-placeholder); font-weight: 400; }
-
-.add-list-actions {
-  display: flex;
-  gap: 6px;
-}
 
 /* ─── Drag Overlay ────────────────────────────────────────────────────────── */
 .drag-overlay {
@@ -468,9 +482,10 @@ input { font-family: inherit; }
 .drag-overlay--list {
   background: var(--bg-list);
   border-radius: 10px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   font-weight: 600;
-  max-width: 360px;
+  max-width: none;
+  transform: none;
 }
 
 /* ─── Sidebar ─────────────────────────────────────────────────────────────── */
@@ -762,13 +777,9 @@ input { font-family: inherit; }
   white-space: nowrap;
 }
 
-.menu-root { position: relative; }
-
 .menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 10px;
-  z-index: 50;
+  position: fixed;
+  z-index: 150;
   min-width: 200px;
   max-width: 320px;
   max-height: 70vh;
@@ -801,6 +812,8 @@ input { font-family: inherit; }
 .menu-item:hover,
 .menu-item:focus { background: var(--bg-hover); outline: none; }
 
+.menu-item--danger { color: var(--danger); }
+
 .menu-label {
   flex: 1;
   overflow: hidden;
@@ -808,12 +821,10 @@ input { font-family: inherit; }
   white-space: nowrap;
 }
 
-/* ─── Settings window ───────────────────────────────────────────────────────── */
-.settings {
+/* ─── Dialogs ───────────────────────────────────────────────────────────────── */
+.dialog {
   margin: auto;
   padding: 0;
-  width: min(1040px, 92vw);
-  height: min(700px, 86vh);
   max-width: none;
   max-height: none;
   overflow: hidden;
@@ -824,7 +835,16 @@ input { font-family: inherit; }
   box-shadow: var(--shadow-lg);
 }
 
-.settings::backdrop { background: rgba(0, 0, 0, 0.5); }
+.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+
+.link-dialog { width: min(440px, 92vw); }
+.link-dialog-form { padding: 20px; }
+
+/* ─── Settings window ───────────────────────────────────────────────────────── */
+.settings {
+  width: min(1040px, 92vw);
+  height: min(700px, 86vh);
+}
 
 .settings-window {
   position: relative;

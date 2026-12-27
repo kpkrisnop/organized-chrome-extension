@@ -68,7 +68,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Import check + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + order of collections + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from `~/Documents/KP/organized_chrome_extension`, not from `dist/`. An unpacked extension's id, and so its data, follows its folder path: update that folder in place and press Reload. **Never Remove it or load it from another path**; the boards would be gone.
@@ -79,7 +79,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `settingsParts`
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
 - `public/manifest.json` — MV3 manifest
@@ -87,7 +87,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 ### Drag and drop
 
 One `DndContext` in `App.jsx` handles three drag types, discriminated by `active.data.current.type`:
-- `list` — reorder collections (`onDragEnd`)
+- `list` — reorder collections (`onDragEnd`). While it is dragged every collection is one line (`Board` gets `sorting`). `Board` then scrolls, or makes room above or below, so the dragged header stays under the pointer; dnd-kit's own `layoutShiftCompensation` is off because it cannot make room
 - `tab` — dropping a live tab onto a list creates a new card (`onDragEnd`)
 - `card` — cross-list moves show in `preview` during `onDragOver`; `onDragEnd` saves the result as one `moveCard`
 
@@ -100,4 +100,4 @@ One `DndContext` in `App.jsx` handles three drag types, discriminated by `active
 - **Notion-inspired UI**: neutral backgrounds, rounded borders, Inter/Roboto font, light + dark mode via CSS variables
 - **No cloud dependency**: everything works from `chrome.storage.local`; Notion is opt-in (favicons excepted, see above)
 - **Sidebar**: right panel showing live open tabs, drag-to-save into collections
-- **Undo**: `undoAction.undo` is an edit that puts back only what was deleted, so changes made since stay
+- **Undo**: `undoAction.undo` is an edit that puts back only what was deleted, so changes made since stay. Undo of a move or a sort is `orderLists(ids)`: only the order, and collections it does not know keep their place

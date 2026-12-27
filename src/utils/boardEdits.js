@@ -52,3 +52,25 @@ export const moveList = (listId, overListId) => (lists) => {
   const to = lists.findIndex((l) => l.id === overListId)
   return from < 0 || to < 0 || from === to ? lists : arrayMove(lists, from, to)
 }
+
+/** beforeId: the collection it lands in front of, or null for the end. */
+export const insertList = (list, beforeId) => (lists) => {
+  const at = lists.findIndex((l) => l.id === beforeId)
+  return addList(list, at < 0 ? lists.length : at)(lists)
+}
+
+export const moveListToEdge = (listId, edge) => (lists) => {
+  const list = lists.find((l) => l.id === listId)
+  if (!list) return lists
+  const rest = removeList(listId)(lists)
+  return edge === 'top' ? [list, ...rest] : [...rest, list]
+}
+
+export const sortLists = (lists) =>
+  [...lists].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }))
+
+/** Undo of a move or a sort. Only the order: collections that are not in `ids` keep their place. */
+export const orderLists = (ids) => (lists) => {
+  const known = ids.map((id) => lists.find((l) => l.id === id)).filter(Boolean)
+  return lists.map((l) => (ids.includes(l.id) ? known.shift() : l))
+}

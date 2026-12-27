@@ -2,19 +2,21 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   DndContext,
   DragOverlay,
+  MeasuringStrategy,
   PointerSensor,
   useSensor,
   useSensors,
   pointerWithin,
   closestCorners,
-  getFirstCollision,
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import Icon from './components/Icon'
 import Navbar from './components/Navbar'
 import Board from './components/Board'
 import Sidebar from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
+import LinkDialog from './components/LinkDialog'
 import Settings from './components/Settings'
 import { getFaviconUrl, generateId } from './utils/helpers'
 import {
@@ -22,13 +24,34 @@ import {
   loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, statusKey, updateBoards, updateLists,
 } from './utils/storage'
 import {
-  addCard, addList, editCard, moveCard, moveList, removeCard, removeList, renameList, restoreCard,
+  addCard, addList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
+  restoreCard, sortLists,
 } from './utils/boardEdits'
 import { syncBoard } from './utils/sync'
 import './styles/global.css'
 
 const SYNC_DEBOUNCE_MS = 3_000
 const SYNC_EVERY_MS = 60_000
+// The collections become one line when one of them is dragged, so their places are measured again.
+const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
+const AUTO_SCROLL = { layoutShiftCompensation: false } // Board does this, also where it cannot scroll
+
+const listElement = (listId) => document.getElementById(`list-${listId}`)
+
+/** Scrolls to a collection and lights it up, once React has drawn it. */
+function reveal(listId) {
+  setTimeout(() => {
+    const element = listElement(listId)
+    element?.scrollIntoView({ block: 'nearest' })
+    element?.animate([{ borderColor: 'var(--accent)' }, { borderColor: 'var(--accent)' }, { borderColor: 'transparent' }], 1600)
+  })
+}
+
+/** The first collection of which more than the header can be seen. */
+function topmostList(lists) {
+  const top = document.querySelector('.board').getBoundingClientRect().top + 60
+  return lists.find((l) => listElement(l.id)?.getBoundingClientRect().bottom > top) ?? lists[0]
+}
 
 export default function App() {
   const [boards, setBoards] = useState([])
@@ -37,8 +60,10 @@ export default function App() {
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [activeTabs, setActiveTabs] = useState([])
   const [theme, setTheme] = useState('light')
-  const [activeItem, setActiveItem] = useState(null) // { type, label, url }
+  const [activeItem, setActiveItem] = useState(null) // { type, label, url }, and { id, top } for a collection
   const [undoAction, setUndoAction] = useState(null) // { message, undo }
+  const [newListId, setNewListId] = useState(null) // the collection that was just made: its name is typed first
+  const [linkFor, setLinkFor] = useState(null) // the collection a new link is saved to, while its dialog is open
   const [settings, setSettings] = useState(null) // { topic, boardId, isNew } while the window is open
   const [connection, setConnection] = useState(null)
   const [syncStatus, setSyncStatus] = useState({})
@@ -71,6 +96,7 @@ export default function App() {
     setLists(null)
     setPreview(null)
     setUndoAction(null)
+    setLinkFor(null)
     saveActiveBoard(id)
     const [savedLists, savedConnection, savedStatus] = await Promise.all([loadLists(id), loadConnection(id), loadStatus(id)])
     if (boardRef.current !== id) return
@@ -235,6 +261,33 @@ export default function App() {
     await saveTheme(next)
   }
 
+  /** beforeId: the collection it is put in front of, or null for the end of the board. */
+  function handleNewList(beforeId) {
+    const list = { id: generateId(), title: 'New collection', cards: [] }
+    commit(insertList(list, beforeId))
+    setNewListId(list.id)
+    reveal(list.id)
+  }
+
+  function handleNewLink() {
+    if (lists.length) setLinkFor(topmostList(lists).id)
+    else handleNewList(null)
+  }
+
+  /** An edit that only changes the order of the collections. */
+  function reorder(edit, message) {
+    const before = lists.map((l) => l.id)
+    if (edit(lists).every((l, i) => l.id === before[i])) return
+    commit(edit)
+    setUndoAction({ message, undo: orderLists(before) })
+  }
+
+  function handleListMove(listId, edge) {
+    const { title } = lists.find((l) => l.id === listId)
+    reorder(moveListToEdge(listId, edge), `Moved "${title}" to the ${edge}`)
+    reveal(listId)
+  }
+
   function handleListDelete(listId) {
     const index = lists.findIndex((l) => l.id === listId)
     const list = lists[index]
@@ -275,12 +328,23 @@ export default function App() {
   }, [])
 
   /* ── Drag and Drop ───────────────────────────────────────────────────────── */
+  const dragType = useRef(null) // kept after the drag: the overlay asks for its animation then
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   )
 
-  // Prefer exact pointer-within hit, fall back to closest corners
+  // A collection goes where the pointer is. Otherwise prefer an exact hit, and fall back to the closest corners.
   function collisionDetection(args) {
+    if (args.active.data.current?.type === 'list') {
+      const y = args.pointerCoordinates?.y ?? 0
+      return args.droppableContainers
+        .filter((c) => c.data.current?.type === 'list' && args.droppableRects.has(c.id))
+        .map((c) => {
+          const rect = args.droppableRects.get(c.id)
+          return { id: c.id, data: { droppableContainer: c, value: Math.abs(rect.top + rect.height / 2 - y) } }
+        })
+        .sort((a, b) => a.data.value - b.data.value)
+    }
     const withinCollisions = pointerWithin(args)
     if (withinCollisions.length > 0) return withinCollisions
     return closestCorners(args)
@@ -288,13 +352,14 @@ export default function App() {
 
   function handleDragStart({ active }) {
     const data = active.data.current
+    dragType.current = data?.type
     if (data?.type === 'card') {
       setPreview(lists)
       setActiveItem({ type: 'card', label: data.card.customTitle || data.card.title, url: data.card.url })
     } else if (data?.type === 'tab') {
       setActiveItem({ type: 'tab', label: data.tab.title, url: data.tab.url })
     } else if (data?.type === 'list') {
-      setActiveItem({ type: 'list', label: data.title })
+      setActiveItem({ type: 'list', label: data.title, id: active.id, top: listElement(active.id).getBoundingClientRect().top })
     }
   }
 
@@ -315,6 +380,11 @@ export default function App() {
     })
   }
 
+  function handleDragCancel({ active }) {
+    endDrag()
+    if (active.data.current?.type === 'list') reveal(active.id)
+  }
+
   function endDrag() {
     setActiveItem(null)
     setPreview(null)
@@ -324,14 +394,15 @@ export default function App() {
     const dragged = preview
     endDrag()
 
+    const activeData = active.data.current
+    if (activeData?.type === 'list') reveal(active.id) // all collections are back to their full height
     if (!over) return
 
-    const activeData = active.data.current
     const overData = over.data.current
 
     /* — List reorder — */
     if (activeData?.type === 'list') {
-      commit(moveList(active.id, overData?.listId ?? over.id))
+      reorder(moveList(active.id, overData?.listId ?? over.id), `Moved "${activeData.title}"`)
       return
     }
 
@@ -380,7 +451,9 @@ export default function App() {
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={handleDragStart}
-      onDragCancel={endDrag}
+      measuring={MEASURING}
+      autoScroll={AUTO_SCROLL}
+      onDragCancel={handleDragCancel}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
@@ -396,26 +469,36 @@ export default function App() {
           onSync={() => sync(boardId, { force: true })}
           onConnect={() => showSettingsOf(boardId)}
           onOpenSettings={() => setSettings({ topic: 'boards' })}
+          onNewLink={handleNewLink}
+          onNewList={() => handleNewList(lists[0]?.id ?? null)}
+          onSortLists={() => reorder(sortLists, 'Sorted A to Z')}
         />
         <div className="main-layout">
           <Board
             key={boardId}
             lists={preview ?? lists}
+            sorting={activeItem?.type === 'list' ? activeItem : null}
+            newListId={newListId}
+            onNewList={handleNewList}
+            onListMove={handleListMove}
             onListRename={(id, title) => commit(renameList(id, title))}
             onListDelete={handleListDelete}
             onCardAdd={(id, card) => commit(addCard(id, card))}
             onCardEdit={(id, changes) => commit(editCard(id, changes))}
             onCardDelete={handleCardDelete}
-            onAddList={(list) => commit(addList(list))}
           />
           <Sidebar tabs={activeTabs} />
         </div>
       </div>
 
       {/* Floating ghost card shown while dragging */}
-      <DragOverlay>
+      <DragOverlay
+        dropAnimation={dragType.current === 'list' ? null : undefined}
+        style={activeItem?.type === 'list' ? { top: activeItem.top, height: 'auto' } : undefined}
+      >
         {activeItem?.type === 'list' && (
           <div className="drag-overlay drag-overlay--list">
+            <Icon name="grip" size={14} />
             <span>{activeItem.label}</span>
           </div>
         )}
@@ -443,6 +526,15 @@ export default function App() {
         message={undoAction.message}
         onUndo={handleUndo}
         onDismiss={handleDismissUndo}
+      />
+    )}
+
+    {linkFor && lists && (
+      <LinkDialog
+        lists={lists}
+        listId={linkFor}
+        onSave={(listId, card) => { commit(addCard(listId, card)); setLinkFor(null); reveal(listId) }}
+        onClose={() => setLinkFor(null)}
       />
     )}
 
