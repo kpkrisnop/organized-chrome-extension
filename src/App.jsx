@@ -16,9 +16,10 @@ import Board from './components/Board'
 import Sidebar from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
+import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
 import Settings from './components/Settings'
-import { getFaviconUrl, generateId } from './utils/helpers'
+import { getFaviconUrl, generateId, isMac } from './utils/helpers'
 import {
   connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadSettings, loadCollapsed, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
@@ -28,9 +29,9 @@ import {
   addCard, addList, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
   restoreCard, sortLists,
 } from './utils/boardEdits'
-import { DEFAULTS, withDefaults } from './utils/settings'
+import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { syncBoard } from './utils/sync'
-import { openLink } from './utils/tabs'
+import { openLink, searchWeb, showTab } from './utils/tabs'
 import './styles/global.css'
 
 const SYNC_DEBOUNCE_MS = 3_000
@@ -39,13 +40,16 @@ const SYNC_EVERY_MS = 60_000
 const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
 const AUTO_SCROLL = { layoutShiftCompensation: false } // Board does this, also where it cannot scroll
 
+/** A key by what it types, or by its place when the keyboard types no Latin letters there, such as a Thai one. */
+const isKey = (e, key, code) => e.key.toLowerCase() === key || (e.code === code && !/^[ -~]$/.test(e.key))
+
 const listElement = (listId) => document.getElementById(`list-${listId}`)
 
 /** Scrolls to a collection and lights it up, once React has drawn it. */
-function reveal(listId) {
+function reveal(listId, block = 'nearest') {
   setTimeout(() => {
     const element = listElement(listId)
-    element?.scrollIntoView({ block: 'nearest' })
+    element?.scrollIntoView({ block })
     element?.animate([{ borderColor: 'var(--accent)' }, { borderColor: 'var(--accent)' }, { borderColor: 'transparent' }], 1600)
   })
 }
@@ -82,6 +86,7 @@ export default function App() {
   const [undoAction, setUndoAction] = useState(null) // { message, undo }
   const [newListId, setNewListId] = useState(null) // the collection that was just made: its name is typed first
   const [linkFor, setLinkFor] = useState(null) // the collection a new link is saved to, while its dialog is open
+  const [isSearching, setIsSearching] = useState(false)
   const [settings, setSettings] = useState(null) // { topic, boardId, isNew } while the window is open
   const [connection, setConnection] = useState(null)
   const [syncStatus, setSyncStatus] = useState({})
@@ -299,6 +304,30 @@ export default function App() {
     openLink(url, preferences).catch((e) => alert(`The link was not opened. Chrome says: ${e.message}`))
   }
 
+  /** Shows a collection of any board, unfolded. */
+  async function handleShowList(id, listId) {
+    await updateCollapsed(id, (old) => old.filter((l) => l !== listId))
+    if (id !== boardRef.current) await openBoard(id)
+    reveal(listId, 'start')
+  }
+
+  const commands = () => [
+    { title: 'New link', icon: 'link', run: handleNewLink },
+    { title: 'New collection', icon: 'list', run: () => handleNewList(lists[0]?.id ?? null) },
+    { title: 'New board', icon: 'board', run: handleAddBoard },
+    { title: 'Sort collections A to Z', icon: 'sort', run: () => reorder(sortLists, 'Sorted A to Z') },
+    { title: 'Collapse all collections', icon: 'right', run: () => changeCollapsed(() => lists.map((l) => l.id)) },
+    { title: 'Expand all collections', icon: 'down', run: () => changeCollapsed(() => []) },
+    { title: 'Open settings', icon: 'settings', run: () => setSettings({ topic: 'boards' }) },
+    connection
+      ? { title: 'Sync now', icon: 'sync', run: () => sync(boardId, { force: true }) }
+      : { title: 'Connect this board to Notion', icon: 'sync', run: () => showSettingsOf(boardId) },
+    ...[['light', 'sun'], ['dark', 'moon'], ['system', 'look']].map(([name, icon]) => ({ title: `Theme: ${name}`, icon, run: () => handleSetting('theme', name) })),
+    ...LAYOUTS.map((name) => ({ title: `Layout: ${name}`, icon: 'look', run: () => handleSetting('layout', name) })),
+    ...SIZES.map((name) => ({ title: `Card size: ${name}`, icon: 'look', run: () => handleSetting('size', name) })),
+    ...boards.filter((b) => b.id !== boardId).map((b) => ({ title: `Go to board: ${b.name}`, icon: 'board', run: () => openBoard(b.id) })),
+  ]
+
   /** beforeId: the collection it is put in front of, or null for the end of the board. */
   function handleNewList(beforeId) {
     const list = { id: generateId(), title: 'New collection', cards: [] }
@@ -374,10 +403,22 @@ export default function App() {
 
   useEffect(() => {
     function handleKeyDown(e) {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
-      if (e.key !== ',' && e.code !== 'Comma') return // the code too: on a Thai keyboard this key types a letter
-      e.preventDefault()
-      setSettings((open) => open ?? { topic: 'boards' })
+      if (e.altKey || e.shiftKey) return
+      if (isMac ? e.metaKey : e.ctrlKey) {
+        if (isKey(e, ',', 'Comma')) {
+          e.preventDefault()
+          setIsSearching(false)
+          setSettings((open) => open ?? { topic: 'boards' })
+        } else if (isKey(e, 'k', 'KeyK')) {
+          e.preventDefault()
+          if (document.querySelector('dialog[open]:not(.palette)')) return
+          setIsSearching((open) => !open)
+        }
+      } else if (isKey(e, '/', 'Slash') && !e.metaKey && !e.ctrlKey) {
+        if (e.target.closest('input, textarea, select, dialog')) return
+        e.preventDefault()
+        setIsSearching(true)
+      }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
@@ -594,6 +635,21 @@ export default function App() {
         message={undoAction.message}
         onUndo={handleUndo}
         onDismiss={handleDismissUndo}
+      />
+    )}
+
+    {isSearching && lists && (
+      <Palette
+        boards={boards}
+        boardId={boardId}
+        lists={lists}
+        tabs={activeTabs}
+        commands={commands()}
+        onOpenLink={handleOpenLink}
+        onShowTab={(tab) => showTab(tab).catch((e) => alert(`The tab was not opened. Chrome says: ${e.message}`))}
+        onShowList={handleShowList}
+        onSearchWeb={(text) => searchWeb(text, preferences).catch((e) => alert(`The search did not start. Chrome says: ${e.message}`))}
+        onClose={() => setIsSearching(false)}
       />
     )}
 

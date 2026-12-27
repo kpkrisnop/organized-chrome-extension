@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isMac } from '../utils/helpers'
 import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage'
 import BoardsPane from './BoardsPane'
 import Dialog from './Dialog'
@@ -6,7 +7,7 @@ import KeysPane from './KeysPane'
 import SettingControl from './SettingControl'
 import Icon from './Icon'
 
-const COMMAND = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
+const COMMAND = isMac ? '⌘' : 'Ctrl'
 
 const TOPICS = {
   boards: { title: 'Boards', icon: 'board', about: 'Boards live on this computer. Connect one to a Notion database if you want it synced.' },
@@ -38,6 +39,8 @@ const ENTRIES = [
   { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
   { topic: 'links', name: 'Open links in', about: 'Where a click on a link opens it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
   { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },
+  { topic: 'shortcuts', name: 'Search', about: 'Links on all boards, open tabs, collections and commands', keys: [COMMAND, 'K'] },
+  { topic: 'shortcuts', name: 'Search with one key', about: 'When you are not typing', keys: ['/'] },
   { topic: 'shortcuts', name: 'Settings', about: 'Opens this window', keys: [COMMAND, ','] },
 ]
 

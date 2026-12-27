@@ -7,6 +7,7 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 ## Features
 
 - **Collections** — group links into named lists, drag to reorder cards and lists. While you drag a collection, all of them shrink to one line. The **+** in the top bar adds a link, collection or board, and sorts collections A to Z
+- **Search** — ⌘K or Ctrl+K, or `/`, finds links on all boards, open tabs, collections and commands, also with typing mistakes. In a new tab, click the page first: until then the keys go to Chrome's address bar
 - **Collapse and colour** — a click on a title folds a collection to one line; seven colours in its ⋯ menu
 - **Open Tabs sidebar** — see all your current tabs; drag any tab into a collection to save it
 - **Live tab updates** — the sidebar refreshes automatically as you open or close tabs
@@ -88,6 +89,7 @@ Import/export uses a simple JSON schema:
 |---|---|
 | `tabs` | Read open tabs for the sidebar |
 | `storage` | Persist collections locally |
+| `search` | Search the web from ⌘K with the search engine you chose in Chrome |
 | `unlimitedStorage` | Go past the browser's 10 MB limit for saved boards |
 | `api.notion.com` | Notion sync, only for boards you connect |
 
