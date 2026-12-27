@@ -16,7 +16,7 @@ This is a **local-first Chrome extension** (New Tab replacement) — a Toby-like
 
 ## Extension Permissions
 
-`tabs`, `storage`, plus `host_permissions` for `api.github.com` and `api.notion.com` — declared in `public/manifest.json`. (No `favicon` permission; see Favicons below.)
+`tabs`, `storage`, `unlimitedStorage` (without it all boards together stop at 10 MB), plus `host_permissions` for `api.github.com` and `api.notion.com` — declared in `public/manifest.json`. (No `favicon` permission; see Favicons below.)
 
 ## Data Format
 

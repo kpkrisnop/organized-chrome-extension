@@ -18,6 +18,13 @@ const LAG_MS = 10_000
 const KEEP_TRASHED = 50 // rows that an undo can bring back
 
 class Stopped extends Error {}
+/** Most of the board is gone from Notion: nothing is changed until the user answers. */
+class AskRemove extends Error {
+  constructor(n) {
+    super(`${n} links of this board are gone from Notion. Should they be removed here too?`)
+    this.askRemove = n
+  }
+}
 
 const count = (d) => d.create.length + d.update.length + d.trash.length
 
@@ -30,9 +37,11 @@ async function pendingChanges(boardId, connection) {
 /**
  * force: also when nothing changed here and Notion was read less than a minute ago.
  * mayTrash: the number of rows the user agreed to move to the trash.
+ * mayRemove: the number of links the user agreed to remove here.
+ * keep: links that are gone from Notion stay here, and their rows come back.
  * onProgress(done, total), or onProgress(null) at the end.
  */
-export async function syncBoard(boardId, { force = false, mayTrash = 0, onProgress = () => {} } = {}) {
+export async function syncBoard(boardId, { force = false, mayTrash = 0, mayRemove = 0, keep = false, onProgress = () => {} } = {}) {
   await navigator.locks.request(`organized-sync:${boardId}`, async () => {
     const connection = await loadConnection(boardId)
     if (!connection) return
@@ -44,9 +53,9 @@ export async function syncBoard(boardId, { force = false, mayTrash = 0, onProgre
     let result
     onProgress(0, 0)
     try {
-      result = { at: tried, ...(await run(boardId, connection, mayTrash, onProgress)) }
+      result = { at: tried, ...(await run(boardId, connection, { mayTrash, mayRemove, keep }, onProgress)) }
     } catch (e) {
-      if (!(e instanceof Stopped)) result = { error: explain(e) }
+      if (!(e instanceof Stopped)) result = { error: explain(e), ...(e.askRemove && { askRemove: e.askRemove }) }
     } finally {
       onProgress(null)
     }
@@ -57,7 +66,7 @@ export async function syncBoard(boardId, { force = false, mayTrash = 0, onProgre
   })
 }
 
-async function run(boardId, connection, mayTrash, onProgress, again = 0, fresh = new Map(), firstCount) {
+async function run(boardId, connection, may, onProgress, again = 0, fresh = new Map(), firstCount) {
   const { conn, dataSourceId } = connection
   const token = (await loadKeys()).find((k) => k.id === connection.keyId)?.token
   if (!token) throw new Error('The key of this board is gone. Disconnect the board and connect it again.')
@@ -108,18 +117,30 @@ async function run(boardId, connection, mayTrash, onProgress, again = 0, fresh =
     known = Object.fromEntries(Object.entries(known).map(([id, b]) => [id, empty.has(b.page) ? { ...b, desc: '' } : b]))
   }
 
+  const gonePages = new Set(gone.map((b) => b.page))
+  const wasTrashed = { ...(stored?.conn === conn && stored.trashed) }
+  if (may.keep) {
+    // Unknown again, but with a row in the trash: sending the link brings that row back.
+    for (const [id, b] of Object.entries(known)) if (gonePages.has(b.page)) wasTrashed[id] = b.page
+    known = Object.fromEntries(Object.entries(known).filter(([, b]) => !gonePages.has(b.page)))
+  }
+
   /* Merge: the board and the base are stored together, or not at all */
   await checkConnected()
   const merged = await updateLists(boardId, (lists) => {
     const ids = new Set((lists ?? []).flatMap((l) => l.cards.map((c) => c.id)))
     // An undo that was cut off: the row is out of the trash, and its link is on the board.
-    const back = Object.entries((stored?.conn === conn && stored.trashed) || {})
+    const back = Object.entries(wasTrashed)
       .map(([id, page]) => [id, rows.find((r) => r.page === page)])
       .filter(([id, r]) => r && ids.has(id))
     const m = merge(lists ?? [], { ...Object.fromEntries(back), ...known }, rows, source.options, stored?.conn === conn ? (lists && stored.pending) ?? {} : null)
     // A trashed row that is back belongs to a link already.
     const used = new Set(Object.values(m.rows).map((b) => b.page))
-    const stillTrashed = Object.fromEntries(Object.entries((stored?.conn === conn && stored.trashed) || {}).filter(([, page]) => !used.has(page)))
+    const stillTrashed = Object.fromEntries(Object.entries(wasTrashed).filter(([, page]) => !used.has(page)))
+    // The same question as for the other direction, below: more than half at once is more likely a mistake.
+    const left = new Set(m.lists.flatMap((l) => l.cards.map((c) => c.id)))
+    const removed = [...ids].filter((id) => !left.has(id)).length
+    if (removed > 10 && removed > ids.size / 2 && removed > may.mayRemove) throw new AskRemove(removed)
     return { lists: m.lists, base: { conn, rows: m.rows, descColumn: source.descColumn, trashed: stillTrashed, asked: stored?.conn === conn && !!stored.asked } }
   })
   const base = merged.base
@@ -163,10 +184,10 @@ async function run(boardId, connection, mayTrash, onProgress, again = 0, fresh =
     const todo = diff(pass ? (await loadLists(boardId)) ?? [] : merged.lists, base.rows)
     todo.create = todo.create.filter((t) => !failed.has(t.id))
     // Perhaps an Import during this sync: merge again, so that the same links keep their rows.
-    if (pass && todo.create.length && todo.trash.length) return run(boardId, connection, mayTrash, onProgress, again, fresh, before)
+    if (pass && todo.create.length && todo.trash.length) return run(boardId, connection, may, onProgress, again, fresh, before)
     // Half of a board at once is more likely a mistake than a wish. Asked, not done, and asked until it is answered.
     const many = todo.trash.length > 10 && (base.asked || todo.trash.length > before / 2)
-    ask = many && todo.trash.length > mayTrash ? todo.trash.length : 0
+    ask = many && todo.trash.length > may.mayTrash ? todo.trash.length : 0
     if (base.asked !== !!ask) {
       base.asked = !!ask
       await checkConnected()
@@ -219,7 +240,7 @@ async function run(boardId, connection, mayTrash, onProgress, again = 0, fresh =
       for (const id of Object.keys(base.pending)) if (!started.has(id)) delete base.pending[id]
       if ((await loadConnection(boardId))?.conn === conn) await saveBase(boardId, base)
     }
-    if (changed && again < 3) return run(boardId, connection, mayTrash, onProgress, again + 1, fresh, before)
+    if (changed && again < 3) return run(boardId, connection, may, onProgress, again + 1, fresh, before)
     if (changed) break // still being edited: the next sync goes on
   }
 

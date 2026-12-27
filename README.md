@@ -84,6 +84,7 @@ Import/export uses a simple JSON schema:
 |---|---|
 | `tabs` | Read open tabs for the sidebar |
 | `storage` | Persist collections locally |
+| `unlimitedStorage` | Go past the browser's 10 MB limit for saved boards |
 | `api.notion.com` | Notion sync, only for boards you connect |
 | `api.github.com` | GitHub backup, only if you turn it on |
 

@@ -224,6 +224,37 @@ const tests = {
     await sync({ mayTrash: 25 }); await t.ok()
     assert.equal(t.notion.rows().length, 5)
   },
+  async 'most rows gone from Notion: asked before links are removed here'() {
+    const many = [{ id: 'l', title: 'Many', cards: Array.from({ length: 30 }, (_, i) => card('m' + i, 'M' + i, 'note ' + i)) }]
+    const t = await setup(many)
+    const trash = () => { for (let i = 0; i < 25; i++) t.row('M' + i).in_trash = true }
+    const here = async () => (await loadLists('main')).flatMap((l) => l.cards).length
+    await sync()
+    trash()
+    await edit(editCard('m29', { customTitle: 'edited' }))
+    for (let i = 0; i < 2; i++) { // and it is asked again until it is answered
+      await sync()
+      assert.equal((await loadStatus('main')).askRemove, 25)
+      assert.equal(await here(), 30)
+      assert.equal(t.notion.rows().length, 5)
+    }
+    const pages = new Set(t.notion.rows().map((p) => p.id))
+    await sync({ keep: true }); await t.ok()
+    assert.equal((await loadStatus('main')).askRemove, undefined)
+    assert.equal(await here(), 30)
+    assert.equal(t.notion.rows().length, 30)
+    assert.equal(t.values('M3').desc, 'note 3')
+    assert.ok(t.row('edited') && pages.has(t.row('edited').id))
+    const n = t.writes()
+    await sync(); await t.ok()
+    assert.equal(t.writes(), n)
+    trash()
+    await sync()
+    assert.equal(await here(), 30)
+    await sync({ mayRemove: 25 }); await t.ok()
+    assert.equal(await here(), 5)
+    assert.equal(t.notion.rows().length, 5)
+  },
   async 'the question about many removals cannot be passed by adding links'() {
     const many = (p, n) => [{ id: 'l' + p, title: 'Many', cards: Array.from({ length: n }, (_, i) => card(p + i, p + i)) }]
     const t = await setup(many('m', 30))

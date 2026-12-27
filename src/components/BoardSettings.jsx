@@ -136,7 +136,14 @@ function Connected({ board, connection, status, progress, onSync }) {
       </p>
       {(error || (status.error && !progress)) && <p className="backup-status backup-status--error">{error || status.error}</p>}
 
-      {status.ask && !progress ? (
+      {status.askRemove && !progress ? (
+        <div className="edit-dialog-actions">
+          <button className="card-input-save" disabled={busy} onClick={() => onSync({ keep: true })}>Keep them</button>
+          <button className="card-input-cancel board-remove" disabled={busy} onClick={() => onSync({ mayRemove: status.askRemove })}>
+            Remove {links(status.askRemove)} here
+          </button>
+        </div>
+      ) : status.ask && !progress ? (
         <div className="edit-dialog-actions">
           <button className="card-input-save" disabled={busy} onClick={getBack}>Get them back</button>
           <button className="card-input-cancel board-remove" disabled={busy} onClick={() => onSync({ mayTrash: status.ask })}>
