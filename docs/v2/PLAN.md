@@ -1,4 +1,6 @@
-# Organized v2.0.0: build plan
+# Tabonize v2.0.0: build plan
+
+KP renamed Organized to Tabonize and chose a new icon on 2026-12-27. Only what people see: storage keys, `organized.json` and the folder keep the old name. The mock still says Organized.
 
 KP approved this plan and the mock on 2026-12-27. Build it in the order below, one pull request per step.
 
@@ -92,7 +94,7 @@ Mock: steps 1 and 2. The model is OpenCart: boards are local, API keys are kept 
 
 **Top bar, only this:** name, board switcher, **+** (step 3), sync, theme, settings. The switcher lists the boards, **New board** and **Manage boards**.
 
-**Sync button:** connected, it syncs now and turns while it runs. Not connected, it opens this board in Settings. It shows a red dot after an error or when sync waits for an answer. The tooltip gives the last sync, the progress (`12/40`) or the error.
+**Sync button:** connected, it syncs now and turns while it runs. It never opens Settings: not connected, it is off and its tooltip says where to connect. It shows a red dot after an error or when sync waits for an answer. The tooltip gives the last sync, the progress (`12/40`) or the error.
 
 **Settings window:** floats over the page, topics on the left, search on top. Esc, the × and a click outside close it. ⌘, or Ctrl+, opens it. Keep the keyboard focus inside while it is open.
 
@@ -121,6 +123,7 @@ These now work for **any** board, not only the open one. Check each place that u
 Mock: step 3.
 
 - **+** in the top bar: New link, New collection, New board, Sort collections A to Z.
+- **A new board** starts with one collection called Untitled, with its name selected for typing. Settings does not open. A board added in Settings is named there.
 - A new collection goes to the **top**, with its name selected for typing.
 - Hovering the gap between two collections shows **+ New collection**, which adds one there. The button at the bottom stays.
 - New link opens the save dialog for the topmost collection in view.
@@ -205,7 +208,7 @@ Mock: step 8. A button in Chrome's toolbar opens a small window over the page.
 ## 9. Open all, save window, find duplicates
 
 - **Open all as a tab group:** named and coloured like the collection. Needs `tabGroups`. Ask first above 15 links.
-- **Save window as collection:** all tabs of this window, in a new collection on top, named with the date and ready to rename. Skip Chrome's own pages. The tabs stay open. Also in the popup, for the window it is in.
+- **Save window as collection:** all tabs of this window, in a new collection on top, named with the date and time and ready to rename. Skip Chrome's own pages. The tabs stay open. Also in the popup, for the window it is in.
 - **Find duplicate links:** not in the mock. Put it in Settings under Boards and in ⌘K. Group the same address across all boards, ignoring `http`/`https`, `www.` and a last `/`, but not the query or the `#` part, because those can be different pages. Show where each one is. Deleting is one by one, with Undo. Never delete by itself. **Show KP a screenshot before finishing this one.**
 
 ## 10. Release 2.0.0

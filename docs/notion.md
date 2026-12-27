@@ -5,15 +5,15 @@ Each board can have its own Notion database. Every link is one row. Edit, add, m
 ## Connect
 
 1. In Notion's [developer portal](https://app.notion.com/developers/connections), make a new connection with an **API token**. Allow it to read, update and insert content.
-2. In Notion, open an empty database, or a page in which Organized may make one. Under **••• > Connections**, add your connection. The key then sees this and nothing else.
-3. In Organized, open **Settings > Notion keys**, click **Add a key**, paste the token and click **Add key**.
-4. In **Settings > Boards**, press the pencil of a board. Choose the key and the database, or **New database in the page …**, and click **Connect**. If both sides already have links, Organized shows the numbers first and joins them after **Join them**.
+2. In Notion, open an empty database, or a page in which Tabonize may make one. Under **••• > Connections**, add your connection. The key then sees this and nothing else.
+3. In Tabonize, open **Settings > Notion keys**, click **Add a key**, paste the token and click **Add key**.
+4. In **Settings > Boards**, press the pencil of a board. Choose the key and the database, or **New database in the page …**, and click **Connect**. If both sides already have links, Tabonize shows the numbers first and joins them after **Join them**.
 
 The first sync sends about 2 to 3 links per second. Keep the tab open; if you close it, the sync goes on next time.
 
 Another computer or Chrome profile: do steps 3 and 4 there with the same database. Its board then shares the links.
 
-**Change connection** connects a board to another database, or to the same one with another key. It counts as disconnecting and connecting again: nothing changes in the old database, and Organized asks before it joins links on both sides.
+**Change connection** connects a board to another database, or to the same one with another key. It counts as disconnecting and connecting again: nothing changes in the old database, and Tabonize asks before it joins links on both sides.
 
 **Replace a key** in **Settings > Notion keys**. The new one must open every database that uses it.
 
@@ -32,14 +32,14 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 ## Rules
 
 - **When:** the open board syncs when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit. The sync button and **Sync now** do it at once. Other boards sync when you open them, press **Sync now**, connect them, import into them or delete a duplicate link there. A link saved with the toolbar button is sent when a New Tab page shows its board.
-- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Organized wins. The order: Notion wins.
+- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Tabonize wins. The order: Notion wins.
 - **The same link added on two computers:** it becomes one if name and note agree. Otherwise both stay.
 - **Deleted on one side, edited on the other:** the edit wins and the link stays.
 - **Typing in Notion during a sync:** each row is looked at again just before it is changed or trashed, and what was typed is merged first.
 - **Undo** brings the same row back from the Notion trash, with your own columns.
 - **A full workspace:** edits are still sent. If more than half of the board was replaced, the old rows stay until there is room.
 - **Deleting** moves the row to the Notion trash, and trashing a row removes the link here.
-- **More than half of a board (and more than 10 links) removed at once:** Organized asks before it trashes the rows. The same the other way: if that many rows are gone from Notion, it asks before it removes the links here, and sends nothing until it is answered. Links that you keep get new rows; the old ones stay as they are, with your own columns.
+- **More than half of a board (and more than 10 links) removed at once:** Tabonize asks before it trashes the rows. The same the other way: if that many rows are gone from Notion, it asks before it removes the links here, and sends nothing until it is answered. Links that you keep get new rows; the old ones stay as they are, with your own columns.
 - **Notion cannot be read, the database is in the trash, or every row is gone:** nothing is removed here. That includes the only link of a board: if it was removed on purpose, disconnect and connect again.
 - **Emptied Name, URL or Collection** in Notion is filled in again. An emptied Description is taken over.
 - **Import** into a connected board changes Notion too. The same link in the same collection keeps its row.

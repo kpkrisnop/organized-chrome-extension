@@ -1,6 +1,6 @@
 # Context
 
-Glossary for Organized. Terms only — no implementation detail. If a word here
+Glossary for Tabonize. Terms only — no implementation detail. If a word here
 disagrees with the code, say so rather than inventing a third name.
 
 ## Board

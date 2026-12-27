@@ -2,7 +2,7 @@ import Icon from './Icon'
 import Menu from './Menu'
 
 function syncHint({ connection, status, progress }) {
-  if (!connection) return 'Only on this computer. Click to connect this board to Notion'
+  if (!connection) return 'Only on this computer. To sync with Notion, connect this board in Settings > Boards'
   if (progress) return `Syncing ${progress.total ? `${progress.done}/${progress.total}.` : '…'} Keep this tab open until it is done. If you close it, the sync goes on next time.`
   if (status.ask || status.askRemove) return `${status.error} Answer in Settings > Boards.`
   if (status.error) return status.error
@@ -12,7 +12,7 @@ function syncHint({ connection, status, progress }) {
 }
 
 export default function Navbar({
-  theme, onThemeToggle, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onConnect, onOpenSettings,
+  theme, onThemeToggle, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
   onNewLink, onNewList, onSaveWindow, onSortLists,
 }) {
   const { connection, status, progress } = notion
@@ -22,7 +22,7 @@ export default function Navbar({
   return (
     <nav className="navbar">
       <div className="navbar-left">
-        <span className="navbar-brand">Organized</span>
+        <span className="navbar-brand">Tabonize</span>
         <Menu
           className="board-switch"
           title="Switch board"
@@ -51,7 +51,8 @@ export default function Navbar({
         />
         <button
           className={`icon-btn${progress ? ' icon-btn--busy' : ''}`}
-          onClick={() => { if (!connection) onConnect(); else if (!progress) onSync() }}
+          onClick={() => { if (!progress) onSync() }}
+          disabled={!connection}
           title={hint}
           aria-label={hint}
         >
