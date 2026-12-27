@@ -1,0 +1,209 @@
+/* The Notion API over fetch(). Needs host_permissions for api.notion.com. */
+
+const API = 'https://api.notion.com/v1'
+/** Pinned: databases are containers, rows live in a data source. */
+const VERSION = '2025-09-03'
+const GAP_MS = 340 // Notion allows about 3 requests per second per key
+const TIMEOUT_MS = 45_000
+const TRIES = 4
+
+const TITLE_COLUMN = 'Name'
+const COLUMNS = { URL: 'url', Collection: 'select', Description: 'rich_text', Order: 'number' }
+
+export class NotionError extends Error {
+  constructor(status, code, message) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+  /** The next request would fail the same way. */
+  get stop() { return [0, 401, 403, 429].includes(this.status) || this.status >= 500 }
+}
+
+/** What went wrong and what to do about it. */
+export function explain(e) {
+  if (!(e instanceof NotionError)) return e?.message ?? String(e)
+  if (e.status === 0) return 'Notion cannot be reached. Your changes are kept and sent later.'
+  if (e.status === 401) return 'Notion does not accept the key. Replace it here; your changes are kept.'
+  if (e.status === 403) return 'The key may not do this. Allow it to read, update and insert content. A free workspace can also be full.'
+  if (e.status === 404) return 'The database is not shared with this key, or it was deleted. In Notion, open it, then ••• > Connections. Nothing was removed here.'
+  if (e.status === 429 || e.status >= 500) return 'Notion is busy. Organized tries again later.'
+  return `Notion refused this: ${e.message}`
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const nextSlot = new Map() // per key
+async function slot(token) {
+  const now = Date.now()
+  const at = Math.max(now, nextSlot.get(token) ?? 0)
+  nextSlot.set(token, at + GAP_MS)
+  if (at > now) await sleep(at - now)
+}
+
+/* Reads are repeated. A write is repeated only when Notion said it did nothing:
+ * after a lost answer it may have been saved, and the next sync finds out. */
+export async function request(token, method, path, body) {
+  const isRead = method === 'GET' || path === '/search' || path.endsWith('/query')
+  for (let attempt = 1; ; attempt++) {
+    await slot(token)
+    let error
+    let wait = 500 * 2 ** attempt
+    try {
+      const res = await fetch(API + path, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Notion-Version': VERSION, 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        cache: 'no-store',
+      })
+      if (res.ok) return await res.json()
+      const info = await res.json().catch(() => ({}))
+      error = new NotionError(res.status, info.code ?? 'error', info.message ?? res.statusText)
+      wait = Number(res.headers.get('Retry-After')) * 1000 || wait
+    } catch (e) {
+      error = new NotionError(0, 'network', String(e))
+    }
+    const nothingDone = [409, 429, 529].includes(error.status)
+    const again = nothingDone || (isRead && (error.status === 0 || error.status >= 500))
+    if (!again || attempt >= TRIES) throw error
+    await sleep(wait)
+  }
+}
+
+const plain = (texts) => (texts ?? []).map((t) => t.plain_text ?? '').join('')
+
+/* ── Setting up ── */
+
+export async function checkKey(token) {
+  const me = await request(token, 'GET', '/users/me')
+  return { name: me.name || 'Notion key', workspace: me.bot?.workspace_name ?? '' }
+}
+
+/** Databases, or pages a new database can go into. Rows are pages too, and are left out. */
+export async function findTargets(token, kind) {
+  const found = []
+  let cursor
+  do {
+    const r = await request(token, 'POST', '/search', {
+      filter: { property: 'object', value: kind }, page_size: 100, ...(cursor && { start_cursor: cursor }),
+    })
+    for (const o of r.results) {
+      if (kind === 'page' && /^(database|data_source)_id$/.test(o.parent?.type)) continue
+      const title = o.title ?? Object.values(o.properties ?? {}).find((p) => p.type === 'title')?.title
+      found.push({ id: o.id, title: plain(title) || '(untitled)' })
+    }
+    cursor = r.has_more ? r.next_cursor : null
+  } while (cursor && found.length < 300)
+  return found
+}
+
+const definition = (type, collections) =>
+  type === 'select' ? { select: { options: collections.map((name) => ({ name })) } } : { [type]: {} }
+
+/** collections: their names in board order, so that the column and another computer get them in that order. */
+export async function createDatabase(token, pageId, name, collections) {
+  const db = await request(token, 'POST', '/databases', {
+    parent: { type: 'page_id', page_id: pageId },
+    title: [{ type: 'text', text: { content: name } }],
+    initial_data_source: {
+      properties: {
+        [TITLE_COLUMN]: { title: {} },
+        ...Object.fromEntries(Object.entries(COLUMNS).map(([c, type]) => [c, definition(type, collections)])),
+      },
+    },
+  })
+  return { dataSourceId: db.data_sources[0].id, databaseId: db.id, name }
+}
+
+/** Uses a database that exists: adds the columns it lacks, refuses a column of another type. */
+export async function adoptDatabase(token, dataSourceId, collections) {
+  const ds = await request(token, 'GET', `/data_sources/${dataSourceId}`)
+  const add = {}
+  for (const [column, type] of Object.entries(COLUMNS)) {
+    const has = ds.properties[column]
+    if (!has) add[column] = definition(type, collections)
+    else if (has.type !== type) throw new Error(`The column "${column}" of this database is of type ${has.type}, but Organized needs ${type}. Rename it or choose another database.`)
+  }
+  if (Object.keys(add).length) await request(token, 'PATCH', `/data_sources/${dataSourceId}`, { properties: add })
+  return { dataSourceId, databaseId: ds.parent?.database_id ?? '', name: plain(ds.title) || '(untitled)' }
+}
+
+/* ── Rows ── */
+
+/** Everything the sync needs to know about the database. Throws when it cannot be used now. */
+export async function readSource(token, dataSourceId) {
+  const ds = await request(token, 'GET', `/data_sources/${dataSourceId}`)
+  const db = ds.parent?.database_id && await request(token, 'GET', `/databases/${ds.parent.database_id}`)
+  if (ds.in_trash || db?.in_trash) throw new Error('The Notion database is in the trash. Restore it there, or disconnect this board. Nothing was removed here.')
+  for (const [column, type] of Object.entries(COLUMNS)) {
+    if (ds.properties[column]?.type !== type) throw new Error(`The Notion column "${column}" was renamed, deleted or changed. Change it back to type ${type}. Nothing was removed here.`)
+  }
+  return {
+    name: plain(ds.title) || '(untitled)',
+    title: Object.keys(ds.properties).find((p) => ds.properties[p].type === 'title'),
+    options: (ds.properties.Collection.select?.options ?? []).map((o) => o.name),
+  }
+}
+
+function readPage(page, titleColumn) {
+  const p = page.properties
+  return {
+    page: page.id,
+    name: plain(p[titleColumn]?.title),
+    url: p.URL?.url ?? '',
+    desc: plain(p.Description?.rich_text),
+    coll: p.Collection?.select?.name ?? '',
+    order: p.Order?.number ?? null,
+  }
+}
+
+export async function readRows(token, dataSourceId, titleColumn) {
+  const rows = []
+  let cursor
+  do {
+    const r = await request(token, 'POST', `/data_sources/${dataSourceId}/query`, { page_size: 100, ...(cursor && { start_cursor: cursor }) })
+    rows.push(...r.results.map((p) => readPage(p, titleColumn)))
+    cursor = r.has_more ? r.next_cursor : null
+  } while (cursor)
+  // A row can move to a later page while we read, and come twice.
+  return [...new Map(rows.map((r) => [r.page, r])).values()]
+}
+
+/** One row that was missing from the query. Null when it is trashed, deleted or moved to another database. */
+export async function readRow(token, pageId, dataSourceId, titleColumn) {
+  try {
+    const page = await request(token, 'GET', `/pages/${pageId}`)
+    return page.in_trash || page.parent?.data_source_id !== dataSourceId ? null : readPage(page, titleColumn)
+  } catch (e) {
+    if (e.status === 404) return null
+    throw e
+  }
+}
+
+/** Notion takes at most 2000 characters per piece of text. Never cuts an emoji in half. */
+function texts(value) {
+  const pieces = []
+  for (let i = 0; i < value.length;) {
+    let end = Math.min(i + 2000, value.length)
+    if (end < value.length && /[\uD800-\uDBFF]/.test(value[end - 1])) end--
+    pieces.push({ type: 'text', text: { content: value.slice(i, end) } })
+    i = end
+  }
+  return pieces
+}
+
+function cells(row, titleColumn) {
+  const out = {}
+  if ('name' in row) out[titleColumn] = { title: texts(row.name) }
+  if ('url' in row) out.URL = { url: row.url || null }
+  if ('desc' in row) out.Description = { rich_text: texts(row.desc) }
+  if ('coll' in row) out.Collection = { select: { name: row.coll } }
+  if ('order' in row) out.Order = { number: row.order }
+  return out
+}
+
+export const createRow = async (token, dataSourceId, titleColumn, row) =>
+  (await request(token, 'POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties: cells(row, titleColumn) })).id
+export const updateRow = (token, pageId, titleColumn, changes) =>
+  request(token, 'PATCH', `/pages/${pageId}`, { properties: cells(changes, titleColumn) })
+export const trashRow = (token, pageId) => request(token, 'PATCH', `/pages/${pageId}`, { in_trash: true })

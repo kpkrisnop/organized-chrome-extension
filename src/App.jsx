@@ -15,31 +15,90 @@ import Board from './components/Board'
 import Sidebar from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
+import BackupSettings from './components/BackupSettings'
+import BoardSettings from './components/BoardSettings'
 import { getFaviconUrl, generateId } from './utils/helpers'
-import { loadLists, saveLists, loadTheme, saveTheme } from './utils/storage'
+import {
+  MAIN, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBackup, loadBoards, loadConnection, loadLists,
+  loadStatus, loadTheme, onStorageChange, saveActiveBoard, saveBackup, saveTheme, statusKey, updateBoards, updateLists,
+} from './utils/storage'
+import {
+  addCard, addList, editCard, moveCard, moveList, removeCard, removeList, renameList, restoreCard,
+} from './utils/boardEdits'
+import { DEFAULT_BACKUP, maybeBackup, isStale } from './utils/backup'
+import { syncBoard } from './utils/sync'
 import './styles/global.css'
 
+const BACKUP_DEBOUNCE_MS = 30_000
+const SYNC_DEBOUNCE_MS = 3_000
+const SYNC_EVERY_MS = 60_000
+
 export default function App() {
-  const [lists, setLists] = useState([])
+  const [boards, setBoards] = useState([])
+  const [boardId, setBoardId] = useState(null)
+  const [lists, setLists] = useState(null) // null while a board is loading
+  const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [activeTabs, setActiveTabs] = useState([])
   const [theme, setTheme] = useState('light')
-  const [isLoaded, setIsLoaded] = useState(false)
   const [activeItem, setActiveItem] = useState(null) // { type, label, url }
-  const [undoAction, setUndoAction] = useState(null) // { message, snapshotLists }
+  const [undoAction, setUndoAction] = useState(null) // { message, undo }
+  const [backup, setBackup] = useState(DEFAULT_BACKUP)
+  const [showBackup, setShowBackup] = useState(false)
+  const [showBoard, setShowBoard] = useState(false)
+  const [connection, setConnection] = useState(null)
+  const [syncStatus, setSyncStatus] = useState({})
+  const [progress, setProgress] = useState(null) // { done, total } while this tab syncs
 
-  // Tracks which list the dragged card currently lives in (may change during dragOver)
-  const activeCardListId = useRef(null)
+  const boardRef = useRef(null)
+  const unsaved = useRef({ edits: 0 }) // edits of this tab on their way to storage; a new object per opened board
 
   /* ── Init ───────────────────────────────────────────────────────────────── */
   useEffect(() => {
     async function init() {
-      const [savedLists, savedTheme] = await Promise.all([loadLists(), loadTheme()])
-      setLists(savedLists ?? [])
-      setTheme(savedTheme ?? 'light')
-      setIsLoaded(true)
+      const [savedBoards, active, savedTheme, savedBackup] = await Promise.all([
+        loadBoards(),
+        loadActiveBoard(),
+        loadTheme(),
+        loadBackup(),
+      ])
+      setTheme(savedTheme)
+      setBackup({ ...DEFAULT_BACKUP, ...savedBackup })
+      setBoards(savedBoards)
+      await openBoard(savedBoards.some((b) => b.id === active) ? active : MAIN)
     }
     init()
   }, [])
+
+  async function openBoard(id) {
+    boardRef.current = id
+    unsaved.current = { edits: 0 }
+    setBoardId(id)
+    setLists(null)
+    setPreview(null)
+    setUndoAction(null)
+    setProgress(null)
+    saveActiveBoard(id)
+    const [savedLists, savedConnection, savedStatus] = await Promise.all([loadLists(id), loadConnection(id), loadStatus(id)])
+    if (boardRef.current !== id) return
+    setLists(savedLists ?? [])
+    setConnection(savedConnection)
+    setSyncStatus(savedStatus)
+  }
+
+  /* Storage is the truth: another tab or a sync can change the board too. */
+  useEffect(() => onStorageChange((changes) => {
+    const id = boardRef.current
+    if (!id) return
+    if (changes.organized_backup) setBackup({ ...DEFAULT_BACKUP, ...changes.organized_backup.newValue })
+    if (changes.organized_boards) {
+      const all = changes.organized_boards.newValue
+      setBoards(all)
+      if (!all.some((b) => b.id === id)) return openBoard(MAIN) // removed in another tab
+    }
+    if (changes[connectionKey(id)]) setConnection(changes[connectionKey(id)].newValue ?? null)
+    if (changes[statusKey(id)]) setSyncStatus(changes[statusKey(id)].newValue ?? {})
+    if (changes[listsKey(id)] && !unsaved.current.edits) setLists(changes[listsKey(id)].newValue ?? [])
+  }), [])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -77,9 +136,75 @@ export default function App() {
     }
   }, [])
 
+  /* Push to GitHub once edits settle. Every open tab gets here after an edit, so
+   * they take turns and read the config again: the second one finds the file
+   * already up to date. Keyed on the board only, never on `backup`: a push
+   * writes lastRun back into it, which would re-trigger the effect forever. */
+  useEffect(() => {
+    if (!lists) return
+    const timer = setTimeout(() => navigator.locks.request('organized-backup', async () => {
+      const config = { ...DEFAULT_BACKUP, ...(await loadBackup()) }
+      const next = await maybeBackup(lists, config, boardId)
+      if (next === config) return // nothing attempted
+      setBackup(next)
+      await saveBackup(next)
+    }), BACKUP_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [lists, boardId])
+
+  /* ── Notion ──────────────────────────────────────────────────────────────── */
+  const sync = useCallback(async (id, options) => {
+    await syncBoard(id, {
+      ...options,
+      onProgress: (done, total) => {
+        if (boardRef.current === id) setProgress(done === null ? null : { done, total })
+      },
+    })
+  }, [])
+
+  const conn = connection?.conn
+  const isLoaded = lists !== null
+
+  // Read Notion when the board opens, when the tab is shown again, and every minute while it is visible.
+  useEffect(() => {
+    if (!conn || !isLoaded) return
+    const run = () => { if (document.visibilityState === 'visible') sync(boardId) }
+    run()
+    const timer = setInterval(run, SYNC_EVERY_MS)
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', run)
+    }
+  }, [conn, isLoaded, boardId, sync])
+
+  // Send edits once they settle. What a sync itself brought in leaves nothing to send, so this does not loop.
+  useEffect(() => {
+    if (!conn || !lists) return
+    const timer = setTimeout(() => sync(boardId), SYNC_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [conn, lists, boardId, sync])
+
   /* ── Helpers ─────────────────────────────────────────────────────────────── */
-  async function persist(newLists) {
-    await saveLists(newLists)
+  /* Shows the edit at once, then applies the same edit to what is stored. */
+  async function commit(edit) {
+    const id = boardId
+    const mine = unsaved.current
+    setLists(edit)
+    mine.edits++
+    try {
+      await updateLists(id, (stored) => edit(stored ?? []))
+    } finally {
+      if (--mine.edits === 0) {
+        const stored = await loadLists(id)
+        if (stored && unsaved.current === mine && !mine.edits) setLists(stored)
+      }
+    }
+  }
+
+  function handleBackupSave(config) {
+    setBackup(config)
+    saveBackup(config)
   }
 
   function findListIdByCardId(cardId) {
@@ -90,9 +215,24 @@ export default function App() {
   }
 
   /* ── Handlers ────────────────────────────────────────────────────────────── */
-  async function handleImport(importedLists) {
-    setLists(importedLists)
-    await saveLists(importedLists)
+  const handleImport = (importedLists) => commit(() => importedLists)
+
+  async function handleAddBoard() {
+    const board = { id: generateId(), name: 'New board' }
+    setBoards(await updateBoards((all) => [...all, board]))
+    await openBoard(board.id)
+    setShowBoard(true)
+  }
+
+  async function handleRenameBoard(name) {
+    setBoards(await updateBoards((all) => all.map((b) => (b.id === boardId ? { ...b, name } : b))))
+  }
+
+  async function handleRemoveBoard() {
+    setShowBoard(false)
+    const removed = boardId
+    await openBoard(MAIN)
+    setBoards(await deleteBoard(removed))
   }
 
   function handleExport() {
@@ -101,7 +241,7 @@ export default function App() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'organized.json'
+    a.download = boardId === MAIN ? 'organized.json' : `organized-${board.name}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -112,49 +252,27 @@ export default function App() {
     await saveTheme(next)
   }
 
-  function handleListUpdate(updatedList) {
-    const newLists = lists.map((l) => (l.id === updatedList.id ? updatedList : l))
-    setLists(newLists)
-    persist(newLists)
-  }
-
   function handleListDelete(listId) {
-    const deletedList = lists.find((l) => l.id === listId)
-    const snapshot = lists
-    const newLists = lists.filter((l) => l.id !== listId)
-    setLists(newLists)
-    persist(newLists)
-    setUndoAction({
-      message: `Deleted "${deletedList?.title || 'collection'}"`,
-      snapshotLists: snapshot,
-    })
+    const index = lists.findIndex((l) => l.id === listId)
+    const list = lists[index]
+    commit(removeList(listId))
+    setUndoAction({ message: `Deleted "${list.title || 'collection'}"`, undo: addList(list, index) })
   }
 
   function handleCardDelete(listId, cardId) {
     const list = lists.find((l) => l.id === listId)
-    const card = list?.cards.find((c) => c.id === cardId)
-    const snapshot = lists
-    const newLists = lists.map((l) =>
-      l.id === listId ? { ...l, cards: l.cards.filter((c) => c.id !== cardId) } : l
-    )
-    setLists(newLists)
-    persist(newLists)
+    const index = list.cards.findIndex((c) => c.id === cardId)
+    const card = list.cards[index]
+    commit(removeCard(cardId))
     setUndoAction({
-      message: `Deleted "${card?.customTitle || card?.title || 'link'}"`,
-      snapshotLists: snapshot,
+      message: `Deleted "${card.customTitle || card.title || 'link'}"`,
+      undo: restoreCard(list, card, index),
     })
-  }
-
-  function handleAddList(newList) {
-    const newLists = [...lists, newList]
-    setLists(newLists)
-    persist(newLists)
   }
 
   function handleUndo() {
     if (!undoAction) return
-    setLists(undoAction.snapshotLists)
-    persist(undoAction.snapshotLists)
+    commit(undoAction.undo)
     setUndoAction(null)
   }
 
@@ -175,7 +293,7 @@ export default function App() {
   function handleDragStart({ active }) {
     const data = active.data.current
     if (data?.type === 'card') {
-      activeCardListId.current = data.listId
+      setPreview(lists)
       setActiveItem({ type: 'card', label: data.card.customTitle || data.card.title, url: data.card.url })
     } else if (data?.type === 'tab') {
       setActiveItem({ type: 'tab', label: data.tab.title, url: data.tab.url })
@@ -189,128 +307,102 @@ export default function App() {
     const activeData = active.data.current
     if (activeData?.type !== 'card') return
 
-    const currentListId = activeCardListId.current
     const overData = over.data.current
     // over might be a card (with listId) or a list (with listId from useDroppable)
     const targetListId = overData?.listId ?? over.id
 
-    if (!targetListId || currentListId === targetListId) return
-
-    setLists((prev) => {
-      const targetList = prev.find((l) => l.id === targetListId)
-      if (!targetList) return prev // not a valid list target
-
-      const sourceList = prev.find((l) => l.id === currentListId)
-      const card = sourceList?.cards.find((c) => c.id === active.id)
-      if (!card) return prev
-
-      activeCardListId.current = targetListId
-
-      const overCardIndex = targetList.cards.findIndex((c) => c.id === over.id)
-
-      return prev.map((list) => {
-        if (list.id === currentListId) {
-          return { ...list, cards: list.cards.filter((c) => c.id !== active.id) }
-        }
-        if (list.id === targetListId) {
-          const newCards = [...list.cards]
-          if (overCardIndex >= 0) {
-            newCards.splice(overCardIndex, 0, card)
-          } else {
-            newCards.push(card)
-          }
-          return { ...list, cards: newCards }
-        }
-        return list
-      })
+    setPreview((prev) => {
+      const targetList = prev?.find((l) => l.id === targetListId)
+      if (!targetList || targetList.cards.some((c) => c.id === active.id)) return prev
+      const overCard = targetList.cards.find((c) => c.id === over.id)
+      return moveCard(active.id, targetListId, overCard?.id ?? null)(prev)
     })
   }
 
-  function handleDragEnd({ active, over }) {
-    const currentListId = activeCardListId.current
-    activeCardListId.current = null
+  function endDrag() {
     setActiveItem(null)
+    setPreview(null)
+  }
+
+  function handleDragEnd({ active, over }) {
+    const dragged = preview
+    endDrag()
 
     if (!over) return
 
     const activeData = active.data.current
+    const overData = over.data.current
 
     /* — List reorder — */
     if (activeData?.type === 'list') {
-      const overData = over.data.current
-      const targetId = overData?.type === 'card' ? overData.listId
-        : overData?.listId ?? over.id
-      if (targetId !== active.id) {
-        setLists((prev) => {
-          const oldIdx = prev.findIndex((l) => l.id === active.id)
-          const newIdx = prev.findIndex((l) => l.id === targetId)
-          if (oldIdx < 0 || newIdx < 0) return prev
-          const newLists = arrayMove(prev, oldIdx, newIdx)
-          persist(newLists)
-          return newLists
-        })
-      }
+      commit(moveList(active.id, overData?.listId ?? over.id))
       return
     }
 
     /* — Tab dropped onto a list or card — */
     if (activeData?.type === 'tab') {
       const tab = activeData.tab
-      const overData = over.data.current
-      const targetListId = overData?.listId ?? over.id
-
-      setLists((prev) => {
-        const targetList = prev.find((l) => l.id === targetListId)
-        if (!targetList) return prev
-
-        const newCard = {
-          id: generateId(),
-          title: tab.title || tab.url,
-          url: tab.url,
-          customTitle: tab.title || tab.url,
-          customDescription: '',
-          favIconUrl: tab.favIconUrl || '',
-        }
-        const newLists = prev.map((l) =>
-          l.id === targetListId ? { ...l, cards: [...l.cards, newCard] } : l
-        )
-        persist(newLists)
-        return newLists
-      })
+      commit(addCard(overData?.listId ?? over.id, {
+        id: generateId(),
+        title: tab.title || tab.url,
+        url: tab.url,
+        customTitle: tab.title || tab.url,
+        customDescription: '',
+        favIconUrl: tab.favIconUrl || '',
+      }))
       return
     }
 
-    /* — Card reorder within same list — */
-    if (activeData?.type === 'card') {
-      const overData = over.data.current
-      if (overData?.listId === currentListId && over.id !== active.id) {
-        setLists((prev) => {
-          const list = prev.find((l) => l.id === currentListId)
-          if (!list) return prev
-          const oldIndex = list.cards.findIndex((c) => c.id === active.id)
-          const newIndex = list.cards.findIndex((c) => c.id === over.id)
-          if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
-            persist(prev)
-            return prev
-          }
-          const newLists = prev.map((l) =>
-            l.id === currentListId ? { ...l, cards: arrayMove(l.cards, oldIndex, newIndex) } : l
-          )
-          persist(newLists)
-          return newLists
-        })
-      } else {
-        // Cross-list move was already applied in dragOver — just persist
-        setLists((prev) => { persist(prev); return prev })
-      }
+    /* — Card: save where the preview shows it, as one move — */
+    if (activeData?.type === 'card' && dragged) {
+      const target = dragged.find((l) => l.cards.some((c) => c.id === active.id))
+      if (!target) return
+      let cards = target.cards
+      const from = cards.findIndex((c) => c.id === active.id)
+      const to = cards.findIndex((c) => c.id === over.id)
+      if (to >= 0) cards = arrayMove(cards, from, to)
+      const at = to >= 0 ? to : from
+      if (lists.find((l) => l.id === target.id)?.cards[at]?.id === active.id) return // dropped where it was
+      const before = cards[cards.findIndex((c) => c.id === active.id) + 1]
+      commit(moveCard(active.id, target.id, before?.id ?? null))
     }
   }
 
   /* ── Render ──────────────────────────────────────────────────────────────── */
   if (!isLoaded) return <div className="loading">Loading…</div>
 
-  if (lists.length === 0) {
-    return <ImportScreen onImport={handleImport} />
+  const board = boards.find((b) => b.id === boardId) ?? { id: boardId, name: '' }
+  const dialogs = (
+    <>
+      {showBackup && (
+        <BackupSettings
+          config={backup}
+          lists={lists}
+          boardId={boardId}
+          onSave={handleBackupSave}
+          onClose={() => setShowBackup(false)}
+        />
+      )}
+      {showBoard && (
+        <BoardSettings
+          key={boardId}
+          board={board}
+          boards={boards}
+          lists={lists}
+          connection={connection}
+          status={syncStatus}
+          progress={progress}
+          onRename={handleRenameBoard}
+          onRemove={handleRemoveBoard}
+          onSync={(options) => sync(boardId, { force: true, ...options })}
+          onClose={() => setShowBoard(false)}
+        />
+      )}
+    </>
+  )
+
+  if (lists.length === 0 && boards.length === 1 && !connection) {
+    return <><ImportScreen onImport={handleImport} onConnect={() => setShowBoard(true)} />{dialogs}</>
   }
 
   return (
@@ -319,18 +411,35 @@ export default function App() {
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={handleDragStart}
+      onDragCancel={endDrag}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
       <div className="app">
-        <Navbar theme={theme} onThemeToggle={handleThemeToggle} onExport={handleExport} />
+        <Navbar
+          theme={theme}
+          onThemeToggle={handleThemeToggle}
+          onExport={handleExport}
+          onImport={handleImport}
+          onOpenBackup={() => setShowBackup(true)}
+          backupStale={isStale(backup)}
+          boards={boards}
+          boardId={boardId}
+          onSwitchBoard={openBoard}
+          onAddBoard={handleAddBoard}
+          notion={{ connection, status: syncStatus, progress }}
+          onOpenBoard={() => setShowBoard(true)}
+        />
         <div className="main-layout">
           <Board
-            lists={lists}
-            onListUpdate={handleListUpdate}
+            key={boardId}
+            lists={preview ?? lists}
+            onListRename={(id, title) => commit(renameList(id, title))}
             onListDelete={handleListDelete}
+            onCardAdd={(id, card) => commit(addCard(id, card))}
+            onCardEdit={(id, changes) => commit(editCard(id, changes))}
             onCardDelete={handleCardDelete}
-            onAddList={handleAddList}
+            onAddList={(list) => commit(addList(list))}
           />
           <Sidebar tabs={activeTabs} />
         </div>
@@ -368,6 +477,8 @@ export default function App() {
         onDismiss={handleDismissUndo}
       />
     )}
+
+    {dialogs}
   </>
   )
 }

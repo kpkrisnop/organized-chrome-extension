@@ -3,7 +3,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import List from './List'
 import { generateId } from '../utils/helpers'
 
-export default function Board({ lists, onListUpdate, onListDelete, onCardDelete, onAddList }) {
+export default function Board({ lists, onListRename, onListDelete, onCardAdd, onCardEdit, onCardDelete, onAddList }) {
   const [isAddingList, setIsAddingList] = useState(false)
   const [newListTitle, setNewListTitle] = useState('')
 
@@ -29,8 +29,10 @@ export default function Board({ lists, onListUpdate, onListDelete, onCardDelete,
           <List
             key={list.id}
             list={list}
-            onUpdate={onListUpdate}
+            onRename={onListRename}
             onDelete={onListDelete}
+            onCardAdd={onCardAdd}
+            onCardEdit={onCardEdit}
             onCardDelete={onCardDelete}
           />
         ))}

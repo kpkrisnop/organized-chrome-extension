@@ -718,6 +718,95 @@ input { font-family: inherit; }
   margin-top: 6px;
 }
 
+/* ─── Backup ───────────────────────────────────────────────────────────────── */
+.navbar-btn--warn {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.navbar-btn--warn:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.backup-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.backup-toggle input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.backup-hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.backup-hint a {
+  color: var(--accent);
+}
+
+.backup-status {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.backup-status--error {
+  color: var(--danger);
+}
+
+/* ─── Boards and Notion ─────────────────────────────────────────────────────── */
+.navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.board-select {
+  margin-left: 10px;
+  max-width: 200px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.board-select:hover { background: var(--bg-hover); }
+.navbar-btn--icon { padding: 6px; }
+
+.board-section {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.board-remove { color: var(--danger); }
+
+.card-input-save:disabled,
+.card-input-cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ─── Undo Toast ───────────────────────────────────────────────────────────── */
 .undo-toast {
   position: fixed;

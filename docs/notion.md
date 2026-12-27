@@ -1,0 +1,46 @@
+# Sync a board with Notion
+
+Each board can have its own Notion database. Every link is one row. Edit, add, move and delete on either side.
+
+## Connect
+
+1. In Notion's [developer portal](https://app.notion.com/developers/connections), make a new connection with an **API token**. Allow it to read, update and insert content.
+2. In Notion, open an empty database, or a page in which Organized may make one. Under **••• > Connections**, add your connection. The key then sees this and nothing else.
+3. In Organized, click **Connect Notion**. Paste the token and click **Add key**.
+4. Choose the database, or **New database in the page …**, and click **Connect**. If both sides already have links, Organized shows the numbers first and joins them after **Join them**.
+
+The first sync sends about 2 to 3 links per second. Keep the tab open; if you close it, the sync goes on next time.
+
+Another computer or Chrome profile: do steps 3 and 4 there with the same database. Its board then shares the links.
+
+## Columns
+
+| Column | Meaning |
+|---|---|
+| Name | The title of the link |
+| URL | The link. `example.com` works too. A row without a usable link is left alone. |
+| Collection | The collection. A new option makes a new collection, at the end of the board. |
+| Description | The note of the link |
+| Order | The position inside its collection. Empty means at the end. |
+
+Other columns are yours. Do not rename or retype these; the title column may have any name. In Notion, group a view by Collection and sort by Order to see the board as it is here.
+
+## Rules
+
+- **When:** when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit.
+- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Organized wins.
+- **Deleted on one side, edited on the other:** the edit wins and the link stays.
+- **Deleting** moves the row to the Notion trash, and trashing a row removes the link here.
+- **More than half of a board (and more than 10 links) removed at once:** Organized asks before it trashes the rows.
+- **Notion cannot be read, the database is in the trash, or every row is gone:** nothing is removed here.
+- **Emptied Name, URL or Collection** in Notion is filled in again. An emptied Description is taken over.
+- **Import** into a connected board changes Notion too. The same link in the same collection keeps its row.
+
+## Limits
+
+- The order of the collections and empty collections are not in Notion. Each computer keeps its own.
+- When the last link of a collection is moved or removed in Notion, the collection disappears here.
+- Commas in a collection name become spaces in Notion. Names that differ only by case are one collection there.
+- A link over 2000 characters is left empty in Notion.
+- A free Notion workspace with two or more members has a limited number of blocks, and each row is one.
+- The key is stored unencrypted in this browser profile and is sent only to api.notion.com.

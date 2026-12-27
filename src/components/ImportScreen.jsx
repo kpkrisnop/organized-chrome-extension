@@ -1,32 +1,13 @@
 import { useState, useRef } from 'react'
-import { normalizeImportedData, generateId } from '../utils/helpers'
+import { parseOrganizedFile, generateId } from '../utils/helpers'
 
-export default function ImportScreen({ onImport }) {
+export default function ImportScreen({ onImport, onConnect }) {
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState('')
   const fileInputRef = useRef(null)
 
   function processFile(file) {
-    if (!file) return
-    if (!file.name.endsWith('.json')) {
-      setError('Please upload a .json file.')
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      try {
-        const data = JSON.parse(e.target.result)
-        const lists = normalizeImportedData(data)
-        if (lists.length === 0) {
-          setError('No collections found in the file.')
-          return
-        }
-        onImport(lists)
-      } catch {
-        setError('Could not parse the file. Make sure it is a valid organized.json.')
-      }
-    }
-    reader.readAsText(file)
+    parseOrganizedFile(file).then(onImport, setError)
   }
 
   function handleDrop(e) {
@@ -75,6 +56,9 @@ export default function ImportScreen({ onImport }) {
 
         <button className="import-btn-empty" onClick={handleStartEmpty}>
           Start with an empty board
+        </button>
+        <button className="import-btn-empty" onClick={onConnect}>
+          Load a board from Notion
         </button>
       </div>
     </div>

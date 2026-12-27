@@ -1,6 +1,6 @@
 # Organized
 
-A local-first Chrome extension that replaces the New Tab page with a personal bookmark manager — inspired by Toby. All data stays in your browser via `chrome.storage.local`; nothing is sent to any server.
+A local-first Chrome extension that replaces the New Tab page with a personal bookmark manager — inspired by Toby. Your links stay in your browser via `chrome.storage.local`. If you want, a board syncs with your own Notion database.
 
 ![Organized screenshot](public/organized_icon.svg)
 
@@ -9,9 +9,11 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 - **Collections** — group links into named lists, drag to reorder cards and lists
 - **Open Tabs sidebar** — see all your current tabs; drag any tab into a collection to save it
 - **Live tab updates** — the sidebar refreshes automatically as you open or close tabs
+- **Boards** — several separate boards, each with its own collections
+- **Notion sync** — connect a board to a Notion database: every link is a row, changes go both ways, and it keeps working offline ([how to](docs/notion.md))
 - **Import / Export** — backup and restore your collections as a JSON file
 - **Light & Dark mode** — toggle via the navbar
-- **No cloud dependency** — everything stored locally in `chrome.storage.local`
+- **No cloud dependency** — works fully from `chrome.storage.local`; Notion sync and GitHub backup are optional
 
 ## Tech Stack
 
@@ -82,6 +84,8 @@ Import/export uses a simple JSON schema:
 |---|---|
 | `tabs` | Read open tabs for the sidebar |
 | `storage` | Persist collections locally |
+| `api.notion.com` | Notion sync, only for boards you connect |
+| `api.github.com` | GitHub backup, only if you turn it on |
 
 ## License
 

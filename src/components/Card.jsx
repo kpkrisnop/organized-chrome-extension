@@ -20,6 +20,7 @@ export default function Card({ card, listId, onDelete, onEdit }) {
   const [showDialog, setShowDialog] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editUrl, setEditUrl] = useState("");
+  const opened = useRef({}); // what the dialog showed first: only what was changed in it is saved
   const hoverTimer = useRef(null);
 
   const style = {
@@ -41,8 +42,9 @@ export default function Card({ card, listId, onDelete, onEdit }) {
     e.preventDefault();
     e.stopPropagation();
     if (isEditMode) {
-      setEditTitle(card.customTitle || card.title || "");
-      setEditUrl(card.url || "");
+      opened.current = { customTitle: card.customTitle || card.title || "", url: card.url || "" };
+      setEditTitle(opened.current.customTitle);
+      setEditUrl(opened.current.url);
       setShowDialog(true);
       setIsEditMode(false);
       clearTimeout(hoverTimer.current);
@@ -61,7 +63,10 @@ export default function Card({ card, listId, onDelete, onEdit }) {
   }
 
   function handleSaveEdit() {
-    onEdit(card.id, { customTitle: editTitle.trim(), url: editUrl.trim() });
+    const changes = {};
+    if (editTitle !== opened.current.customTitle) changes.customTitle = editTitle.trim();
+    if (editUrl !== opened.current.url && editUrl.trim()) changes.url = editUrl.trim();
+    if (Object.keys(changes).length) onEdit(card.id, changes);
     setShowDialog(false);
   }
 

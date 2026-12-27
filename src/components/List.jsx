@@ -5,11 +5,12 @@ import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import { generateId } from '../utils/helpers'
 
-export default function List({ list, onUpdate, onDelete, onCardDelete }) {
+export default function List({ list, onRename, onCardAdd, onCardEdit, onDelete, onCardDelete }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(list.title)
   const [isAddingCard, setIsAddingCard] = useState(false)
   const [newCardUrl, setNewCardUrl] = useState('')
+  const openedTitle = useRef('')
   const titleInputRef = useRef(null)
   const urlInputRef = useRef(null)
 
@@ -40,8 +41,8 @@ export default function List({ list, onUpdate, onDelete, onCardDelete }) {
   /* ── Title editing ── */
   function commitTitle() {
     const trimmed = titleDraft.trim()
-    if (trimmed && trimmed !== list.title) {
-      onUpdate({ ...list, title: trimmed })
+    if (trimmed && trimmed !== openedTitle.current) {
+      onRename(list.id, trimmed)
     } else {
       setTitleDraft(list.title)
     }
@@ -67,7 +68,7 @@ export default function List({ list, onUpdate, onDelete, onCardDelete }) {
       customTitle: hostname || fullUrl,
       customDescription: '',
     }
-    onUpdate({ ...list, cards: [...list.cards, newCard] })
+    onCardAdd(list.id, newCard)
     setNewCardUrl('')
     setIsAddingCard(false)
   }
@@ -80,11 +81,6 @@ export default function List({ list, onUpdate, onDelete, onCardDelete }) {
   /* ── Delete card ── */
   function handleDeleteCard(cardId) {
     onCardDelete(list.id, cardId)
-  }
-
-  /* ── Edit card ── */
-  function handleEditCard(cardId, changes) {
-    onUpdate({ ...list, cards: list.cards.map((c) => c.id === cardId ? { ...c, ...changes } : c) })
   }
 
   return (
@@ -119,7 +115,7 @@ export default function List({ list, onUpdate, onDelete, onCardDelete }) {
         ) : (
           <span
             className="list-title"
-            onClick={() => { setIsEditingTitle(true); setTitleDraft(list.title) }}
+            onClick={() => { openedTitle.current = list.title; setIsEditingTitle(true); setTitleDraft(list.title) }}
             title="Click to rename"
           >
             {list.title}
@@ -142,7 +138,7 @@ export default function List({ list, onUpdate, onDelete, onCardDelete }) {
       <SortableContext items={cardIds} strategy={rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
-            <Card key={card.id} card={card} listId={list.id} onDelete={handleDeleteCard} onEdit={handleEditCard} />
+            <Card key={card.id} card={card} listId={list.id} onDelete={handleDeleteCard} onEdit={onCardEdit} />
           ))}
 
           {/* Inline new card input */}

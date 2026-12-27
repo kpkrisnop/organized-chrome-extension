@@ -12,6 +12,26 @@ export function getFaviconUrl(url) {
   }
 }
 
+// Rejects with a user-facing message string.
+export function parseOrganizedFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject('No file selected.')
+    if (!file.name.endsWith('.json')) return reject('Please upload a .json file.')
+    const reader = new FileReader()
+    reader.onerror = () => reject('Could not read the file.')
+    reader.onload = (e) => {
+      try {
+        const lists = normalizeImportedData(JSON.parse(e.target.result))
+        if (lists.length === 0) return reject('No collections found in the file.')
+        resolve(lists)
+      } catch {
+        reject('Could not parse the file. Make sure it is a valid organized.json.')
+      }
+    }
+    reader.readAsText(file)
+  })
+}
+
 export function normalizeImportedData(data) {
   if (!data || !Array.isArray(data.lists)) return []
   return data.lists.map((list) => ({
