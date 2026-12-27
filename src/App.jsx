@@ -28,7 +28,7 @@ import {
 } from './utils/storage'
 import {
   addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
-  restoreCard, sortLists,
+  restoreCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { syncBoard } from './utils/sync'
@@ -70,7 +70,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState([]) // ids of collections, kept on this computer only
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [activeTabs, setActiveTabs] = useState([])
-  const [theme, setTheme] = useState('light') // light, dark or system
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'light') // light, dark or system
   const systemTheme = useSystemTheme()
   const shownTheme = theme === 'system' ? systemTheme : theme
   const [preferences, setPreferences] = useState(DEFAULTS) // see utils/settings.js
@@ -151,7 +151,8 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', shownTheme)
-  }, [shownTheme])
+    localStorage.setItem(THEME_KEY, theme) // a copy for public/theme.js, which cannot wait for chrome.storage
+  }, [theme, shownTheme])
 
   useEffect(() => {
     if (typeof chrome === 'undefined' || !chrome.tabs) return
@@ -341,7 +342,6 @@ export default function App() {
     { title: 'New collection', icon: 'list', run: () => handleNewList(lists[0]?.id ?? null) },
     { title: 'New board', icon: 'board', run: handleAddBoard },
     { title: 'Save window as collection', icon: 'window', run: handleSaveWindow },
-    { title: 'Sort collections A to Z', icon: 'sort', run: () => reorder(sortLists, 'Sorted A to Z') },
     { title: 'Find duplicate links', icon: 'link', run: () => setSettings({ topic: 'boards', pane: 'duplicates' }) },
     { title: 'Collapse all collections', icon: 'right', run: () => changeCollapsed(() => lists.map((l) => l.id)) },
     { title: 'Expand all collections', icon: 'down', run: () => changeCollapsed(() => []) },
@@ -349,7 +349,7 @@ export default function App() {
     connection
       ? { title: 'Sync now', icon: 'sync', run: () => sync(boardId, { force: true }) }
       : { title: 'Connect this board to Notion', icon: 'sync', run: () => showSettingsOf(boardId) },
-    ...[['light', 'sun'], ['dark', 'moon'], ['system', 'look']].map(([name, icon]) => ({ title: `Theme: ${name}`, icon, run: () => handleSetting('theme', name) })),
+    ...[['light', 'sun'], ['dark', 'moon'], ['system', 'system']].map(([name, icon]) => ({ title: `Theme: ${name}`, icon, run: () => handleSetting('theme', name) })),
     ...LAYOUTS.map((name) => ({ title: `Layout: ${name}`, icon: 'look', run: () => handleSetting('layout', name) })),
     ...SIZES.map((name) => ({ title: `Card size: ${name}`, icon: 'look', run: () => handleSetting('size', name) })),
     ...boards.filter((b) => b.id !== boardId).map((b) => ({ title: `Go to board: ${b.name}`, icon: 'board', run: () => openBoard(b.id) })),
@@ -670,8 +670,8 @@ export default function App() {
     >
       <div className="app">
         <Navbar
-          theme={shownTheme}
-          onThemeToggle={() => handleSetting('theme', shownTheme === 'light' ? 'dark' : 'light')}
+          theme={theme}
+          onTheme={(name) => handleSetting('theme', name)}
           boards={boards}
           boardId={boardId}
           onSwitchBoard={openBoard}
@@ -682,7 +682,6 @@ export default function App() {
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}
           onSaveWindow={handleSaveWindow}
-          onSortLists={() => reorder(sortLists, 'Sorted A to Z')}
         />
         <div className="main-layout">
           <Board

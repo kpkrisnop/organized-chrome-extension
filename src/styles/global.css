@@ -82,7 +82,11 @@ input { font-family: inherit; }
   height: 100vh;
   color: var(--text-secondary);
   font-size: 13px;
+  animation: fade-in 0.3s 0.5s backwards; /* most boards open sooner, and then this is never seen */
 }
+
+.app, .import-screen { animation: fade-in 0.2s ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* ─── Navbar ─────────────────────────────────────────────────────────────── */
 .navbar {
@@ -129,8 +133,12 @@ input { font-family: inherit; }
 
 .icon-btn:disabled { opacity: 0.45; cursor: default; }
 
-.icon-btn--busy .icon { animation: turn 0.9s linear infinite; }
+.icon-btn--busy .icon { animation: turn 1.6s ease-in-out infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn--busy .icon { animation-name: pulse; }
+}
 
 .icon-btn-dot {
   position: absolute;

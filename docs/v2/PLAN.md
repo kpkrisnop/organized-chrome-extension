@@ -122,14 +122,14 @@ These now work for **any** board, not only the open one. Check each place that u
 
 Mock: step 3.
 
-- **+** in the top bar: New link, New collection, New board, Sort collections A to Z.
+- **+** in the top bar: New link, New collection, New board, Save window as collection. Sorting A to Z was built and taken out on 2026-12-27: KP's order is made by hand, and one click replaced it.
 - **A new board** starts with one collection called Untitled, with its name selected for typing. Settings does not open. A board added in Settings is named there.
 - A new collection goes to the **top**, with its name selected for typing.
 - Hovering the gap between two collections shows **+ New collection**, which adds one there. The button at the bottom stays.
 - New link opens the save dialog for the topmost collection in view.
 - Drag a collection by its header. **While dragging, all collections shrink to one line**, and return afterwards. It uses the `DndContext` in `App.jsx`. The heights change during the drag, so dnd-kit must measure again (`MeasuringStrategy.Always`), and the dragged header must stay under the pointer.
 - The ⋯ menu: Rename, Move to top, Move to bottom, Delete.
-- Move and sort have Undo. The undo is an edit that orders the collections by a list of ids; collections it does not know keep their place.
+- A move has Undo. The undo is an edit that orders the collections by a list of ids; collections it does not know keep their place.
 
 The order of collections is not in Notion. That does not change.
 

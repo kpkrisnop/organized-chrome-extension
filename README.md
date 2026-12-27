@@ -90,11 +90,11 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 
 ### Arrange your boards
 
-- Drag links and collections to reorder them, or sort the collections from A to Z.
+- Drag links and collections to reorder them. They stay where you put them.
 - Click a collection's title to fold it. Option-click or Alt-click folds all of them.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - You can have several boards, and switch between them in the top bar.
-- **Settings > Appearance** has four card layouts, three sizes, and a light and a dark theme.
+- **Settings > Appearance** has four card layouts, three sizes, and a light, a dark and a system theme.
 
 ## Notion sync
 

@@ -81,10 +81,7 @@ export const moveListToEdge = (listId, edge) => (lists) => {
   return edge === 'top' ? [list, ...rest] : [...rest, list]
 }
 
-export const sortLists = (lists) =>
-  [...lists].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }))
-
-/** Undo of a move or a sort. Only the order: collections that are not in `ids` keep their place. */
+/** Undo of a move. Only the order: collections that are not in `ids` keep their place. */
 export const orderLists = (ids) => (lists) => {
   const known = ids.map((id) => lists.find((l) => l.id === id)).filter(Boolean)
   return lists.map((l) => (ids.includes(l.id) ? known.shift() : l))
