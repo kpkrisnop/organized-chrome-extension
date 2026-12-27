@@ -21,13 +21,16 @@ import Settings from './components/Settings'
 import { getFaviconUrl, generateId } from './utils/helpers'
 import {
   connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
-  loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, statusKey, updateBoards, updateLists,
+  loadSettings, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
+  updateBoards, updateLists, updateSettings,
 } from './utils/storage'
 import {
   addCard, addList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
   restoreCard, sortLists,
 } from './utils/boardEdits'
+import { DEFAULTS, withDefaults } from './utils/settings'
 import { syncBoard } from './utils/sync'
+import { openLink } from './utils/tabs'
 import './styles/global.css'
 
 const SYNC_DEBOUNCE_MS = 3_000
@@ -53,13 +56,27 @@ function topmostList(lists) {
   return lists.find((l) => listElement(l.id)?.getBoundingClientRect().bottom > top) ?? lists[0]
 }
 
+function useSystemTheme() {
+  const [isDark, setIsDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const query = matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setIsDark(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return isDark ? 'dark' : 'light'
+}
+
 export default function App() {
   const [boards, setBoards] = useState([])
   const [boardId, setBoardId] = useState(null)
   const [lists, setLists] = useState(null) // null while a board is loading
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [activeTabs, setActiveTabs] = useState([])
-  const [theme, setTheme] = useState('light')
+  const [theme, setTheme] = useState('light') // light, dark or system
+  const systemTheme = useSystemTheme()
+  const shownTheme = theme === 'system' ? systemTheme : theme
+  const [preferences, setPreferences] = useState(DEFAULTS) // see utils/settings.js
   const [activeItem, setActiveItem] = useState(null) // { type, label, url }, and { id, top } for a collection
   const [undoAction, setUndoAction] = useState(null) // { message, undo }
   const [newListId, setNewListId] = useState(null) // the collection that was just made: its name is typed first
@@ -76,12 +93,14 @@ export default function App() {
   useEffect(() => {
     async function init() {
       removeOldBackup().catch(() => {}) // the board opens all the same; the next start tries again
-      const [savedBoards, active, savedTheme] = await Promise.all([
+      const [savedBoards, active, savedTheme, savedPreferences] = await Promise.all([
         loadBoards(),
         loadActiveBoard(),
         loadTheme(),
+        loadSettings(),
       ])
       setTheme(savedTheme)
+      setPreferences(savedPreferences)
       setBoards(savedBoards)
       await openBoard(savedBoards.some((b) => b.id === active) ? active : savedBoards[0].id)
     }
@@ -107,6 +126,8 @@ export default function App() {
 
   /* Storage is the truth: another tab or a sync can change the board too. */
   useEffect(() => onStorageChange((changes) => {
+    if (changes[THEME_KEY]) setTheme(changes[THEME_KEY].newValue ?? 'light')
+    if (changes[SETTINGS_KEY]) setPreferences(withDefaults(changes[SETTINGS_KEY].newValue))
     const id = boardRef.current
     if (!id) return
     if (changes.organized_boards) {
@@ -120,8 +141,8 @@ export default function App() {
   }), [])
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-  }, [theme])
+    document.documentElement.setAttribute('data-theme', shownTheme)
+  }, [shownTheme])
 
   useEffect(() => {
     if (typeof chrome === 'undefined' || !chrome.tabs) return
@@ -255,10 +276,23 @@ export default function App() {
     }
   }
 
-  async function handleThemeToggle() {
-    const next = theme === 'light' ? 'dark' : 'light'
-    setTheme(next)
-    await saveTheme(next)
+  /** A setting of this computer. The theme has its own key, older than the others. */
+  async function handleSetting(name, value) {
+    try {
+      if (name === 'theme') {
+        setTheme(value)
+        await saveTheme(value)
+      } else {
+        setPreferences((all) => ({ ...all, [name]: value }))
+        await updateSettings({ [name]: value })
+      }
+    } catch (e) {
+      alert(`This setting was not saved. Chrome says: ${e.message}`)
+    }
+  }
+
+  function handleOpenLink(url) {
+    openLink(url, preferences).catch((e) => alert(`The link was not opened. Chrome says: ${e.message}`))
   }
 
   /** beforeId: the collection it is put in front of, or null for the end of the board. */
@@ -459,8 +493,8 @@ export default function App() {
     >
       <div className="app">
         <Navbar
-          theme={theme}
-          onThemeToggle={handleThemeToggle}
+          theme={shownTheme}
+          onThemeToggle={() => handleSetting('theme', shownTheme === 'light' ? 'dark' : 'light')}
           boards={boards}
           boardId={boardId}
           onSwitchBoard={openBoard}
@@ -477,6 +511,8 @@ export default function App() {
           <Board
             key={boardId}
             lists={preview ?? lists}
+            layout={preferences.layout}
+            size={preferences.size}
             sorting={activeItem?.type === 'list' ? activeItem : null}
             newListId={newListId}
             onNewList={handleNewList}
@@ -484,10 +520,11 @@ export default function App() {
             onListRename={(id, title) => commit(renameList(id, title))}
             onListDelete={handleListDelete}
             onCardAdd={(id, card) => commit(addCard(id, card))}
+            onCardOpen={handleOpenLink}
             onCardEdit={(id, changes) => commit(editCard(id, changes))}
             onCardDelete={handleCardDelete}
           />
-          <Sidebar tabs={activeTabs} />
+          {preferences.showTabs && <Sidebar tabs={activeTabs} />}
         </div>
       </div>
 
@@ -541,6 +578,8 @@ export default function App() {
     {settings && (
       <Settings
         view={settings}
+        values={{ ...preferences, theme }}
+        onChange={handleSetting}
         onView={setSettings}
         onClose={closeSettings}
         boards={boards}

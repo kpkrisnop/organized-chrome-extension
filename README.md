@@ -12,8 +12,10 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 - **Boards** — several separate boards, each with its own collections
 - **Notion sync** — connect a board to a Notion database: every link is a row, changes go both ways, and it keeps working offline ([how to](docs/notion.md))
 - **Import / Export** — save a board as a JSON file and restore it. This is the only backup: Notion sync copies deletions too
-- **Light & Dark mode** — toggle in the top bar
-- **Settings** — boards, Notion keys and shortcuts in one window (⌘, or Ctrl+,)
+- **Light & Dark mode** — toggle in the top bar, or follow the computer
+- **Your look** — four card layouts (Compact, Cards, List, Icons) in three sizes
+- **Links your way** — open them in a new tab or this one, and switch to a page that is already open
+- **Settings** — boards, Notion keys, appearance and shortcuts in one window (⌘, or Ctrl+,)
 - **No cloud dependency** — works fully from `chrome.storage.local`; Notion sync is optional
 
 ## Tech Stack
