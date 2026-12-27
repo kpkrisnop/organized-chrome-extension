@@ -35,7 +35,7 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 - **Undo** brings the same row back from the Notion trash, with your own columns.
 - **A full workspace:** edits are still sent. If more than half of the board was replaced, the old rows stay until there is room.
 - **Deleting** moves the row to the Notion trash, and trashing a row removes the link here.
-- **More than half of a board (and more than 10 links) removed at once:** Organized asks before it trashes the rows. The same the other way: if that many rows are gone from Notion, it asks before it removes the links here, and sends nothing until it is answered.
+- **More than half of a board (and more than 10 links) removed at once:** Organized asks before it trashes the rows. The same the other way: if that many rows are gone from Notion, it asks before it removes the links here, and sends nothing until it is answered. Links that you keep get new rows; the old ones stay as they are, with your own columns.
 - **Notion cannot be read, the database is in the trash, or every row is gone:** nothing is removed here. That includes the only link of a board: if it was removed on purpose, disconnect and connect again.
 - **Emptied Name, URL or Collection** in Notion is filled in again. An emptied Description is taken over.
 - **Import** into a connected board changes Notion too. The same link in the same collection keeps its row.

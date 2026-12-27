@@ -255,6 +255,39 @@ const tests = {
     assert.equal(await here(), 5)
     assert.equal(t.notion.rows().length, 5)
   },
+  async 'keeping links never touches the old rows, and does not double what was made again'() {
+    const many = [{ id: 'l', title: 'Many', cards: Array.from({ length: 30 }, (_, i) => card('m' + i, 'M' + i, 'note ' + i)) }]
+    const t = await setup(many)
+    await sync()
+    const old = Array.from({ length: 25 }, (_, i) => t.row('M' + i))
+    t.notion.edit(old[7].id, { Description: cell.text('typed in Notion') })
+    for (const p of old) t.notion.trash(p.id)
+    for (let i = 0; i < 5; i++) t.notion.addRow(t.db.dataSourceId, { Name: cell.title('M' + i), URL: cell.url(`https://m${i}.com/`), Description: cell.text('again ' + i), Collection: cell.select('Many') })
+    await sync()
+    assert.equal((await loadStatus('main')).askRemove, 20)
+    t.notion.before = async (m, p) => { if (m === 'PATCH') assert.ok(!old.some((o) => p.includes(o.id)), 'an old row was changed') }
+    await sync({ keep: true }); await t.ok()
+    await sync(); await t.ok()
+    assert.equal((await loadLists('main')).flatMap((l) => l.cards).length, 30)
+    assert.equal(t.notion.rows().length, 30)
+    assert.equal(t.values('M3').desc, 'again 3')
+    assert.ok(old.every((p) => p.in_trash))
+    assert.equal(plain(old[7].cells.Description ?? cellsOf(t.notion.show(old[7])).Description), 'typed in Notion')
+  },
+  async 'keeping links that is cut off goes on with the next sync'() {
+    const many = [{ id: 'l', title: 'Many', cards: Array.from({ length: 30 }, (_, i) => card('m' + i, 'M' + i)) }]
+    const t = await setup(many)
+    await sync()
+    for (let i = 0; i < 25; i++) t.notion.trash(t.row('M' + i).id)
+    const real = globalThis.fetch
+    let n = 0
+    globalThis.fetch = async (url, init) => { if (init?.method === 'POST' && url.endsWith('/pages') && ++n > 8) throw new TypeError('offline'); return real(url, init) }
+    await sync({ keep: true })
+    globalThis.fetch = real
+    await sync(); await t.ok()
+    assert.equal((await loadLists('main')).flatMap((l) => l.cards).length, 30)
+    assert.equal(t.notion.rows().length, 30)
+  },
   async 'the question about many removals cannot be passed by adding links'() {
     const many = (p, n) => [{ id: 'l' + p, title: 'Many', cards: Array.from({ length: n }, (_, i) => card(p + i, p + i)) }]
     const t = await setup(many('m', 30))

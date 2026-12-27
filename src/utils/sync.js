@@ -38,7 +38,7 @@ async function pendingChanges(boardId, connection) {
  * force: also when nothing changed here and Notion was read less than a minute ago.
  * mayTrash: the number of rows the user agreed to move to the trash.
  * mayRemove: the number of links the user agreed to remove here.
- * keep: links that are gone from Notion stay here, and their rows come back.
+ * keep: links that are gone from Notion stay here and get new rows. The old rows are left as they are, in the trash or elsewhere.
  * onProgress(done, total), or onProgress(null) at the end.
  */
 export async function syncBoard(boardId, { force = false, mayTrash = 0, mayRemove = 0, keep = false, onProgress = () => {} } = {}) {
@@ -119,11 +119,6 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
 
   const gonePages = new Set(gone.map((b) => b.page))
   const wasTrashed = { ...(stored?.conn === conn && stored.trashed) }
-  if (may.keep) {
-    // Unknown again, but with a row in the trash: sending the link brings that row back.
-    for (const [id, b] of Object.entries(known)) if (gonePages.has(b.page)) wasTrashed[id] = b.page
-    known = Object.fromEntries(Object.entries(known).filter(([, b]) => !gonePages.has(b.page)))
-  }
 
   /* Merge: the board and the base are stored together, or not at all */
   await checkConnected()
@@ -133,7 +128,11 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     const back = Object.entries(wasTrashed)
       .map(([id, page]) => [id, rows.find((r) => r.page === page)])
       .filter(([id, r]) => r && ids.has(id))
-    const m = merge(lists ?? [], { ...Object.fromEntries(back), ...known }, rows, source.options, stored?.conn === conn ? (lists && stored.pending) ?? {} : null)
+    const join = (base) => merge(lists ?? [], base, rows, source.options, stored?.conn === conn ? (lists && stored.pending) ?? {} : null)
+    const all = { ...Object.fromEntries(back), ...known }
+    let m = join(all)
+    // Forgotten, so they are sent as new. Not those that another computer made again: they have a row already.
+    if (may.keep) m = join(Object.fromEntries(Object.entries(all).filter(([id, b]) => m.rows[id] || !gonePages.has(b.page))))
     // A trashed row that is back belongs to a link already.
     const used = new Set(Object.values(m.rows).map((b) => b.page))
     const stillTrashed = Object.fromEntries(Object.entries(wasTrashed).filter(([, page]) => !used.has(page)))
