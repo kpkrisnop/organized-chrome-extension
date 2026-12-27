@@ -6,7 +6,7 @@ Tabonize is a Chrome extension that turns the New Tab page into a board of your 
 
 Your boards are stored in your browser, and you don't need an account. If you like, a board can sync with your own Notion database.
 
-![Demo of Tabonize: saving a page with a note from the toolbar button, the board with its collections, dragging an open tab into a collection, and finding a link in the search although its name is mistyped](docs/demo/demo.gif)
+![A web page is saved with a note from the Tabonize toolbar button and appears on the board in a new tab. An open tab is dragged into a collection, and a ⌘K search with a typing mistake finds the saved page](docs/demo/demo.gif)
 
 *Illustrated demo with sample data.*
 
