@@ -32,6 +32,23 @@ export function makeCard(link, { title = '', note = '' } = {}) {
   return { id: generateId(), title: name, url, customTitle: title.trim() || name, customDescription: note.trim() }
 }
 
+/** An open tab as a card. */
+export const cardOfTab = (tab) => ({
+  id: generateId(),
+  title: tab.title || tab.url,
+  url: tab.url,
+  customTitle: tab.title || tab.url,
+  customDescription: '',
+  favIconUrl: tab.favIconUrl || '',
+})
+
+/** All tabs of a window as a collection, named after today. */
+export const listOfTabs = (tabs) => ({
+  id: generateId(),
+  title: `Window, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`,
+  cards: tabs.map(cardOfTab),
+})
+
 const pageKey = (url) => url.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
 /** The same page, also when only http, www. or the last slash differ. */
 export const isSamePage = (a, b) => pageKey(a) === pageKey(b)

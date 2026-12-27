@@ -13,7 +13,7 @@ const TOGGLE_HINT = `Collapse or expand (${isMac ? 'Option' : 'Alt'}-click: all)
 
 /** isLine: only the header, while a collection is dragged. */
 export default function List({
-  list, settings, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onMove, onDelete,
+  list, settings, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onDelete,
   onCardAdd, onCardOpen, cardMenu,
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -150,6 +150,7 @@ export default function List({
           title="Collection menu"
           label={<Icon name="dots" size={14} />}
           items={[
+            ...(list.cards.length ? [{ label: 'Open all as a tab group', icon: 'open', onSelect: () => onOpenAll(list) }] : []),
             { label: 'Rename', icon: 'edit', onSelect: startRename },
             { label: 'Move to top', icon: 'top', onSelect: () => onMove(list.id, 'top') },
             { label: 'Move to bottom', icon: 'bottom', onSelect: () => onMove(list.id, 'bottom') },

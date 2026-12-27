@@ -20,7 +20,7 @@ import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
 import useSystemTheme from './components/useSystemTheme'
 import Settings from './components/Settings'
-import { getFaviconUrl, generateId, isMac, makeCard } from './utils/helpers'
+import { cardOfTab, getFaviconUrl, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
 import {
   connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadSettings, loadCollapsed, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
@@ -33,10 +33,11 @@ import {
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { syncBoard } from './utils/sync'
 import { askToReadSites, canReadSites, loadSite, onSitePermission, siteOfTab, stopReadingSites } from './utils/site'
-import { openLink, searchWeb, showTab } from './utils/tabs'
+import { askToNameGroups, isBrowserPage, openGroup, openLink, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
 
 const SYNC_DEBOUNCE_MS = 3_000
+const ASK_ABOVE = 15 // links to open at once
 const SYNC_EVERY_MS = 60_000
 // The collections become one line when one of them is dragged, so their places are measured again.
 const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
@@ -99,14 +100,14 @@ export default function App() {
       setTheme(savedTheme)
       setPreferences(savedPreferences)
       setBoards(savedBoards)
-      // The save window links to a card: index.html#board=…&card=…
+      // The save window links to a card: index.html#board=…&card=… (or list=…)
       const asked = new URLSearchParams(location.hash.slice(1))
       const id = [asked.get('board'), active].find((id) => savedBoards.some((b) => b.id === id)) ?? savedBoards[0].id
-      const list = asked.has('card') && (await loadLists(id))?.find((l) => l.cards.some((c) => c.id === asked.get('card')))
+      const list = location.hash && (await loadLists(id))?.find((l) => l.id === asked.get('list') || l.cards.some((c) => c.id === asked.get('card')))
       if (location.hash) history.replaceState(null, '', location.pathname) // a reload does not jump again
       if (list) await updateCollapsed(id, (old) => old.filter((l) => l !== list.id))
       await openBoard(id)
-      if (list) reveal(list.id, 'center', asked.get('card'))
+      if (list) reveal(list.id, asked.has('card') ? 'center' : 'start', asked.get('card'))
     }
     init()
   }, [])
@@ -157,13 +158,7 @@ export default function App() {
     function refreshTabs() {
       chrome.tabs.query({}, (tabs) => {
         setActiveTabs(
-          tabs.filter(
-            (t) =>
-              t.url &&
-              !t.url.startsWith('chrome-extension://') &&
-              !t.url.startsWith('chrome://') &&
-              !t.url.startsWith('about:')
-          )
+          tabs.filter((t) => !isBrowserPage(t.url))
         )
       })
     }
@@ -333,6 +328,7 @@ export default function App() {
     { title: 'New link', icon: 'link', run: handleNewLink },
     { title: 'New collection', icon: 'list', run: () => handleNewList(lists[0]?.id ?? null) },
     { title: 'New board', icon: 'board', run: handleAddBoard },
+    { title: 'Save window as collection', icon: 'window', run: handleSaveWindow },
     { title: 'Sort collections A to Z', icon: 'sort', run: () => reorder(sortLists, 'Sorted A to Z') },
     { title: 'Collapse all collections', icon: 'right', run: () => changeCollapsed(() => lists.map((l) => l.id)) },
     { title: 'Expand all collections', icon: 'down', run: () => changeCollapsed(() => []) },
@@ -403,6 +399,28 @@ export default function App() {
     const edit = addSite(cardId, url, site)
     if (boardRef.current === id) commit(edit)
     else updateLists(id, (stored) => edit(stored ?? [])).catch(() => {}) // another board is open by now
+  }
+
+  async function handleSaveWindow() {
+    const tabs = await tabsOfWindow()
+    if (!tabs.length) return setUndoAction({ message: 'This window has no tabs to save' })
+    const list = listOfTabs(tabs)
+    commit(addList(list, 0))
+    setNewListId(list.id)
+    reveal(list.id)
+    setUndoAction({ message: `Saved ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`, undo: removeList(list.id) })
+    if (shownSettings.siteDetails) list.cards.forEach((card, i) => fillSite(boardId, card, tabs[i]))
+  }
+
+  async function handleOpenAll({ title, color, cards }) {
+    try {
+      const canName = await askToNameGroups() // the first time only, and a no is fine
+      if (cards.length > ASK_ABOVE && !confirm(`Open ${cards.length} links at once?`)) return
+      const failed = await openGroup(cards.map((c) => c.url), { title, color: knownColor(color), canName })
+      if (failed) setUndoAction({ message: `${failed} ${failed === 1 ? 'link' : 'links'} could not be opened` })
+    } catch (e) {
+      alert(`Not everything was opened. Chrome says: ${e.message}`)
+    }
   }
 
   function handleSaveLink({ listId, url, title, note }) {
@@ -585,14 +603,7 @@ export default function App() {
     if (activeData?.type === 'tab') {
       const tab = activeData.tab
       const listId = overData?.listId ?? over.id
-      const card = {
-        id: generateId(),
-        title: tab.title || tab.url,
-        url: tab.url,
-        customTitle: tab.title || tab.url,
-        customDescription: '',
-        favIconUrl: tab.favIconUrl || '',
-      }
+      const card = cardOfTab(tab)
       handleCardAdd(listId, card, tab)
       setUndoAction({
         message: `Saved to "${lists.find((l) => l.id === listId)?.title}"`,
@@ -658,6 +669,7 @@ export default function App() {
           onOpenSettings={() => setSettings({ topic: 'boards' })}
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}
+          onSaveWindow={handleSaveWindow}
           onSortLists={() => reorder(sortLists, 'Sorted A to Z')}
         />
         <div className="main-layout">
@@ -672,6 +684,7 @@ export default function App() {
             onListMove={handleListMove}
             onListToggle={handleListToggle}
             onListExpand={handleListExpand}
+            onListOpen={handleOpenAll}
             onListColor={(id, color) => commit(colorList(id, color))}
             onListRename={(id, title) => commit(renameList(id, title))}
             onListDelete={handleListDelete}

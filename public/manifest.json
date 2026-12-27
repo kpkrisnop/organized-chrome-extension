@@ -18,6 +18,9 @@
     "scripting",
     "activeTab"
   ],
+  "optional_permissions": [
+    "tabGroups"
+  ],
   "host_permissions": [
     "https://api.notion.com/*"
   ],
