@@ -19,8 +19,8 @@ You build the extension yourself and load the result into Chrome. You need [Node
 1. Choose a place where the folder can stay for good. Moving it later loses your boards. Then run:
 
    ```bash
-   git clone https://github.com/kpkrisnop/organized-chrome-extension.git
-   cd organized-chrome-extension
+   git clone https://github.com/kpkrisnop/tabonize.git
+   cd tabonize
    npm install
    npm run build
    ```
@@ -179,4 +179,4 @@ Try your changes in a separate Chrome profile, away from your own boards. [CONTE
 
 ## License
 
-MIT
+[MIT](LICENSE)
