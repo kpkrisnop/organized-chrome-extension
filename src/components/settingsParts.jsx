@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { explain } from '../utils/notion'
 import Icon from './Icon'
 
-/** Runs one action at a time and shows what went wrong. */
+/** Runs an action and shows what went wrong. */
 export function useAction() {
-  const [busy, setBusy] = useState(false)
+  const [running, setRunning] = useState(0)
   const [error, setError] = useState('')
   async function act(work) {
-    setBusy(true)
+    setRunning((n) => n + 1)
     setError('')
     try { await work() } catch (e) { setError(explain(e)) }
-    setBusy(false)
+    setRunning((n) => n - 1)
   }
-  return { busy, error, act }
+  return { busy: running > 0, error, act }
 }
 
 /** One line of a list in Settings. The pencil unfolds what is inside. */

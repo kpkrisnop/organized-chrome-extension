@@ -60,6 +60,7 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
   const [targets, setTargets] = useState(null) // { databases, pages }
   const [numbers, setNumbers] = useState(null) // what would be joined; asked before it is done
   const { busy, error, act } = useAction()
+  const list = useAction() // apart: when Notion is slow, the board can still be disconnected and its question answered
   const lookRef = useRef(0)
 
   const { keyId, target } = draft ?? { keyId: connection?.keyId ?? keys[0]?.id ?? '', target: current }
@@ -72,15 +73,19 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
     setNumbers(null)
   }, [connection?.conn])
 
-  const look = () => act(async () => {
+  const look = () => list.act(async () => {
     const mine = ++lookRef.current // another key can be chosen before Notion has answered
     setTargets(null)
     setNumbers(null)
-    const databases = await findTargets(key.token, 'data_source')
-    if (mine !== lookRef.current) return
-    setTargets({ databases, pages: [] })
-    const pages = await findTargets(key.token, 'page')
-    if (mine === lookRef.current) setTargets({ databases, pages })
+    try {
+      const databases = await findTargets(key.token, 'data_source')
+      if (mine !== lookRef.current) return
+      setTargets({ databases, pages: [] })
+      const pages = await findTargets(key.token, 'page')
+      if (mine === lookRef.current) setTargets({ databases, pages })
+    } catch (e) {
+      if (mine === lookRef.current) throw e
+    }
   })
 
   useEffect(() => {
@@ -195,7 +200,7 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
             value={target}
             onChange={(e) => { setDraft({ keyId, target: e.target.value }); setNumbers(null) }}
           >
-            <option value="">{targets ? 'Choose…' : busy ? 'Loading…' : 'Nothing found'}</option>
+            <option value="">{targets ? 'Choose…' : list.busy ? 'Loading…' : 'Nothing found'}</option>
             {target === current && current && !targets?.databases.some((d) => `db:${d.id}` === current) && (
               <option value={current}>{connection.name}</option>
             )}
@@ -208,7 +213,7 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
           </select>
         </div>
       </div>
-      {targets && !busy && !targets.databases.length && !targets.pages.length && (
+      {targets && !list.busy && !targets.databases.length && !targets.pages.length && (
         <p className="settings-hint">This key sees nothing yet. In Notion, open a database or page, then ••• &gt; Connections, and add it.</p>
       )}
       {numbers && (
@@ -224,10 +229,10 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
         {connection && !status.ask && !status.askRemove && (
           <button className="btn" disabled={busy || !!progress} onClick={() => answer()}>Sync now</button>
         )}
-        <button className="btn" disabled={busy || !key} onClick={look}>Look again</button>
+        <button className="btn" disabled={busy || list.busy || !key} onClick={look}>Look again</button>
         {connection && <button className="btn" disabled={busy} onClick={disconnect}>Disconnect</button>}
       </div>
-      {error && <p className="settings-error" role="alert">{error}</p>}
+      {(error || list.error) && <p className="settings-error" role="alert">{error || list.error}</p>}
     </div>
   )
 }
