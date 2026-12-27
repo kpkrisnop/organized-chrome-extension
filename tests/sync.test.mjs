@@ -4,8 +4,8 @@ import { NotionSim, cell, plain } from './notion-sim'
 import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/merge'
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
-import { deleteBoard, loadBase, loadBoards, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateLists } from '../src/utils/storage'
-import { addCard, addList, editCard, moveCard, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
+import { deleteBoard, loadBase, loadBoards, loadCollapsed, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateCollapsed, updateLists } from '../src/utils/storage'
+import { addCard, addList, colorList, editCard, moveCard, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
 let disk = {}
@@ -370,6 +370,7 @@ const tests = {
     await syncBoard('b2')
     assert.equal(t.notion.rows(db2.dataSourceId).length, 1)
     assert.equal(t.notion.rows(t.db.dataSourceId).length, 5)
+    await updateCollapsed('b2', () => ['q'])
     await deleteBoard('b2')
     assert.equal(t.notion.rows(db2.dataSourceId).length, 1)
     assert.ok(!Object.keys(disk).some((k) => k.includes('b2')))
@@ -391,6 +392,18 @@ const tests = {
     assert.equal(t.notion.rows().length, 5)
     assert.deepEqual((await loadBoards()).map((b) => b.id), ['b2'])
     assert.deepEqual(Object.keys(disk).sort(), ['organized_boards', 'organized_lists:b2', 'organized_notion_keys'])
+  },
+  async 'colours and collapsed collections stay on this computer, and a sync leaves them alone'() {
+    const t = await setup()
+    await sync()
+    await edit(colorList('l1', 'blue'))
+    await updateCollapsed('main', (old) => [...old, 'l2'])
+    t.notion.edit(t.row('A').id, { Name: cell.title('Renamed in Notion') })
+    await sync()
+    const lists = await loadLists('main')
+    assert.ok(lists.some((l) => l.cards.some((c) => c.customTitle === 'Renamed in Notion')))
+    assert.deepEqual(lists.map((l) => l.color), ['blue', undefined, undefined])
+    assert.deepEqual(await loadCollapsed('main'), ['l2'])
   },
   async 'another connection starts without a base: the old database is left alone'() {
     const t = await setup()

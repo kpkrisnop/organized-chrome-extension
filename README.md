@@ -7,6 +7,7 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 ## Features
 
 - **Collections** — group links into named lists, drag to reorder cards and lists. While you drag a collection, all of them shrink to one line. The **+** in the top bar adds a link, collection or board, and sorts collections A to Z
+- **Collapse and colour** — a click on a title folds a collection to one line; seven colours in its ⋯ menu
 - **Open Tabs sidebar** — see all your current tabs; drag any tab into a collection to save it
 - **Live tab updates** — the sidebar refreshes automatically as you open or close tabs
 - **Boards** — several separate boards, each with its own collections

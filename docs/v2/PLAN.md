@@ -14,7 +14,7 @@ Tick a step in the same pull request that finishes it.
 - [x] 2. Top bar, settings window, boards and Notion keys
 - [x] 3. Add and sort
 - [x] 4. Card layout and size
-- [ ] 5. Collapse and colour
+- [x] 5. Collapse and colour
 - [ ] 6. ⌘K and fuzzy search
 - [ ] 7. Notes and site details
 - [ ] 8. Save from any website

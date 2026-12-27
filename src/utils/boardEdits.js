@@ -11,6 +11,10 @@ const hasCard = (lists, cardId) => lists.some((l) => l.cards.some((c) => c.id ==
 
 export const renameList = (listId, title) => (lists) => mapList(lists, listId, (l) => ({ ...l, title }))
 
+/** color: a name from COLORS, or null for none */
+export const colorList = (listId, color) => (lists) =>
+  mapList(lists, listId, ({ color: _, ...l }) => (color ? { ...l, color } : l))
+
 export const addCard = (listId, card) => (lists) =>
   hasCard(lists, card.id) ? lists : mapList(lists, listId, (l) => ({ ...l, cards: [...l.cards, card] }))
 

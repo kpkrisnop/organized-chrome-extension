@@ -62,6 +62,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - `saveConnection` clears the base in the same write. Changing a connection is a new `conn` id.
 - A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work. With `setting` (and `options` for a choice) it gets its control by itself, also in the search results.
 - `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`. Both show at once in every open tab.
+- `organized_view:<board>` holds the collapsed collections. It is not part of the board, so it never starts a sync. A colour is part of the board (`list.color`, a name from `COLORS`), but not in Notion.
 - Card layout and size are `data-layout` and `data-size` on the board, and CSS variables (`--card-*`). Compact and Medium are the look of 1.1.0.
 
 ## Development Commands
@@ -93,7 +94,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 One `DndContext` in `App.jsx` handles three drag types, discriminated by `active.data.current.type`:
 - `list` — reorder collections (`onDragEnd`). While it is dragged every collection is one line (`Board` gets `sorting`). `Board` then scrolls, or makes room above or below, so the dragged header stays under the pointer; dnd-kit's own `layoutShiftCompensation` is off because it cannot make room
 - `tab` — dropping a live tab onto a list creates a new card (`onDragEnd`)
-- `card` — cross-list moves show in `preview` during `onDragOver`; `onDragEnd` saves the result as one `moveCard`
+- `card` — cross-list moves show in `preview` during `onDragOver`; `onDragEnd` saves the result as one `moveCard`. A collapsed collection has no preview: the card goes to its end, or the collection opens after 0.6 s of hovering
 
 ### Favicons
 

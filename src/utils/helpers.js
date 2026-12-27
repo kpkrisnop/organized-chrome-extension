@@ -49,11 +49,17 @@ export function parseOrganizedFile(file) {
 const text = (value) => (value && typeof value !== 'object' ? String(value) : '')
 const icon = (value) => (/^(data:image\/|https?:)/.test(text(value)) ? { favIconUrl: value } : {})
 
+/** The colours a collection can have. The hex values are in global.css. */
+export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink']
+/** A colour this version does not know counts as none. */
+export const knownColor = (color) => (COLORS.includes(color) ? color : undefined)
+
 export function normalizeImportedData(data) {
   if (!data || !Array.isArray(data.lists)) return []
   return data.lists.map((list) => ({
     id: generateId(),
     title: text(list.title) || 'Untitled',
+    ...(knownColor(list.color) && { color: list.color }),
     cards: (list.cards || []).map((card) => ({
       id: generateId(),
       title: text(card.title),

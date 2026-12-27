@@ -21,11 +21,11 @@ import Settings from './components/Settings'
 import { getFaviconUrl, generateId } from './utils/helpers'
 import {
   connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
-  loadSettings, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
-  updateBoards, updateLists, updateSettings,
+  loadSettings, loadCollapsed, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
+  updateBoards, updateCollapsed, updateLists, updateSettings, viewKey,
 } from './utils/storage'
 import {
-  addCard, addList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
+  addCard, addList, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
   restoreCard, sortLists,
 } from './utils/boardEdits'
 import { DEFAULTS, withDefaults } from './utils/settings'
@@ -71,6 +71,7 @@ export default function App() {
   const [boards, setBoards] = useState([])
   const [boardId, setBoardId] = useState(null)
   const [lists, setLists] = useState(null) // null while a board is loading
+  const [collapsed, setCollapsed] = useState([]) // ids of collections, kept on this computer only
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [activeTabs, setActiveTabs] = useState([])
   const [theme, setTheme] = useState('light') // light, dark or system
@@ -117,9 +118,11 @@ export default function App() {
     setUndoAction(null)
     setLinkFor(null)
     saveActiveBoard(id)
-    const [savedLists, savedConnection, savedStatus] = await Promise.all([loadLists(id), loadConnection(id), loadStatus(id)])
+    const [savedLists, savedCollapsed, savedConnection, savedStatus] =
+      await Promise.all([loadLists(id), loadCollapsed(id), loadConnection(id), loadStatus(id)])
     if (boardRef.current !== id) return
     setLists(savedLists ?? [])
+    setCollapsed(savedCollapsed)
     setConnection(savedConnection)
     setSyncStatus(savedStatus)
   }
@@ -135,6 +138,7 @@ export default function App() {
       setBoards(all)
       if (!all.some((b) => b.id === id)) return openBoard(all[0].id, { leavesDeleted: true })
     }
+    if (changes[viewKey(id)]) setCollapsed(changes[viewKey(id)].newValue?.collapsed ?? [])
     if (changes[connectionKey(id)]) setConnection(changes[connectionKey(id)].newValue ?? null)
     if (changes[statusKey(id)]) setSyncStatus(changes[statusKey(id)].newValue ?? {})
     if (changes[listsKey(id)] && !unsaved.current.edits) setLists(changes[listsKey(id)].newValue ?? [])
@@ -308,6 +312,24 @@ export default function App() {
     else handleNewList(null)
   }
 
+  /** change: from the old ids to the new ones */
+  function changeCollapsed(change) {
+    setCollapsed(change)
+    updateCollapsed(boardId, change).catch(() => {}) // it is only the look, and the next click tries again
+  }
+
+  function handleListToggle(listId, { all }) {
+    const opens = collapsed.includes(listId)
+    const ids = lists.map((l) => l.id)
+    changeCollapsed((old) => {
+      if (all) return opens ? [] : ids
+      const rest = old.filter((id) => id !== listId && ids.includes(id))
+      return opens ? rest : [...rest, listId]
+    })
+  }
+
+  const handleListExpand = (listId) => changeCollapsed((old) => old.filter((id) => id !== listId))
+
   /** An edit that only changes the order of the collections. */
   function reorder(edit, message) {
     const before = lists.map((l) => l.id)
@@ -408,7 +430,7 @@ export default function App() {
 
     setPreview((prev) => {
       const targetList = prev?.find((l) => l.id === targetListId)
-      if (!targetList || targetList.cards.some((c) => c.id === active.id)) return prev
+      if (!targetList || collapsed.includes(targetListId) || targetList.cards.some((c) => c.id === active.id)) return prev
       const overCard = targetList.cards.find((c) => c.id === over.id)
       return moveCard(active.id, targetListId, overCard?.id ?? null)(prev)
     })
@@ -458,6 +480,11 @@ export default function App() {
     if (activeData?.type === 'card' && dragged) {
       const target = dragged.find((l) => l.cards.some((c) => c.id === active.id))
       if (!target) return
+      const overListId = overData?.listId ?? over.id
+      if (target.id !== overListId) { // a collapsed collection does not show the card, so it is not in the preview
+        commit(moveCard(active.id, overListId, null))
+        return
+      }
       let cards = target.cards
       const from = cards.findIndex((c) => c.id === active.id)
       const to = cards.findIndex((c) => c.id === over.id)
@@ -511,12 +538,16 @@ export default function App() {
           <Board
             key={boardId}
             lists={preview ?? lists}
+            collapsed={collapsed}
             layout={preferences.layout}
             size={preferences.size}
             sorting={activeItem?.type === 'list' ? activeItem : null}
             newListId={newListId}
             onNewList={handleNewList}
             onListMove={handleListMove}
+            onListToggle={handleListToggle}
+            onListExpand={handleListExpand}
+            onListColor={(id, color) => commit(colorList(id, color))}
             onListRename={(id, title) => commit(renameList(id, title))}
             onListDelete={handleListDelete}
             onCardAdd={(id, card) => commit(addCard(id, card))}
