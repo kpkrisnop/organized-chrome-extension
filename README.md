@@ -9,6 +9,7 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 - **Collections** — group links into named lists, drag to reorder cards and lists. While you drag a collection, all of them shrink to one line. The **+** in the top bar adds a link, collection or board, and sorts collections A to Z
 - **Search** — ⌘K or Ctrl+K, or `/`, finds links on all boards, open tabs, collections and commands, also with typing mistakes. In a new tab, click the page first: until then the keys go to Chrome's address bar
 - **Save from any website** — the button in Chrome's toolbar saves the page you are on, with a note, to a board and collection you choose. Pin it from Chrome's puzzle menu
+- **Find duplicate links** — see where the same address is saved twice, on all boards, and delete them one by one
 - **Whole sets of tabs** — save a window as a collection, and open a collection as a tab group
 - **Notes** — write down why you saved a link; Cards and List show it, search finds it, Notion syncs it
 - **Website details** — if you allow it, a saved link gets the website's own description and picture (see [Privacy](#privacy))

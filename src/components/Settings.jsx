@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { isMac } from '../utils/helpers'
 import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage'
 import BoardsPane from './BoardsPane'
+import DuplicatesPane from './DuplicatesPane'
 import Dialog from './Dialog'
 import KeysPane from './KeysPane'
 import SettingControl from './SettingControl'
@@ -23,6 +24,7 @@ const ENTRIES = [
   { topic: 'boards', name: 'Add, rename or delete a board', about: 'Boards live on this computer' },
   { topic: 'boards', name: 'Connect a board to Notion', about: 'Choose a key and a database, sync now, or disconnect' },
   { topic: 'boards', name: 'Import and export', about: 'Inside each board, as a JSON file' },
+  { topic: 'boards', name: 'Find duplicate links', about: 'The same address saved more than once, on all boards', pane: 'duplicates', button: 'Find' },
   { topic: 'keys', name: 'Add, rename, replace or remove an API key', about: 'Notion keys (tokens), kept in this browser' },
   {
     topic: 'look', name: 'Theme', about: 'System follows this computer', setting: 'theme',
@@ -70,8 +72,8 @@ function useOverview(boards) {
   return overview
 }
 
-/** view: { topic, boardId, keyId, isNew }: the topic, and what is unfolded in it. values: the settings by name, with the theme. */
-export default function Settings({ view, onView, onClose, values, onChange, boards, progress, ...actions }) {
+/** view: { topic, boardId, keyId, isNew, pane }: the topic, and what is unfolded in it. pane: 'duplicates' takes the place of the topic. values: the settings by name, with the theme. */
+export default function Settings({ view, onView, onClose, values, onChange, boards, progress, onBoardChanged, ...actions }) {
   const [query, setQuery] = useState('')
   const overview = useOverview(boards)
   const topic = TOPICS[view.topic]
@@ -86,7 +88,10 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
     onView(next)
   }
 
-  const control = (entry) => entry.setting && <SettingControl entry={entry} value={values[entry.setting]} onChange={onChange} />
+  const control = (entry) => {
+    if (entry.setting) return <SettingControl entry={entry} value={values[entry.setting]} onChange={onChange} />
+    if (entry.pane) return <button className="btn" onClick={() => go({ topic: entry.topic, pane: entry.pane })}>{entry.button}</button>
+  }
 
   const found = query.trim() && ENTRIES.filter((entry) => matches(query.trim(), entry))
 
@@ -120,7 +125,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
           ))}
         </div>
 
-        <div className="settings-body" key={found ? 'found' : view.topic}>
+        <div className="settings-body" key={found ? 'found' : view.pane ?? view.topic}>
           {found ? (
             <>
               <h2>Results</h2>
@@ -128,9 +133,15 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               {found.map((entry) => (
                 <Row key={entry.name} entry={entry}>
                   {control(entry)}
-                  {!entry.keys && !entry.setting && <button className="btn" onClick={() => go({ topic: entry.topic })}>Open {TOPICS[entry.topic].title}</button>}
+                  {!entry.keys && !entry.setting && !entry.pane && <button className="btn" onClick={() => go({ topic: entry.topic })}>Open {TOPICS[entry.topic].title}</button>}
                 </Row>
               ))}
+            </>
+          ) : view.pane === 'duplicates' ? (
+            <>
+              <button className="settings-back" onClick={() => go({ topic: 'boards' })}><Icon name="left" />Boards</button>
+              <h2>Duplicate links</h2>
+              <DuplicatesPane boards={boards} onChanged={onBoardChanged} />
             </>
           ) : (
             <>
@@ -138,7 +149,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               <p className="settings-about">{topic.about}</p>
               {view.topic === 'boards' && overview && <BoardsPane overview={overview} progress={progress} view={view} onView={onView} {...actions} />}
               {view.topic === 'keys' && overview && <KeysPane overview={overview} view={view} onView={onView} onSync={actions.onSync} />}
-              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys)).map((entry) => (
+              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane)).map((entry) => (
                 <Row key={entry.name} entry={entry}>{control(entry)}</Row>
               ))}
             </>

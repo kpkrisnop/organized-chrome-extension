@@ -188,6 +188,13 @@ export default function App() {
     })
   }, [])
 
+  /* For an edit of a board that may not be the open one. The open board does this by itself, see below. */
+  const waiting = useRef({})
+  function syncSoon(id) {
+    clearTimeout(waiting.current[id])
+    waiting.current[id] = setTimeout(() => sync(id), SYNC_DEBOUNCE_MS)
+  }
+
   const conn = connection?.conn
   const isLoaded = lists !== null
 
@@ -330,6 +337,7 @@ export default function App() {
     { title: 'New board', icon: 'board', run: handleAddBoard },
     { title: 'Save window as collection', icon: 'window', run: handleSaveWindow },
     { title: 'Sort collections A to Z', icon: 'sort', run: () => reorder(sortLists, 'Sorted A to Z') },
+    { title: 'Find duplicate links', icon: 'link', run: () => setSettings({ topic: 'boards', pane: 'duplicates' }) },
     { title: 'Collapse all collections', icon: 'right', run: () => changeCollapsed(() => lists.map((l) => l.id)) },
     { title: 'Expand all collections', icon: 'down', run: () => changeCollapsed(() => []) },
     { title: 'Open settings', icon: 'settings', run: () => setSettings({ topic: 'boards' }) },
@@ -777,6 +785,7 @@ export default function App() {
         onDeleteBoard={handleDeleteBoard}
         onImport={handleImportInto}
         onSync={sync}
+        onBoardChanged={syncSoon}
       />
     )}
   </>
