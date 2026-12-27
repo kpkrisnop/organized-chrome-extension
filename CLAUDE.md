@@ -88,6 +88,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
 - `src/utils/site.js` — name, description and picture of a website (`card.site`), from an open tab or by download. Off until the user allows it: `siteDetails` is `null` before the question, and `App.jsx` shows it as off when the permission is gone. `cleanSite` in `helpers.js` decides what is kept. It is added after the save as its own edit (`addSite`), only when the card still has that address, and goes when the address changes (`editCard`, `merge.js`)
 - `src/utils/settings.js` — the settings of this computer and their defaults
+- `src/utils/duplicates.js` — `findDuplicates`: the same page saved twice, on all boards. Pure. What counts as the same page is `pageKey` in `helpers.js`, also used for “Already saved in”
 - `src/utils/tabs.js` — `openLink`: new tab, this tab, or the tab that already shows the page. `openGroup`: a whole collection as a tab group. `tabGroups` is an **optional** permission: as a normal one, Chrome turns the extension off at the update until the user accepts it
 - `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
 - `public/manifest.json` — MV3 manifest

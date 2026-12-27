@@ -49,7 +49,11 @@ export const listOfTabs = (tabs) => ({
   cards: tabs.map(cardOfTab),
 })
 
-const pageKey = (url) => url.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+/** One text for every way to write the address of a page. The query and the # part stay: they can be other pages. */
+export function pageKey(url) {
+  const [, host, path, rest] = url.trim().match(/^https?:\/\/(?:www\.)?([^/?#]*)([^?#]*)(.*)$/i) ?? []
+  return host === undefined ? url.trim() : host.toLowerCase() + path.replace(/\/$/, '') + rest
+}
 /** The same page, also when only http, www. or the last slash differ. */
 export const isSamePage = (a, b) => pageKey(a) === pageKey(b)
 

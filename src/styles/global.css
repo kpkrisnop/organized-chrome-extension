@@ -1059,11 +1059,58 @@ input { font-family: inherit; }
   border-top: 1px solid var(--border);
 }
 
+.btn + .settings-row { margin-top: 20px; }
+
 .settings-row > div:first-child { flex: 1; }
 .settings-row b { display: block; font-size: 13.5px; font-weight: 500; }
 .settings-row small { font-size: 12.5px; color: var(--text-secondary); }
 
 .settings-row--tall { display: block; }
+
+/* Find duplicate links */
+.settings-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px -4px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.settings-back:hover { color: var(--text); }
+
+.duplicates { margin-top: 20px; }
+
+.duplicates h3 {
+  padding-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.duplicate {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.duplicate > div { flex: 1; min-width: 0; }
+
+.duplicate b,
+.duplicate small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duplicate b { font-size: 13.5px; font-weight: 500; }
+.duplicate small { font-size: 12.5px; color: var(--text-secondary); }
+.duplicate--gone > div { opacity: 0.55; text-decoration: line-through; }
 
 /* One of a few choices */
 .choice {
