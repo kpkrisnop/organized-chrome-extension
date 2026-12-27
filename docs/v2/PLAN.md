@@ -46,7 +46,7 @@ gh pr-artifact publish <number> --name proof --body-file proof.md \
   --attach ./before.png --attach ./after.png
 ```
 
-Put the link to the artifact in the pull request's description. If publishing fails, say so there and add the screenshots to the description instead.
+Put the link to the artifact in the pull request's description. If publishing fails, add the screenshots to the description instead. A cloud session may be able to do neither: then say so in the description and list what to look at. KP's Claude takes the screenshots and publishes them before the merge.
 
 ## Rules that protect people's links
 
