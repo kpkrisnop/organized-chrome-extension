@@ -171,7 +171,10 @@ export function merge(lists, base, rows, options = [], pending = null) {
     if (theirs('url') && usableUrl(row.url)) changes.url = usableUrl(row.url)
     if (theirs('desc')) changes.customDescription = row.desc
     const updated = Object.keys(changes).length ? { ...card, ...changes } : card
-    if (changes.url) delete updated.favIconUrl
+    if (changes.url) {
+      delete updated.favIconUrl
+      delete updated.site
+    }
     if (updated !== card) list.cards = list.cards.map((c) => (c.id === id ? updated : c))
 
     const movedThere = row.coll && !moved && collKey(row.coll) !== collKey(b.coll)

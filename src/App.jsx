@@ -19,18 +19,19 @@ import UndoToast from './components/UndoToast'
 import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
 import Settings from './components/Settings'
-import { getFaviconUrl, generateId, isMac } from './utils/helpers'
+import { getFaviconUrl, generateId, isMac, makeCard } from './utils/helpers'
 import {
   connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadSettings, loadCollapsed, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
   updateBoards, updateCollapsed, updateLists, updateSettings, viewKey,
 } from './utils/storage'
 import {
-  addCard, addList, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
+  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
   restoreCard, sortLists,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { syncBoard } from './utils/sync'
+import { askToReadSites, canReadSites, loadSite, onSitePermission, siteOfTab, stopReadingSites } from './utils/site'
 import { openLink, searchWeb, showTab } from './utils/tabs'
 import './styles/global.css'
 
@@ -83,9 +84,9 @@ export default function App() {
   const shownTheme = theme === 'system' ? systemTheme : theme
   const [preferences, setPreferences] = useState(DEFAULTS) // see utils/settings.js
   const [activeItem, setActiveItem] = useState(null) // { type, label, url }, and { id, top } for a collection
-  const [undoAction, setUndoAction] = useState(null) // { message, undo }
+  const [undoAction, setUndoAction] = useState(null) // { message, undo }, or { message, label, run }
   const [newListId, setNewListId] = useState(null) // the collection that was just made: its name is typed first
-  const [linkFor, setLinkFor] = useState(null) // the collection a new link is saved to, while its dialog is open
+  const [link, setLink] = useState(null) // { listId, card, focus } while its dialog is open; without a card for a new link
   const [isSearching, setIsSearching] = useState(false)
   const [settings, setSettings] = useState(null) // { topic, boardId, isNew } while the window is open
   const [connection, setConnection] = useState(null)
@@ -121,7 +122,7 @@ export default function App() {
     setLists(null)
     setPreview(null)
     setUndoAction(null)
-    setLinkFor(null)
+    setLink(null)
     saveActiveBoard(id)
     const [savedLists, savedCollapsed, savedConnection, savedStatus] =
       await Promise.all([loadLists(id), loadCollapsed(id), loadConnection(id), loadStatus(id)])
@@ -285,8 +286,28 @@ export default function App() {
     }
   }
 
+  /* Website details need a permission, which can also be taken away on Chrome's own page. */
+  const [maySites, setMaySites] = useState(false)
+  useEffect(() => {
+    canReadSites().then(setMaySites)
+    return onSitePermission(setMaySites)
+  }, [])
+  const shownSettings = { ...preferences, siteDetails: preferences.siteDetails === true ? maySites : preferences.siteDetails }
+
+  async function handleSiteDetails(isOn) {
+    try {
+      const given = isOn ? await askToReadSites() : (await stopReadingSites(), false)
+      setMaySites(given)
+      setPreferences((all) => ({ ...all, siteDetails: given }))
+      await updateSettings({ siteDetails: given })
+    } catch (e) {
+      alert(`This setting was not changed. Chrome says: ${e.message}`)
+    }
+  }
+
   /** A setting of this computer. The theme has its own key, older than the others. */
   async function handleSetting(name, value) {
+    if (name === 'siteDetails') return handleSiteDetails(value)
     try {
       if (name === 'theme') {
         setTheme(value)
@@ -337,7 +358,7 @@ export default function App() {
   }
 
   function handleNewLink() {
-    if (lists.length) setLinkFor(topmostList(lists).id)
+    if (lists.length) setLink({ listId: topmostList(lists).id })
     else handleNewList(null)
   }
 
@@ -373,6 +394,65 @@ export default function App() {
     reveal(listId)
   }
 
+  /** The link is saved first. What its website says comes later, as an edit of its own. */
+  async function handleCardAdd(listId, card, tab) {
+    commit(addCard(listId, card))
+    if (shownSettings.siteDetails) fillSite(boardId, card, tab)
+  }
+
+  async function fillSite(id, { id: cardId, url }, tab) {
+    const site = (tab && (await siteOfTab(tab).catch(() => undefined))) ?? (await loadSite(url))
+    if (!site) return
+    const edit = addSite(cardId, url, site)
+    if (boardRef.current === id) commit(edit)
+    else updateLists(id, (stored) => edit(stored ?? [])).catch(() => {}) // another board is open by now
+  }
+
+  function handleSaveLink({ listId, url, title, note }) {
+    const { card } = link
+    setLink(null)
+    if (!card) {
+      handleCardAdd(listId, makeCard(url, { title, note }))
+      return reveal(listId)
+    }
+    const changes = {
+      ...(url !== undefined && { url }),
+      ...(title !== undefined && { customTitle: title }),
+      ...(note !== undefined && { customDescription: note }),
+    }
+    if (Object.keys(changes).length) commit(editCard(card.id, changes))
+    if (url !== undefined && shownSettings.siteDetails) fillSite(boardId, { id: card.id, url })
+    if (listId) handleCardMove(card, listId)
+  }
+
+  function handleCardMove(card, toListId) {
+    const from = lists.find((l) => l.cards.some((c) => c.id === card.id))
+    if (!from) return
+    const next = from.cards[from.cards.findIndex((c) => c.id === card.id) + 1]
+    commit(moveCard(card.id, toListId, null))
+    setUndoAction({ message: `Moved to "${lists.find((l) => l.id === toListId)?.title}"`, undo: moveCard(card.id, from.id, next?.id ?? null) })
+  }
+
+  async function handleCopy(url) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setUndoAction({ message: 'Link copied' })
+    } catch (e) {
+      alert(`The link was not copied. Chrome says: ${e.message}`)
+    }
+  }
+
+  const cardMenu = (card, listId) => [
+    { label: 'Edit', icon: 'edit', onSelect: () => setLink({ listId, card, focus: 'title' }) },
+    { label: 'Copy link', icon: 'copy', onSelect: () => handleCopy(card.url) },
+    ...(lists.length > 1 ? [{
+      label: 'Move to', icon: 'move',
+      items: lists.filter((l) => l.id !== listId).map((l) => ({ label: l.title, icon: 'list', onSelect: () => handleCardMove(card, l.id) })),
+    }] : []),
+    null,
+    { label: 'Delete', icon: 'trash', isDanger: true, onSelect: () => handleCardDelete(listId, card.id) },
+  ]
+
   function handleListDelete(listId) {
     const index = lists.findIndex((l) => l.id === listId)
     const list = lists[index]
@@ -393,8 +473,9 @@ export default function App() {
 
   function handleUndo() {
     if (!undoAction) return
-    commit(undoAction.undo)
     setUndoAction(null)
+    if (undoAction.undo) commit(undoAction.undo)
+    else undoAction.run()
   }
 
   const handleDismissUndo = useCallback(() => setUndoAction(null), [])
@@ -506,14 +587,21 @@ export default function App() {
     /* — Tab dropped onto a list or card — */
     if (activeData?.type === 'tab') {
       const tab = activeData.tab
-      commit(addCard(overData?.listId ?? over.id, {
+      const listId = overData?.listId ?? over.id
+      const card = {
         id: generateId(),
         title: tab.title || tab.url,
         url: tab.url,
         customTitle: tab.title || tab.url,
         customDescription: '',
         favIconUrl: tab.favIconUrl || '',
-      }))
+      }
+      handleCardAdd(listId, card, tab)
+      setUndoAction({
+        message: `Saved to "${lists.find((l) => l.id === listId)?.title}"`,
+        label: 'Add note',
+        run: () => setLink({ listId, card, focus: 'note' }),
+      })
       return
     }
 
@@ -580,8 +668,7 @@ export default function App() {
             key={boardId}
             lists={preview ?? lists}
             collapsed={collapsed}
-            layout={preferences.layout}
-            size={preferences.size}
+            settings={preferences}
             sorting={activeItem?.type === 'list' ? activeItem : null}
             newListId={newListId}
             onNewList={handleNewList}
@@ -591,10 +678,9 @@ export default function App() {
             onListColor={(id, color) => commit(colorList(id, color))}
             onListRename={(id, title) => commit(renameList(id, title))}
             onListDelete={handleListDelete}
-            onCardAdd={(id, card) => commit(addCard(id, card))}
+            onCardAdd={(id, card) => handleCardAdd(id, card)}
             onCardOpen={handleOpenLink}
-            onCardEdit={(id, changes) => commit(editCard(id, changes))}
-            onCardDelete={handleCardDelete}
+            cardMenu={cardMenu}
           />
           {preferences.showTabs && <Sidebar tabs={activeTabs} />}
         </div>
@@ -633,6 +719,7 @@ export default function App() {
     {undoAction && (
       <UndoToast
         message={undoAction.message}
+        label={undoAction.undo ? 'Undo' : undoAction.label}
         onUndo={handleUndo}
         onDismiss={handleDismissUndo}
       />
@@ -653,19 +740,23 @@ export default function App() {
       />
     )}
 
-    {linkFor && lists && (
+    {link && lists && (
       <LinkDialog
+        link={link}
+        boards={boards}
+        boardId={boardId}
         lists={lists}
-        listId={linkFor}
-        onSave={(listId, card) => { commit(addCard(listId, card)); setLinkFor(null); reveal(listId) }}
-        onClose={() => setLinkFor(null)}
+        settings={shownSettings}
+        onSiteDetails={handleSiteDetails}
+        onSave={handleSaveLink}
+        onClose={() => setLink(null)}
       />
     )}
 
     {settings && (
       <Settings
         view={settings}
-        values={{ ...preferences, theme }}
+        values={{ ...shownSettings, theme }}
         onChange={handleSetting}
         onView={setSettings}
         onClose={closeSettings}

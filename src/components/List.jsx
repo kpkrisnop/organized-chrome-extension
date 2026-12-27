@@ -13,8 +13,8 @@ const TOGGLE_HINT = `Collapse or expand (${isMac ? 'Option' : 'Alt'}-click: all)
 
 /** isLine: only the header, while a collection is dragged. */
 export default function List({
-  list, layout, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onMove, onDelete,
-  onCardAdd, onCardOpen, onCardEdit, onCardDelete,
+  list, settings, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onMove, onDelete,
+  onCardAdd, onCardOpen, cardMenu,
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(list.title)
@@ -56,6 +56,10 @@ export default function List({
     return () => clearTimeout(timer)
   }, [isWaiting]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const show = {
+    note: settings.showNotes && ['cards', 'list'].includes(settings.layout),
+    picture: settings.showPictures && settings.layout === 'cards',
+  }
   const isShort = isLine || isCollapsed
   const toggle = (e) => onToggle(list.id, { all: e.altKey })
 
@@ -94,11 +98,6 @@ export default function List({
   function handleAddCardKeyDown(e) {
     if (e.key === 'Enter') handleAddCard()
     if (e.key === 'Escape') { setNewCardUrl(''); setIsAddingCard(false) }
-  }
-
-  /* ── Delete card ── */
-  function handleDeleteCard(cardId) {
-    onCardDelete(list.id, cardId)
   }
 
   return (
@@ -162,10 +161,10 @@ export default function List({
       </div>
 
       {/* Cards */}
-      {!isShort && <SortableContext items={cardIds} strategy={layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
+      {!isShort && <SortableContext items={cardIds} strategy={settings.layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
-            <Card key={card.id} card={card} listId={list.id} onOpen={onCardOpen} onDelete={handleDeleteCard} onEdit={onCardEdit} />
+            <Card key={card.id} card={card} listId={list.id} show={show} menu={cardMenu(card, list.id)} onOpen={onCardOpen} />
           ))}
 
           {/* Inline new card input */}

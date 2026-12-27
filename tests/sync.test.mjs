@@ -393,6 +393,19 @@ const tests = {
     assert.deepEqual((await loadBoards()).map((b) => b.id), ['b2'])
     assert.deepEqual(Object.keys(disk).sort(), ['organized_boards', 'organized_lists:b2', 'organized_notion_keys'])
   },
+  async 'website details stay on this computer, and go when Notion gives the link another address'() {
+    const t = await setup()
+    await edit(editCard('a', { site: { name: 'A site' } }), editCard('b', { site: { name: 'B site' } }))
+    await sync()
+    assert.ok(!JSON.stringify(t.notion.rows()).includes('A site'))
+    t.notion.edit(t.row('A').id, { URL: cell.url('https://other.com/') })
+    t.notion.edit(t.row('B').id, { Name: cell.title('B2') })
+    await sync()
+    const cards = (await loadLists('main')).flatMap((l) => l.cards)
+    const [a, b] = ['a', 'b'].map((id) => cards.find((c) => c.id === id))
+    assert.deepEqual([a.url, a.site], ['https://other.com/', undefined])
+    assert.deepEqual([b.customTitle, b.site], ['B2', { name: 'B site' }])
+  },
   async 'colours and collapsed collections stay on this computer, and a sync leaves them alone'() {
     const t = await setup()
     await sync()

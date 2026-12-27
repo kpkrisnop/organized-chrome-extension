@@ -7,12 +7,18 @@ export const OPEN_IN = ['new', 'same']
 const VALUES = {
   layout: LAYOUTS,
   size: SIZES,
+  showNotes: [true, false],
+  showPictures: [true, false],
   showTabs: [true, false],
   openIn: OPEN_IN,
   switchToOpenTab: [true, false],
+  siteDetails: [true, false, null], // null: not asked yet
 }
 
-export const DEFAULTS = { layout: 'compact', size: 'medium', showTabs: true, openIn: 'new', switchToOpenTab: true }
+export const DEFAULTS = {
+  layout: 'compact', size: 'medium', showNotes: true, showPictures: true, showTabs: true,
+  openIn: 'new', switchToOpenTab: true, siteDetails: null,
+}
 
 /** What is missing, or was written by a version that knows other values, gets its default. */
 export function withDefaults(stored) {

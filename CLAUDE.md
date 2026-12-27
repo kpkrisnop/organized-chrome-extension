@@ -82,9 +82,10 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link), `Palette` (⌘K: links of all boards, open tabs, collections, commands), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
+- `src/utils/site.js` — name, description and picture of a website (`card.site`), from an open tab or by download. Off until the user allows it: `siteDetails` is `null` before the question, and `App.jsx` shows it as off when the permission is gone. `cleanSite` in `helpers.js` decides what is kept. It is added after the save as its own edit (`addSite`), only when the card still has that address, and goes when the address changes (`editCard`, `merge.js`)
 - `src/utils/settings.js` — the settings of this computer and their defaults
 - `src/utils/tabs.js` — `openLink`: new tab, this tab, or the tab that already shows the page
 - `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
@@ -100,6 +101,10 @@ One `DndContext` in `App.jsx` handles three drag types, discriminated by `active
 ### Favicons
 
 `getFaviconUrl` uses `https://www.google.com/s2/favicons?domain=<host>&sz=32`. This is a **third-party network request** — the one place the extension is not fully local. Swap it for `chrome://favicon/` (needs the `favicon` permission) if that matters.
+
+### Website details
+
+Pictures (`card.site.image`) load from the websites themselves: only `https:`, lazily, without a referrer, and only in the Cards layout with **Show pictures** on. Everything from a website is untrusted: show it as text, never as HTML.
 
 ## Key Design Decisions
 
