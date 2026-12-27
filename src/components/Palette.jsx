@@ -1,31 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getFaviconUrl, getHost } from '../utils/helpers'
 import { prepare, search } from '../utils/fuzzy'
-import { loadLists } from '../utils/storage'
 import Dialog from './Dialog'
 import Icon from './Icon'
+import useAllBoards from './useAllBoards'
 
 /** What can be found: { title, note, detail, url or icon, icons, run }. `other` is searched but not shown. */
 const entry = (item, other = '') => ({ ...item, search: { title: prepare(item.title), other: prepare(other) } })
-
-/* The links of all boards. The open board is given, because its newest edits may still be on their way to storage. */
-function useBoards(boards, boardId, lists) {
-  const [all, setAll] = useState([])
-  useEffect(() => {
-    let isOpen = true
-    Promise.all(boards.map(async (board) => ({ board, lists: board.id === boardId ? lists : (await loadLists(board.id)) ?? [] })))
-      .then((loaded) => { if (isOpen) setAll(loaded) })
-    return () => { isOpen = false }
-  }, [boards, boardId, lists])
-  return all
-}
 
 /** Search over everything. commands: [{ title, icon, run }]. Each `on…` gets what was chosen. */
 export default function Palette({ boards, boardId, lists, tabs, commands, onOpenLink, onShowTab, onShowList, onSearchWeb, onClose }) {
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState(0)
   const listRef = useRef(null)
-  const loaded = useBoards(boards, boardId, lists)
+  const loaded = useAllBoards(boards, boardId, lists)
 
   const groups = useMemo(() => {
     const place = (board, list) => (board.id === boardId ? list.title : `${board.name} › ${list.title}`)

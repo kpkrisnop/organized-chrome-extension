@@ -1,6 +1,6 @@
 /* What Import accepts from a file. Run: npm test */
 import assert from 'node:assert/strict'
-import { normalizeImportedData } from '../src/utils/helpers.js'
+import { cleanSite, isSamePage, makeCard, normalizeImportedData } from '../src/utils/helpers.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 
@@ -16,4 +16,26 @@ check('an imported collection keeps a known colour, and only that', () => {
   const lists = normalizeImportedData({ lists: [{ title: 'A', color: 'green' }, { title: 'B', color: 'url(x)' }, { title: 'C', color: { toString: 1 } }, { title: 'D' }] })
   assert.deepEqual(lists.map((l) => l.color), ['green', undefined, undefined, undefined])
   assert.ok(!('color' in lists[1]))
+})
+
+check('website details: only text, and only an https picture', () => {
+  const page = 'https://example.com/a/b'
+  assert.deepEqual(cleanSite({ name: ' N ', description: '<img onerror>', image: '../p.png' }, page), { name: 'N', description: '<img onerror>', image: 'https://example.com/p.png' })
+  assert.deepEqual(cleanSite({ name: 5, description: {}, image: 'http://example.com/p.png' }, page), undefined)
+  for (const image of ['javascript:alert(1)', 'data:image/png;base64,AA', '', null]) assert.equal(cleanSite({ image }, page), undefined)
+  assert.equal(cleanSite({ description: 'x'.repeat(9000) }).description.length, 500)
+  assert.equal(cleanSite(null, page), undefined)
+})
+
+check('import keeps website details and drops bad ones', () => {
+  const cards = [{ url: 'https://a.com', site: { name: 'A', image: 'https://a.com/p.png', more: 1 } }, { url: 'https://b.com', site: 'text' }, { url: 'https://c.com', site: { image: 'http://c.com/p.png' } }]
+  const [list] = normalizeImportedData({ lists: [{ title: 'L', cards }] })
+  assert.deepEqual(list.cards.map((c) => c.site), [{ name: 'A', image: 'https://a.com/p.png' }, undefined, undefined])
+})
+
+check('a typed link becomes a card, and the same page is recognised', () => {
+  const { url, customTitle, customDescription } = makeCard(' example.com/x ', { note: ' why ' })
+  assert.deepEqual([url, customTitle, customDescription], ['https://example.com/x', 'example.com', 'why'])
+  assert.ok(isSamePage('http://www.example.com/', 'https://example.com'))
+  assert.ok(!isSamePage('https://example.com/a', 'https://example.com/A'))
 })

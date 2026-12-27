@@ -16,7 +16,7 @@ Tick a step in the same pull request that finishes it.
 - [x] 4. Card layout and size
 - [x] 5. Collapse and colour
 - [x] 6. ⌘K and fuzzy search
-- [ ] 7. Notes and site details
+- [x] 7. Notes and site details
 - [ ] 8. Save from any website
 - [ ] 9. Open all, save window, find duplicates
 - [ ] 10. Release 2.0.0

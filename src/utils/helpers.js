@@ -20,12 +20,37 @@ export function getHost(url) {
 }
 
 /** A link as it is typed or pasted: `example.com` works too. */
-export function makeCard(link, title = '') {
+export function toUrl(link) {
   const typed = link.trim()
-  const url = /^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`
+  return /^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`
+}
+
+export function makeCard(link, { title = '', note = '' } = {}) {
+  const url = toUrl(link)
   let name = url
   try { name = new URL(url).hostname || url } catch { /* kept as it was typed */ }
-  return { id: generateId(), title: name, url, customTitle: title.trim() || name, customDescription: '' }
+  return { id: generateId(), title: name, url, customTitle: title.trim() || name, customDescription: note.trim() }
+}
+
+const pageKey = (url) => url.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+/** The same page, also when only http, www. or the last slash differ. */
+export const isSamePage = (a, b) => pageKey(a) === pageKey(b)
+
+export const usesHttp = (url) => /^https?:\/\//i.test(url)
+
+const short = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '')
+/** What is kept of a website's details: text, and only an https picture. Undefined when nothing is left. */
+export function cleanSite(raw, pageUrl) {
+  const site = {}
+  const name = short(raw?.name, 100)
+  const description = short(raw?.description, 500)
+  if (name) site.name = name
+  if (description) site.description = description
+  try {
+    const image = new URL(short(raw?.image, 2000), pageUrl)
+    if (image.protocol === 'https:' && raw.image) site.image = image.href
+  } catch { /* no picture */ }
+  return Object.keys(site).length ? site : undefined
 }
 
 // Rejects with a user-facing message string.
@@ -58,6 +83,7 @@ export const knownColor = (color) => (COLORS.includes(color) ? color : undefined
 
 export function normalizeImportedData(data) {
   if (!data || !Array.isArray(data.lists)) return []
+  const site = (value) => { const kept = cleanSite(value); return kept && { site: kept } }
   return data.lists.map((list) => ({
     id: generateId(),
     title: text(list.title) || 'Untitled',
@@ -69,6 +95,7 @@ export function normalizeImportedData(data) {
       customTitle: text(card.customTitle) || text(card.title),
       customDescription: text(card.customDescription),
       ...icon(card.favIconUrl),
+      ...site(card.site),
     })),
   }))
 }

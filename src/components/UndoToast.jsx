@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-export default function UndoToast({ message, onUndo, onDismiss, duration = 5000 }) {
+/** A short message with one action. Without a label it has none. */
+export default function UndoToast({ message, label, onUndo, onDismiss, duration = 5000 }) {
   const timerRef = useRef(null)
 
   useEffect(() => {
@@ -11,7 +12,7 @@ export default function UndoToast({ message, onUndo, onDismiss, duration = 5000 
   return (
     <div className="undo-toast">
       <span className="undo-toast-message">{message}</span>
-      <button className="undo-toast-btn" onClick={onUndo}>Undo</button>
+      {label && <button className="undo-toast-btn" onClick={onUndo}>{label}</button>}
       <button className="undo-toast-close" onClick={onDismiss}>×</button>
     </div>
   )

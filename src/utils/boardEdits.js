@@ -18,10 +18,21 @@ export const colorList = (listId, color) => (lists) =>
 export const addCard = (listId, card) => (lists) =>
   hasCard(lists, card.id) ? lists : mapList(lists, listId, (l) => ({ ...l, cards: [...l.cards, card] }))
 
+/** Another link is another website: its icon and details go. */
+const editOne = (card, changes) => {
+  if (!('url' in changes) || changes.url === card.url) return { ...card, ...changes }
+  const { favIconUrl: _, site: __, ...rest } = card
+  return { ...rest, ...changes }
+}
+
 export const editCard = (cardId, changes) => (lists) =>
   lists.map((l) => (l.cards.some((c) => c.id === cardId)
-    ? { ...l, cards: l.cards.map((c) => (c.id === cardId ? { ...c, ...changes } : c)) }
+    ? { ...l, cards: l.cards.map((c) => (c.id === cardId ? editOne(c, changes) : c)) }
     : l))
+
+/** The details arrive after the save. The link can be gone or changed by then. */
+export const addSite = (cardId, url, site) => (lists) =>
+  lists.some((l) => l.cards.some((c) => c.id === cardId && c.url === url)) ? editCard(cardId, { site })(lists) : lists
 
 export const removeCard = (cardId) => (lists) =>
   lists.map((l) => (l.cards.some((c) => c.id === cardId) ? { ...l, cards: l.cards.filter((c) => c.id !== cardId) } : l))

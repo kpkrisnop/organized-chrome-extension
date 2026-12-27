@@ -25,7 +25,7 @@ export default function SettingControl({ entry, value, onChange }) {
         role="switch"
         className="switch"
         aria-label={entry.name}
-        checked={value}
+        checked={Boolean(value)}
         onChange={(e) => onChange(entry.setting, e.target.checked)}
       />
     )

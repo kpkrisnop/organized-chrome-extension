@@ -1,6 +1,6 @@
 /* The order of the collections: adding, moving, sorting, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, colorList, insertList, moveListToEdge, orderLists, removeList, sortLists } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveListToEdge, orderLists, removeList, sortLists } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -42,4 +42,16 @@ check('a colour can be set and taken away', () => {
   const [a, b] = colorList('a', 'blue')(board('a', 'b'))
   assert.deepEqual([a.color, b.color], ['blue', undefined])
   assert.deepEqual(colorList('a', null)([a, b]), board('a', 'b'))
+})
+
+check('another link drops the icon and the website details, and late details do not come back', () => {
+  const card = { id: 'c', url: 'https://a.com', favIconUrl: 'i', site: { name: 'A' }, customTitle: 'T' }
+  const lists = [{ id: 'l', title: 'L', cards: [card] }]
+  assert.deepEqual(editCard('c', { customTitle: 'U' })(lists)[0].cards[0], { ...card, customTitle: 'U' })
+  assert.deepEqual(editCard('c', { url: 'https://a.com' })(lists)[0].cards[0], card)
+  const changed = editCard('c', { url: 'https://b.com' })(lists)
+  assert.deepEqual(changed[0].cards[0], { id: 'c', url: 'https://b.com', customTitle: 'T' })
+  assert.equal(addSite('c', 'https://a.com', { name: 'A' })(changed), changed)
+  assert.deepEqual(addSite('c', 'https://b.com', { name: 'B' })(changed)[0].cards[0].site, { name: 'B' })
+  assert.equal(addSite('gone', 'https://b.com', { name: 'B' })(changed), changed)
 })
