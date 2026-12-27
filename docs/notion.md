@@ -31,7 +31,7 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 
 ## Rules
 
-- **When:** the open board syncs when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit. The sync button and **Sync now** do it at once. Other boards sync when you open them, press **Sync now**, connect them or import into them.
+- **When:** the open board syncs when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit. The sync button and **Sync now** do it at once. Other boards sync when you open them, press **Sync now**, connect them, import into them or delete a duplicate link there. A link saved with the toolbar button is sent when a New Tab page shows its board.
 - **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Organized wins. The order: Notion wins.
 - **The same link added on two computers:** it becomes one if name and note agree. Otherwise both stay.
 - **Deleted on one side, edited on the other:** the edit wins and the link stays.
@@ -46,7 +46,7 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 
 ## Limits
 
-- The order of the collections and empty collections are not in Notion. Each computer keeps its own.
+- The order and colour of the collections, empty collections, and the description and picture of a website are not in Notion. Each computer keeps its own.
 - When the last link of a collection is moved or removed in Notion, the collection disappears here.
 - Commas in a collection name become spaces in Notion. Names that differ only by case are one collection there.
 - A link over 2000 characters, or one other computers would refuse (`javascript:`, `data:`), is left empty in Notion. If the row had a link before, Notion keeps the old one.

@@ -42,15 +42,33 @@ when reading source.
 ## Card
 
 One saved link inside a Collection: a URL plus a title the user can override
-and an optional description. A Card belongs to exactly one Collection at a
+and an optional Note. A Card belongs to exactly one Collection at a
 time. Moving a Card between Collections is a move, not a copy.
+
+## Note
+
+What the user wrote about a Card. The code calls it `customDescription`, and
+Notion's column is **Description**.
+
+## Website details
+
+The name, description and picture that a website gives about itself, kept with
+a Card. **Not a Note**: the user did not write it, and it is not in Notion. In
+code: `site`.
 
 ## Tab
 
 A live browser tab, shown in the right sidebar. **A Tab is not a Card.** It has
 no place in the Board and disappears when the browser tab closes. Dragging a
-Tab into a Collection *creates* a Card from it; the Tab itself is unaffected.
+Tab into a Collection, or saving a whole window, *creates* Cards from Tabs; the
+Tabs themselves are unaffected.
 The two are visually similar and routinely confused — they are distinct kinds.
+
+## Duplicates
+
+Cards that open the same page, on any Board. `http` or `https`, `www.` and a
+last `/` make no difference; the query and the `#` part do. Nothing removes
+Duplicates by itself.
 
 ## Export
 
