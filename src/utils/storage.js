@@ -17,6 +17,7 @@ const forBoard = (key, boardId) => (boardId === MAIN ? key : `${key}:${boardId}`
 export const listsKey = (boardId) => forBoard(LISTS_KEY, boardId)
 export const connectionKey = (boardId) => `organized_notion:${boardId}`
 export const statusKey = (boardId) => `organized_notion_status:${boardId}`
+export const viewKey = (boardId) => `organized_view:${boardId}`
 const baseKey = (boardId) => `organized_notion_base:${boardId}`
 
 function isChromeExtension() {
@@ -87,13 +88,21 @@ export async function deleteBoard(boardId) {
     // The connection goes before the links: a sync that is still running stops when it is gone.
     await chrome.storage.local.remove(connectionKey(boardId))
     await navigator.locks.request(`organized-write:${boardId}`, () =>
-      chrome.storage.local.remove([listsKey(boardId), baseKey(boardId), statusKey(boardId)]))
+      chrome.storage.local.remove([listsKey(boardId), baseKey(boardId), statusKey(boardId), viewKey(boardId)]))
   }
   return boards
 }
 
 export const loadActiveBoard = async () => (await read(ACTIVE_KEY)) ?? MAIN
 export const saveActiveBoard = (boardId) => store({ [ACTIVE_KEY]: boardId })
+
+/* ── How a board looks on this computer. Not part of the board, so it never starts a sync. ── */
+
+/** The ids of the collapsed collections. */
+export const loadCollapsed = async (boardId) => (await read(viewKey(boardId)))?.collapsed ?? []
+export const updateCollapsed = (boardId, change) =>
+  navigator.locks.request(`organized-view:${boardId}`, async () =>
+    store({ [viewKey(boardId)]: { collapsed: change(await loadCollapsed(boardId)) } }))
 
 /* ── Notion ── */
 

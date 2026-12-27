@@ -5,10 +5,17 @@ import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import Icon from './Icon'
 import Menu from './Menu'
-import { makeCard } from '../utils/helpers'
+import { COLORS, getFaviconUrl, knownColor, makeCard } from '../utils/helpers'
+
+const PEEK = 10 // icons on a line
+const OPEN_AFTER_MS = 600
+const TOGGLE_HINT = `Collapse or expand (${/Mac/.test(navigator.platform) ? 'Option' : 'Alt'}-click: all)`
 
 /** isLine: only the header, while a collection is dragged. */
-export default function List({ list, layout, isLine, isNew, onInsertBefore, onRename, onMove, onDelete, onCardAdd, onCardOpen, onCardEdit, onCardDelete }) {
+export default function List({
+  list, layout, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onMove, onDelete,
+  onCardAdd, onCardOpen, onCardEdit, onCardDelete,
+}) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(list.title)
   const [isAddingCard, setIsAddingCard] = useState(false)
@@ -22,6 +29,8 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
     transform,
     transition,
     isDragging,
+    isOver: isOverList,
+    active,
   } = useSortable({
     id: list.id,
     data: { type: 'list', listId: list.id, title: list.title },
@@ -38,6 +47,17 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
     transform: CSS.Transform.toString(transform),
     transition,
   }
+
+  /* ── Collapsed: a link or tab can be dropped on the line, and it opens when you wait there ── */
+  const isWaiting = isCollapsed && isOverList && active?.data.current?.type !== 'list'
+  useEffect(() => {
+    if (!isWaiting) return
+    const timer = setTimeout(() => onExpand(list.id), OPEN_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [isWaiting]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isShort = isLine || isCollapsed
+  const toggle = (e) => onToggle(list.id, { all: e.altKey })
 
   /* ── Title editing ── */
   function startRename() {
@@ -86,7 +106,8 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
       ref={setSortableRef}
       id={`list-${list.id}`}
       style={style}
-      className={`list${isOver ? ' list--over' : ''}${isDragging ? ' list--dragging' : ''}`}
+      data-color={knownColor(list.color)}
+      className={`list${isShort ? ' list--short' : ''}${isOver || isWaiting ? ' list--over' : ''}${isDragging ? ' list--dragging' : ''}`}
     >
       {onInsertBefore && (
         <button className="list-gap" onClick={onInsertBefore}><span>+ New collection</span></button>
@@ -95,6 +116,9 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
       {/* The whole header is the handle, except while the name is typed. */}
       <div className="list-header" {...(isEditingTitle ? {} : sortableListeners)}>
         <span className="list-grip"><Icon name="grip" size={14} /></span>
+        <button className="list-toggle" onClick={toggle} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${list.title}`} title={TOGGLE_HINT}>
+          <Icon name={isCollapsed ? 'right' : 'down'} size={13} />
+        </button>
         {isEditingTitle ? (
           <input
             className="list-title-input"
@@ -108,11 +132,18 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
         ) : (
           <span
             className="list-title"
-            onClick={startRename}
-            title="Click to rename"
+            onClick={toggle}
+            title={TOGGLE_HINT}
           >
             {list.title}
             <span className="list-count">{list.cards.length}</span>
+            {isShort && (
+              <span className="list-peek">
+                {list.cards.slice(0, PEEK).map((card) => (
+                  <img key={card.id} src={card.favIconUrl || getFaviconUrl(card.url)} alt="" draggable={false} onError={(e) => { e.target.style.display = 'none' }} />
+                ))}
+              </span>
+            )}
           </span>
         )}
         <Menu
@@ -123,6 +154,7 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
             { label: 'Rename', icon: 'edit', onSelect: startRename },
             { label: 'Move to top', icon: 'top', onSelect: () => onMove(list.id, 'top') },
             { label: 'Move to bottom', icon: 'bottom', onSelect: () => onMove(list.id, 'bottom') },
+            { colors: COLORS, value: knownColor(list.color), onSelect: (color) => onColor(list.id, color) },
             null,
             { label: 'Delete', icon: 'trash', isDanger: true, onSelect: () => onDelete(list.id) },
           ]}
@@ -130,7 +162,7 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
       </div>
 
       {/* Cards */}
-      {!isLine && <SortableContext items={cardIds} strategy={layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
+      {!isShort && <SortableContext items={cardIds} strategy={layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
             <Card key={card.id} card={card} listId={list.id} onOpen={onCardOpen} onDelete={handleDeleteCard} onEdit={onCardEdit} />
@@ -160,7 +192,7 @@ export default function List({ list, layout, isLine, isNew, onInsertBefore, onRe
       </SortableContext>}
 
       {/* Footer */}
-      {!isLine && !isAddingCard && (
+      {!isShort && !isAddingCard && (
         <button className="list-add-btn" onClick={() => setIsAddingCard(true)}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

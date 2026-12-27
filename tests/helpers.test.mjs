@@ -11,3 +11,9 @@ check('an imported file cannot put anything but text into a card', () => {
   assert.deepEqual([list.cards[0].title, list.cards[0].url, list.cards[0].favIconUrl], ['', '', undefined])
   assert.equal(list.cards[1].favIconUrl, 'data:image/png;base64,AAAA')
 })
+
+check('an imported collection keeps a known colour, and only that', () => {
+  const lists = normalizeImportedData({ lists: [{ title: 'A', color: 'green' }, { title: 'B', color: 'url(x)' }, { title: 'C', color: { toString: 1 } }, { title: 'D' }] })
+  assert.deepEqual(lists.map((l) => l.color), ['green', undefined, undefined, undefined])
+  assert.ok(!('color' in lists[1]))
+})

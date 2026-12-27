@@ -4,7 +4,7 @@ import Icon from './Icon'
 
 const EDGE = 8
 
-/** A button that opens a list of actions. items: { label, icon, checked, onSelect }, or null for a line. */
+/** A button that opens a list of actions. items: { label, icon, checked, onSelect }, { colors, value, onSelect }, or null for a line. */
 export default function Menu({ className, label, title, items }) {
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
@@ -30,7 +30,7 @@ export default function Menu({ className, label, title, items }) {
 /* The list is drawn in the body: a collection scrolls and would cut it off. */
 function MenuList({ items, button, onClose }) {
   const ref = useRef(null)
-  const entries = () => [...ref.current.querySelectorAll('.menu-item')]
+  const entries = () => [...ref.current.querySelectorAll('button')]
 
   useLayoutEffect(() => {
     const menu = ref.current
@@ -38,8 +38,8 @@ function MenuList({ items, button, onClose }) {
     const above = bottom + 4 + menu.offsetHeight > innerHeight - EDGE && top > menu.offsetHeight + EDGE
     menu.style.left = `${Math.max(EDGE, Math.min(left, innerWidth - menu.offsetWidth - EDGE))}px`
     menu.style.top = `${above ? top - 4 - menu.offsetHeight : bottom + 4}px`
-    const checked = items.filter(Boolean).findIndex((i) => i.checked)
-    entries()[Math.max(checked, 0)]?.focus({ preventScroll: true })
+    const first = menu.querySelector('.menu-item[aria-checked="true"]') ?? entries()[0]
+    first?.focus({ preventScroll: true })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -64,18 +64,21 @@ function MenuList({ items, button, onClose }) {
   function handleKeyDown(e) {
     e.stopPropagation()
     if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close() }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+    if (step) {
       e.preventDefault()
       const all = entries()
       const at = all.indexOf(document.activeElement)
-      all[(at + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus()
+      all[(at + step + all.length) % all.length].focus()
     }
   }
 
   return createPortal(
     // React passes these events on to the collection the button is in, which would start a drag.
     <div ref={ref} className="menu" role="menu" onKeyDown={handleKeyDown} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      {items.map((item, i) => (item ? (
+      {items.map((item, i) => (item?.colors ? (
+        <Colors key={i} {...item} onSelect={(color) => { close(); item.onSelect(color) }} />
+      ) : item ? (
         <button
           key={i}
           className={`menu-item${item.isDanger ? ' menu-item--danger' : ''}`}
@@ -91,5 +94,24 @@ function MenuList({ items, button, onClose }) {
       ) : <hr key={i} />))}
     </div>,
     document.body
+  )
+}
+
+function Colors({ colors, value, onSelect }) {
+  return (
+    <div className="menu-colors">
+      {[null, ...colors].map((color) => (
+        <button
+          key={color ?? 'none'}
+          data-color={color}
+          role="menuitemradio"
+          aria-checked={(value ?? null) === color}
+          aria-label={color ? `Colour: ${color}` : 'No colour'}
+          title={color ? color[0].toUpperCase() + color.slice(1) : 'No colour'}
+          tabIndex={-1}
+          onClick={() => onSelect(color)}
+        />
+      ))}
+    </div>
   )
 }

@@ -182,6 +182,20 @@ input { font-family: inherit; }
 .list--over { border-color: var(--accent); }
 .list--dragging { opacity: 0.4; }
 
+/* Collection colours: red, orange, and so on, in lists and in the menu */
+[data-color="red"] { --tint: #d44c47; }
+[data-color="orange"] { --tint: #d9730d; }
+[data-color="yellow"] { --tint: #cb912f; }
+[data-color="green"] { --tint: #448361; }
+[data-color="blue"] { --tint: #337ea9; }
+[data-color="purple"] { --tint: #9065b0; }
+[data-color="pink"] { --tint: #c14c8a; }
+
+.list[data-color] {
+  background: color-mix(in srgb, var(--tint) 11%, var(--bg-list));
+  box-shadow: inset 4px 0 0 var(--tint);
+}
+
 /* Between two collections: seen when the pointer is there */
 .list-gap {
   position: absolute;
@@ -222,7 +236,7 @@ input { font-family: inherit; }
 .list-gap:focus-visible { opacity: 1; }
 
 .board--sorting { gap: 6px; }
-.board--sorting .list-header { padding-bottom: 10px; padding-top: 10px; }
+.list--short .list-header { padding-bottom: 10px; padding-top: 10px; }
 .board--sorting .add-list-btn { visibility: hidden; }
 
 .list-header {
@@ -246,20 +260,37 @@ input { font-family: inherit; }
 
 .list:hover .list-grip { opacity: 1; }
 
+.list-toggle {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.list-toggle:hover { background: var(--bg-hover); color: var(--text); }
+
+.list-peek {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: 12px;
+  vertical-align: -2px;
+}
+
+.list-peek img { width: 14px; height: 14px; border-radius: 3px; opacity: 0.75; }
+
 .list-title {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
   letter-spacing: 0.01em;
   flex: 1;
-  cursor: text;
-  border-radius: 4px;
-  padding: 2px 4px;
-  margin: -2px -4px;
-  transition: background 0.15s;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-
-.list-title:hover { background: var(--bg-hover); }
 
 .list-title-input {
   font-size: 13px;
@@ -854,6 +885,20 @@ input { font-family: inherit; }
 
 .menu-item:hover,
 .menu-item:focus { background: var(--bg-hover); outline: none; }
+
+.menu-colors { display: flex; gap: 6px; padding: 7px 9px; }
+
+.menu-colors button {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border-focus);
+  background: var(--tint, none);
+}
+
+.menu-colors button[data-color] { border-color: var(--tint); }
+.menu-colors button[aria-checked="true"],
+.menu-colors button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 
 .menu-item--danger { color: var(--danger); }
 

@@ -18,6 +18,7 @@ const PATHS = {
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   look: 'M4 5h16v14H4zM4 10h16M10 10v9',
   open: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
+  right: 'M9 5l7 7-7 7',
   board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   key: 'M8 15a4 4 0 114-4M11 12l9 9M17 18l2-2',
   keyboard: 'M3 7h18v10H3zM8 14h8M7 10h.01M11 10h.01M15 10h.01',
