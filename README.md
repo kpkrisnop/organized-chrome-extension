@@ -1,8 +1,8 @@
-# Organized
+# Tabonize
 
-A local-first Chrome extension that replaces the New Tab page with a personal bookmark manager — inspired by Toby. Your links stay in your browser via `chrome.storage.local`. If you want, a board syncs with your own Notion database.
+A local-first Chrome extension that replaces the New Tab page with a personal bookmark manager — inspired by Toby. It was called Organized up to 1.1.0. Your links stay in your browser via `chrome.storage.local`. If you want, a board syncs with your own Notion database.
 
-![Organized screenshot](public/organized_icon.svg)
+<img src="public/icon.svg" width="96" alt="Tabonize logo">
 
 ## Features
 
@@ -54,7 +54,7 @@ npm run build
 1. Open `chrome://extensions`
 2. Enable **Developer mode** (top-right toggle)
 3. Click **Load unpacked** and select the `dist/` folder
-4. Open a new tab — Organized replaces it
+4. Open a new tab — Tabonize replaces it
 
 ### Development
 

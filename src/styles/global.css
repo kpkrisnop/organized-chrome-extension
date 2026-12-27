@@ -4,6 +4,7 @@ html, body, #root { height: 100%; }
 
 /* ─── Themes ─────────────────────────────────────────────────────────────── */
 :root[data-theme="light"] {
+  color-scheme: light; /* the scrollbars and fields that Chrome draws */
   --bg:            #ffffff;
   --bg-secondary:  #f7f6f3;
   --bg-list:       #f1f0ee;
@@ -24,6 +25,7 @@ html, body, #root { height: 100%; }
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg:            #191919;
   --bg-secondary:  #252525;
   --bg-list:       #2f2f2f;
@@ -120,10 +122,12 @@ input { font-family: inherit; }
   transition: background 0.15s, color 0.15s;
 }
 
-.icon-btn:hover {
+.icon-btn:hover:not(:disabled) {
   background: var(--bg-hover);
   color: var(--text);
 }
+
+.icon-btn:disabled { opacity: 0.45; cursor: default; }
 
 .icon-btn--busy .icon { animation: turn 0.9s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }

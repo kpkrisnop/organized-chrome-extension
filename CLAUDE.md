@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
+The extension is called **Tabonize** since 2.0.0; before that it was Organized. Only the name people see changed. The storage keys (`organized_*`), the export file `organized.json`, the repo and KP's folder keep the old name: a renamed key or folder loses the boards.
+
 This is a **local-first Chrome extension** (New Tab replacement) — a Toby-like bookmark manager. It is built and working; `dist/` is loadable as an unpacked extension. The original implementation plan is in [MASTER_PLAN.md](MASTER_PLAN.md) (historical) and the seed data is in [organized.json](organized.json).
 
 ## The plan of v2.0.0

@@ -42,10 +42,10 @@ export const cardOfTab = (tab) => ({
   favIconUrl: tab.favIconUrl || '',
 })
 
-/** All tabs of a window as a collection, named after today. */
+/** All tabs of a window as a collection, named after this moment: in Notion two collections with one name are one. */
 export const listOfTabs = (tabs) => ({
   id: generateId(),
-  title: `Window, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`,
+  title: `Window, ${new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
   cards: tabs.map(cardOfTab),
 })
 

@@ -121,6 +121,7 @@ export default function App() {
     setPreview(null)
     setUndoAction(null)
     setLink(null)
+    setNewListId(null) // coming back to a board does not ask for the name again
     saveActiveBoard(id)
     const [savedLists, savedCollapsed, savedConnection, savedStatus] =
       await Promise.all([loadLists(id), loadCollapsed(id), loadConnection(id), loadStatus(id)])
@@ -264,9 +265,13 @@ export default function App() {
     let name = 'New board'
     for (let n = 2; names.has(name); n++) name = `New board ${n}`
     const board = { id: generateId(), name }
+    const list = { id: generateId(), title: 'Untitled', cards: [] }
     setBoards(await updateBoards((all) => [...all, board]))
+    await updateLists(board.id, () => [list])
     await openBoard(board.id)
-    setSettings({ topic: 'boards', boardId: board.id, isNew: true })
+    // Made in Settings, the board is named there. Anywhere else the first thing to name is its collection.
+    if (settings) setSettings({ topic: 'boards', boardId: board.id, isNew: true })
+    else setNewListId(list.id)
   }
 
   async function handleRenameBoard(id, name) {
@@ -673,7 +678,6 @@ export default function App() {
           onAddBoard={handleAddBoard}
           notion={{ connection, status: syncStatus, progress: progress[boardId] }}
           onSync={() => sync(boardId, { force: true })}
-          onConnect={() => showSettingsOf(boardId)}
           onOpenSettings={() => setSettings({ topic: 'boards' })}
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}
@@ -736,6 +740,7 @@ export default function App() {
 
     {undoAction && (
       <UndoToast
+        action={undoAction}
         message={undoAction.message}
         label={undoAction.undo ? 'Undo' : undoAction.label}
         onUndo={handleUndo}

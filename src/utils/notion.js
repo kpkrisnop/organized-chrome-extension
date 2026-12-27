@@ -28,7 +28,7 @@ export function explain(e) {
   if (e.status === 401) return 'Notion does not accept the key. Replace it in Settings > Notion keys; your changes are kept.'
   if (e.status === 403) return 'The key may not do this. Allow it to read, update and insert content. A free workspace can also be full.'
   if (e.status === 404) return 'The database is not shared with this key, or it was deleted. In Notion, open it, then ••• > Connections. Nothing was removed here.'
-  if (e.status === 429 || e.status >= 500) return 'Notion is busy. Organized tries again later.'
+  if (e.status === 429 || e.status >= 500) return 'Notion is busy. Tabonize tries again later.'
   return `Notion refused this: ${e.message}`
 }
 
@@ -124,7 +124,7 @@ export async function adoptDatabase(token, dataSourceId, collections) {
   for (const [column, type] of Object.entries(COLUMNS)) {
     const has = ds.properties[column]
     if (!has) add[column] = definition(type, collections)
-    else if (has.type !== type) throw new Error(`The column "${column}" of this database is of type ${has.type}, but Organized needs ${type}. Rename it or choose another database.`)
+    else if (has.type !== type) throw new Error(`The column "${column}" of this database is of type ${has.type}, but Tabonize needs ${type}. Rename it or choose another database.`)
   }
   if (Object.keys(add).length) await request(token, 'PATCH', `/data_sources/${dataSourceId}`, { properties: add })
   return { dataSourceId, databaseId: ds.parent?.database_id ?? '', name: plain(ds.title) || '(untitled)' }

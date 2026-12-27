@@ -68,7 +68,7 @@ export default function LinkDialog({ link, boards, boardId, lists, settings, onS
         {site && <SitePreview url={url} site={site} showPicture={settings.showPictures} />}
         {settings.siteDetails === null && (
           <div className="link-dialog-ask">
-            <p>Show the description and picture of websites you save? Chrome will ask if Organized may read websites. You can change this in Settings.</p>
+            <p>Show the description and picture of websites you save? Chrome will ask if Tabonize may read websites. You can change this in Settings.</p>
             <button className="btn" type="button" onClick={() => onSiteDetails(true)}>Turn on</button>
             <button className="btn" type="button" onClick={() => onSiteDetails(false)}>No thanks</button>
           </div>

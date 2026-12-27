@@ -23,7 +23,7 @@ export default function ImportScreen({ onImport, onConnect }) {
   return (
     <div className="import-screen">
       <div className="import-container">
-        <p className="import-logo">Organized</p>
+        <p className="import-logo">Tabonize</p>
         <p className="import-subtitle">Your personal bookmark manager</p>
 
         <div
