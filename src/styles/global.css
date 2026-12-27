@@ -718,7 +718,7 @@ input { font-family: inherit; }
   margin-top: 6px;
 }
 
-/* ─── Backup ───────────────────────────────────────────────────────────────── */
+/* ─── Warnings, hints and status lines ─────────────────────────────────────── */
 .navbar-btn--warn {
   color: var(--danger);
   border-color: var(--danger);
@@ -729,40 +729,23 @@ input { font-family: inherit; }
   color: #fff;
 }
 
-.backup-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text);
-  cursor: pointer;
-  margin-bottom: 4px;
-}
-
-.backup-toggle input {
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
-  cursor: pointer;
-}
-
-.backup-hint {
+.dialog-hint {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--text-secondary);
 }
 
-.backup-hint a {
+.dialog-hint a {
   color: var(--accent);
 }
 
-.backup-status {
+.dialog-status {
   font-size: 12px;
   color: var(--text-secondary);
   margin-top: 2px;
 }
 
-.backup-status--error {
+.dialog-status--error {
   color: var(--danger);
 }
 

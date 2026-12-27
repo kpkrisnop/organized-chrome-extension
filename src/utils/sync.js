@@ -2,7 +2,7 @@
  * Two-way sync of one Board with one Notion database. The rules are in
  * merge.js, the API in notion.js; this file does things in a safe order.
  *
- * Runs from the New Tab page, like the backup. A sync that is cut off (the page
+ * Runs from the New Tab page. A sync that is cut off (the page
  * closed) goes on with the next one: unsent changes are simply what differs
  * from the base. See docs/adr/0002-notion-sync.md.
  */

@@ -11,7 +11,7 @@ function notionLabel({ connection, status, progress }) {
 }
 
 export default function Navbar({
-  theme, onThemeToggle, onExport, onImport, onOpenBackup, backupStale,
+  theme, onThemeToggle, onExport, onImport,
   boards, boardId, onSwitchBoard, onAddBoard, notion, onOpenBoard,
 }) {
   const [label, hint] = notionLabel(notion)
@@ -24,7 +24,7 @@ export default function Navbar({
     parseOrganizedFile(file).then(
       (lists) => {
         const n = lists.length
-        if (confirm(`Replace your board with ${n} collection${n === 1 ? '' : 's'} from this file?\n\n${notion.connection ? `Links that are not in the file go to the trash in the Notion database "${notion.connection.name}" too.\n\n` : ''}This cannot be undone — export first if you want a backup.`)) {
+        if (confirm(`Replace your board with ${n} collection${n === 1 ? '' : 's'} from this file?\n\n${notion.connection ? `Links that are not in the file go to the trash in the Notion database "${notion.connection.name}" too.\n\n` : ''}This cannot be undone — export first if you want to keep a copy.`)) {
           onImport(lists)
         }
       },
@@ -86,25 +86,6 @@ export default function Navbar({
               d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
           Export
-        </button>
-
-        <button
-          className={backupStale ? 'navbar-btn navbar-btn--warn' : 'navbar-btn'}
-          onClick={onOpenBackup}
-          title={backupStale ? 'Backup is out of date — open settings' : 'Backup settings'}
-        >
-          {backupStale ? (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-            </svg>
-          ) : (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
-            </svg>
-          )}
-          Backup
         </button>
 
         <button className="navbar-btn" onClick={onThemeToggle} title="Toggle theme">

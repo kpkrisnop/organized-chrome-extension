@@ -12,7 +12,6 @@
     "unlimitedStorage"
   ],
   "host_permissions": [
-    "https://api.github.com/*",
     "https://api.notion.com/*"
   ]
 }

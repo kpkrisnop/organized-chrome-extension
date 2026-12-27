@@ -122,19 +122,19 @@ function Connected({ board, connection, status, progress, onSync }) {
 
   return (
     <>
-      <p className="backup-hint">
+      <p className="dialog-hint">
         Synced with{' '}
         <a href={`https://www.notion.so/${(connection.databaseId || connection.dataSourceId).replace(/-/g, '')}`} target="_blank" rel="noreferrer">
           {connection.name}
         </a>
         . Every link is a row; changes go both ways.
       </p>
-      <p className="backup-status">
+      <p className="dialog-status">
         {progress
           ? progress.total ? `Sending ${progress.done} of ${progress.total}…` : 'Syncing…'
           : `Last sync: ${status.at ? new Date(status.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet'}`}
       </p>
-      {(error || (status.error && !progress)) && <p className="backup-status backup-status--error">{error || status.error}</p>}
+      {(error || (status.error && !progress)) && <p className="dialog-status dialog-status--error">{error || status.error}</p>}
 
       {status.askRemove && !progress ? (
         <div className="edit-dialog-actions">
@@ -247,7 +247,7 @@ function Connect({ board, name, boards, lists }) {
       {keyId === NEW_KEY && (
         <>
           <KeyInput label="Add key" busy={busy} onSubmit={addKey} />
-          <p className="backup-hint">
+          <p className="dialog-hint">
             In Notion's{' '}
             <a href="https://app.notion.com/developers/connections" target="_blank" rel="noreferrer">developer portal</a>
             , make a connection with an <strong>API token</strong> that may read, update and insert content. Then open the
@@ -276,10 +276,10 @@ function Connect({ board, name, boards, lists }) {
             {targets?.pages.map((p) => <option key={p.id} value={`page:${p.id}`}>New database in the page "{p.title}"</option>)}
           </select>
           {targets && !busy && !targets.databases.length && !targets.pages.length && (
-            <p className="backup-hint">This key sees nothing yet. In Notion, open a database or page, then ••• &gt; Connections, and add it.</p>
+            <p className="dialog-hint">This key sees nothing yet. In Notion, open a database or page, then ••• &gt; Connections, and add it.</p>
           )}
           {numbers && (
-            <p className="backup-status">
+            <p className="dialog-status">
               Notion has {links(numbers.there)}, this board has {links(numbers.here)}, and {numbers.both} of them are the same.
               Both sides will then have all of them. Where the same link differs, Notion's version is kept.
             </p>
@@ -293,7 +293,7 @@ function Connect({ board, name, boards, lists }) {
           </div>
         </>
       )}
-      {error && <p className="backup-status backup-status--error">{error}</p>}
+      {error && <p className="dialog-status dialog-status--error">{error}</p>}
     </>
   )
 }
