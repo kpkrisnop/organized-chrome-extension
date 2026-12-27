@@ -15,10 +15,10 @@ import Board from './components/Board'
 import Sidebar from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
-import BoardSettings from './components/BoardSettings'
+import Settings from './components/Settings'
 import { getFaviconUrl, generateId } from './utils/helpers'
 import {
-  MAIN, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
+  connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, statusKey, updateBoards, updateLists,
 } from './utils/storage'
 import {
@@ -39,10 +39,10 @@ export default function App() {
   const [theme, setTheme] = useState('light')
   const [activeItem, setActiveItem] = useState(null) // { type, label, url }
   const [undoAction, setUndoAction] = useState(null) // { message, undo }
-  const [showBoard, setShowBoard] = useState(false)
+  const [settings, setSettings] = useState(null) // { topic, boardId, isNew } while the window is open
   const [connection, setConnection] = useState(null)
   const [syncStatus, setSyncStatus] = useState({})
-  const [progress, setProgress] = useState(null) // { done, total } while this tab syncs
+  const [progress, setProgress] = useState({}) // by board id: { done, total } while this tab syncs it
 
   const boardRef = useRef(null)
   const unsaved = useRef({ edits: 0 }) // edits of this tab on their way to storage; a new object per opened board
@@ -58,20 +58,19 @@ export default function App() {
       ])
       setTheme(savedTheme)
       setBoards(savedBoards)
-      await openBoard(savedBoards.some((b) => b.id === active) ? active : MAIN)
+      await openBoard(savedBoards.some((b) => b.id === active) ? active : savedBoards[0].id)
     }
     init()
   }, [])
 
-  async function openBoard(id) {
-    if (boardRef.current && boardRef.current !== id) sync(boardRef.current) // edits that still waited for the debounce
+  async function openBoard(id, { leavesDeleted = false } = {}) {
+    if (!leavesDeleted && boardRef.current && boardRef.current !== id) sync(boardRef.current) // edits that still waited for the debounce
     boardRef.current = id
     unsaved.current = { edits: 0 }
     setBoardId(id)
     setLists(null)
     setPreview(null)
     setUndoAction(null)
-    setProgress(null)
     saveActiveBoard(id)
     const [savedLists, savedConnection, savedStatus] = await Promise.all([loadLists(id), loadConnection(id), loadStatus(id)])
     if (boardRef.current !== id) return
@@ -87,7 +86,7 @@ export default function App() {
     if (changes.organized_boards) {
       const all = changes.organized_boards.newValue
       setBoards(all)
-      if (!all.some((b) => b.id === id)) return openBoard(MAIN) // removed in another tab
+      if (!all.some((b) => b.id === id)) return openBoard(all[0].id, { leavesDeleted: true })
     }
     if (changes[connectionKey(id)]) setConnection(changes[connectionKey(id)].newValue ?? null)
     if (changes[statusKey(id)]) setSyncStatus(changes[statusKey(id)].newValue ?? {})
@@ -135,7 +134,7 @@ export default function App() {
     await syncBoard(id, {
       ...options,
       onProgress: (done, total) => {
-        if (boardRef.current === id) setProgress(done === null ? null : { done, total })
+        setProgress((all) => ({ ...all, [id]: done === null ? null : { done, total } }))
       },
     })
   }, [])
@@ -193,33 +192,41 @@ export default function App() {
   /* ── Handlers ────────────────────────────────────────────────────────────── */
   const handleImport = (importedLists) => commit(() => importedLists)
 
+  /* Settings works on any board, not only on the open one. */
+  async function handleImportInto(id, importedLists) {
+    if (id === boardId) return handleImport(importedLists) // the board shows it, and the debounce sends it
+    try {
+      await updateLists(id, () => importedLists)
+      sync(id)
+    } catch (e) {
+      alert(`The import was not saved. Chrome says: ${e.message}`)
+    }
+  }
+
   async function handleAddBoard() {
-    const board = { id: generateId(), name: 'New board' }
+    const names = new Set(boards.map((b) => b.name))
+    let name = 'New board'
+    for (let n = 2; names.has(name); n++) name = `New board ${n}`
+    const board = { id: generateId(), name }
     setBoards(await updateBoards((all) => [...all, board]))
     await openBoard(board.id)
-    setShowBoard(true)
+    setSettings({ topic: 'boards', boardId: board.id, isNew: true })
   }
 
-  async function handleRenameBoard(name) {
-    setBoards(await updateBoards((all) => all.map((b) => (b.id === boardId ? { ...b, name } : b))))
+  async function handleRenameBoard(id, name) {
+    const rename = (all) => all.map((b) => (b.id === id ? { ...b, name } : b))
+    setBoards(rename)
+    await updateBoards(rename)
   }
 
-  async function handleRemoveBoard() {
-    setShowBoard(false)
-    const removed = boardId
-    await openBoard(MAIN)
-    setBoards(await deleteBoard(removed))
-  }
-
-  function handleExport() {
-    const data = { version: 3, lists }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = boardId === MAIN ? 'organized.json' : `organized-${board.name}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+  async function handleDeleteBoard(id) {
+    try {
+      const left = await deleteBoard(id)
+      setBoards(left)
+      if (boardRef.current === id) await openBoard(left[0].id, { leavesDeleted: true })
+    } catch (e) {
+      alert(`The board was not deleted. ${e.message}`)
+    }
   }
 
   async function handleThemeToggle() {
@@ -253,6 +260,19 @@ export default function App() {
   }
 
   const handleDismissUndo = useCallback(() => setUndoAction(null), [])
+
+  const closeSettings = useCallback(() => setSettings(null), [])
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
+      if (e.key !== ',' && e.code !== 'Comma') return // the code too: on a Thai keyboard this key types a letter
+      e.preventDefault()
+      setSettings((open) => open ?? { topic: 'boards' })
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   /* ── Drag and Drop ───────────────────────────────────────────────────────── */
   const sensors = useSensors(
@@ -345,35 +365,17 @@ export default function App() {
   }
 
   /* ── Render ──────────────────────────────────────────────────────────────── */
-  if (!isLoaded) return <div className="loading">Loading…</div>
-
-  const board = boards.find((b) => b.id === boardId) ?? { id: boardId, name: '' }
-  const dialogs = (
-    <>
-      {showBoard && (
-        <BoardSettings
-          key={boardId}
-          board={board}
-          boards={boards}
-          lists={lists}
-          connection={connection}
-          status={syncStatus}
-          progress={progress}
-          onRename={handleRenameBoard}
-          onRemove={handleRemoveBoard}
-          onSync={(options) => sync(boardId, { force: true, ...options })}
-          onClose={() => setShowBoard(false)}
-        />
-      )}
-    </>
-  )
-
-  if (lists.length === 0 && boards.length === 1 && !connection) {
-    return <><ImportScreen onImport={handleImport} onConnect={() => setShowBoard(true)} />{dialogs}</>
-  }
+  const showSettingsOf = (id) => setSettings({ topic: 'boards', boardId: id })
+  const isFirstRun = lists?.length === 0 && boards.length === 1 && !connection
 
   return (
     <>
+    {/* Settings stays open while another board loads, so it is not inside any of these. */}
+    {!isLoaded ? (
+      <div className="loading">Loading…</div>
+    ) : isFirstRun ? (
+      <ImportScreen onImport={handleImport} onConnect={() => showSettingsOf(boardId)} />
+    ) : (
     <DndContext
       sensors={sensors}
       collisionDetection={collisionDetection}
@@ -386,14 +388,14 @@ export default function App() {
         <Navbar
           theme={theme}
           onThemeToggle={handleThemeToggle}
-          onExport={handleExport}
-          onImport={handleImport}
           boards={boards}
           boardId={boardId}
           onSwitchBoard={openBoard}
           onAddBoard={handleAddBoard}
-          notion={{ connection, status: syncStatus, progress }}
-          onOpenBoard={() => setShowBoard(true)}
+          notion={{ connection, status: syncStatus, progress: progress[boardId] }}
+          onSync={() => sync(boardId, { force: true })}
+          onConnect={() => showSettingsOf(boardId)}
+          onOpenSettings={() => setSettings({ topic: 'boards' })}
         />
         <div className="main-layout">
           <Board
@@ -434,6 +436,7 @@ export default function App() {
         )}
       </DragOverlay>
     </DndContext>
+    )}
 
     {undoAction && (
       <UndoToast
@@ -443,7 +446,20 @@ export default function App() {
       />
     )}
 
-    {dialogs}
+    {settings && (
+      <Settings
+        view={settings}
+        onView={setSettings}
+        onClose={closeSettings}
+        boards={boards}
+        progress={progress}
+        onAddBoard={handleAddBoard}
+        onRenameBoard={handleRenameBoard}
+        onDeleteBoard={handleDeleteBoard}
+        onImport={handleImportInto}
+        onSync={sync}
+      />
+    )}
   </>
   )
 }

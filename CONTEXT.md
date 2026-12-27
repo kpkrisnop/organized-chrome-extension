@@ -6,8 +6,8 @@ disagrees with the code, say so rather than inventing a third name.
 ## Board
 
 A named set of Collections. A browser profile has one or more Boards and shows
-one at a time, the **open Board**, which is what gets exported and
-imported. The first Board cannot be removed.
+one at a time, the **open Board**, the only one that syncs by itself.
+Settings works on any of them. Every Board can be deleted except the last one.
 
 In code a Board's contents are the `lists` array; `organized_boards` holds only
 ids and names.
@@ -54,7 +54,7 @@ The two are visually similar and routinely confused — they are distinct kinds.
 
 ## Export
 
-The open Board written to a JSON file in Downloads, when the user clicks the
+One Board written to a JSON file in Downloads, when the user clicks the
 button. It is the only backup there is, and nothing makes one automatically.
 
 Import reads the same format. That is load-bearing: changing what Export writes

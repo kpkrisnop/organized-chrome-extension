@@ -11,7 +11,7 @@ KP approved this plan and the mock on 2026-12-27. Build it in the order below, o
 Tick a step in the same pull request that finishes it.
 
 - [x] 1. Remove GitHub backup
-- [ ] 2. Top bar, settings window, boards and Notion keys
+- [x] 2. Top bar, settings window, boards and Notion keys
 - [ ] 3. Add and sort
 - [ ] 4. Card layout and size
 - [ ] 5. Collapse and colour

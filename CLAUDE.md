@@ -32,12 +32,12 @@ In memory, `normalizeImportedData` adds a generated `id` to every list and card.
 
 A board lives in one `chrome.storage.local` key (`organized_lists` for the first board, `organized_lists:<id>` for the others) — uninstalling the extension or clearing site data destroys it. Terminology in [CONTEXT.md](CONTEXT.md).
 
-- **Export**: Navbar button → serializes `{version: 3, lists}` to an `organized.json` download.
-- **Import**: Navbar button → replaces the whole board (confirmation prompt first). Also reachable from the first-run [ImportScreen](src/components/ImportScreen.jsx) when the board is empty.
+- **Export**: Settings > Boards → serializes `{version: 3, lists}` to an `organized.json` download.
+- **Import**: Settings > Boards → replaces the whole board (confirmation prompt first). Also reachable from the first-run [ImportScreen](src/components/ImportScreen.jsx) when the board is empty.
 
 **Import must keep reading what Export writes**: it is the restore path. Don't change one without the other. Import is destructive: replace, not merge.
 
-Both act on the open board. Export is the only backup, because Notion sync copies deletions too. Up to 1.1.0 there was also an automatic online backup; see [docs/adr/0003-no-github-backup.md](docs/adr/0003-no-github-backup.md). On start, `removeOldBackup()` deletes its stored settings (`organized_backup`), which hold an access token. Do not use that key again.
+Both act on the board they are pressed in, open or not. Export is the only backup, because Notion sync copies deletions too. Up to 1.1.0 there was also an automatic online backup; see [docs/adr/0003-no-github-backup.md](docs/adr/0003-no-github-backup.md). On start, `removeOldBackup()` deletes its stored settings (`organized_backup`), which hold an access token. Do not use that key again.
 
 There is no background worker: see [docs/adr/0001-no-background-worker.md](docs/adr/0001-no-background-worker.md).
 
@@ -53,6 +53,14 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - `base.trashed` holds the pages of the last 50 deleted links, for undo. An update or a deletion reads its row again first; if it changed, `run` starts over (3 times at most) with `fresh`, the rows known better than a query that lags behind.
 - `connection.conn` is a random id per connection. A running sync stops when it changes, and a base with another id is ignored.
 - **Every board change goes through `updateLists(boardId, change)`** with a pure function from [boardEdits.js](src/utils/boardEdits.js) that finds things by id. Never store a copy of the board a page was holding: with sync, stale copies become deletions in Notion.
+
+## Boards and settings
+
+- Settings shows **all** boards, read from storage by `loadOverview`. `lists`, `connection` and `syncStatus` in `App.jsx` are about the open board only: never use them for a board in Settings.
+- Only the open board syncs by itself. Whatever changes another one (connect, import) calls `onSync(id)`.
+- Any board can be deleted except the last one, also `MAIN`, so never assume that `MAIN` exists: fall back to the first board of the list. `MAIN` keeps its old storage key.
+- `saveConnection` clears the base in the same write. Changing a connection is a new `conn` id.
+- A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work.
 
 ## Development Commands
 
@@ -71,7 +79,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `BoardSettings` (name, Notion connection, removal)
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
 - `public/manifest.json` — MV3 manifest

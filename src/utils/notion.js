@@ -25,7 +25,7 @@ export class NotionError extends Error {
 export function explain(e) {
   if (!(e instanceof NotionError)) return e?.message ?? String(e)
   if (e.status === 0) return 'Notion cannot be reached. Your changes are kept and sent later.'
-  if (e.status === 401) return 'Notion does not accept the key. Replace it here; your changes are kept.'
+  if (e.status === 401) return 'Notion does not accept the key. Replace it in Settings > Notion keys; your changes are kept.'
   if (e.status === 403) return 'The key may not do this. Allow it to read, update and insert content. A free workspace can also be full.'
   if (e.status === 404) return 'The database is not shared with this key, or it was deleted. In Notion, open it, then ••• > Connections. Nothing was removed here.'
   if (e.status === 429 || e.status >= 500) return 'Notion is busy. Organized tries again later.'

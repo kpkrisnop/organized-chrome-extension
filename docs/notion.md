@@ -6,12 +6,16 @@ Each board can have its own Notion database. Every link is one row. Edit, add, m
 
 1. In Notion's [developer portal](https://app.notion.com/developers/connections), make a new connection with an **API token**. Allow it to read, update and insert content.
 2. In Notion, open an empty database, or a page in which Organized may make one. Under **••• > Connections**, add your connection. The key then sees this and nothing else.
-3. In Organized, click **Connect Notion**. Paste the token and click **Add key**.
-4. Choose the database, or **New database in the page …**, and click **Connect**. If both sides already have links, Organized shows the numbers first and joins them after **Join them**.
+3. In Organized, open **Settings > Notion keys**, click **Add a key**, paste the token and click **Add key**.
+4. In **Settings > Boards**, press the pencil of a board. Choose the key and the database, or **New database in the page …**, and click **Connect**. If both sides already have links, Organized shows the numbers first and joins them after **Join them**.
 
 The first sync sends about 2 to 3 links per second. Keep the tab open; if you close it, the sync goes on next time.
 
 Another computer or Chrome profile: do steps 3 and 4 there with the same database. Its board then shares the links.
+
+**Change connection** connects a board to another database, or to the same one with another key. It counts as disconnecting and connecting again: nothing changes in the old database, and Organized asks before it joins links on both sides.
+
+**Replace a key** in **Settings > Notion keys**. The new one must open every database that uses it.
 
 ## Columns
 
@@ -27,7 +31,7 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 
 ## Rules
 
-- **When:** when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit.
+- **When:** the open board syncs when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit. The sync button and **Sync now** do it at once. Other boards sync when you open them, press **Sync now**, connect them or import into them.
 - **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Organized wins. The order: Notion wins.
 - **The same link added on two computers:** it becomes one if name and note agree. Otherwise both stay.
 - **Deleted on one side, edited on the other:** the edit wins and the link stays.
