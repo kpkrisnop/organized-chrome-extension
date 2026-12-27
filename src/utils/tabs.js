@@ -6,6 +6,15 @@ export function findOpenTab(tabs, url, windowId) {
   return same.find((t) => t.windowId === windowId) ?? same[0] ?? null
 }
 
+export async function showTab({ id, windowId }) {
+  await chrome.tabs.update(id, { active: true })
+  await chrome.windows.update(windowId, { focused: true })
+}
+
+/** With the search engine that is chosen in Chrome. */
+export const searchWeb = (text, { openIn }) =>
+  chrome.search.query({ text, disposition: openIn === 'same' ? 'CURRENT_TAB' : 'NEW_TAB' })
+
 /** settings: { openIn, switchToOpenTab } */
 export async function openLink(url, { openIn, switchToOpenTab }) {
   if (typeof chrome === 'undefined' || !chrome.tabs) {
@@ -17,8 +26,7 @@ export async function openLink(url, { openIn, switchToOpenTab }) {
     const open = findOpenTab(tabs, url, here.id)
     if (open) {
       try {
-        await chrome.tabs.update(open.id, { active: true })
-        if (open.windowId !== here.id) await chrome.windows.update(open.windowId, { focused: true })
+        await showTab(open)
         return
       } catch { /* it was closed just now: open the link after all */ }
     }

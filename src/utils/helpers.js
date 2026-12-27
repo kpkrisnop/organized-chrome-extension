@@ -12,6 +12,8 @@ export function getFaviconUrl(url) {
   }
 }
 
+export const isMac = /Mac/.test(globalThis.navigator?.platform)
+
 /** The website of a link, as it is shown: without `www.` */
 export function getHost(url) {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' }

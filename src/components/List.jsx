@@ -5,11 +5,11 @@ import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import Icon from './Icon'
 import Menu from './Menu'
-import { COLORS, getFaviconUrl, knownColor, makeCard } from '../utils/helpers'
+import { COLORS, getFaviconUrl, isMac, knownColor, makeCard } from '../utils/helpers'
 
 const PEEK = 10 // icons on a line
 const OPEN_AFTER_MS = 600
-const TOGGLE_HINT = `Collapse or expand (${/Mac/.test(navigator.platform) ? 'Option' : 'Alt'}-click: all)`
+const TOGGLE_HINT = `Collapse or expand (${isMac ? 'Option' : 'Alt'}-click: all)`
 
 /** isLine: only the header, while a collection is dragged. */
 export default function List({
