@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a **local-first Chrome extension** (New Tab replacement) — a Toby-like bookmark manager. It is built and working; `dist/` is loadable as an unpacked extension. The original implementation plan is in [MASTER_PLAN.md](MASTER_PLAN.md) (historical) and the seed data is in [organized.json](organized.json).
 
+## Work in progress: v2.0.0
+
+The approved plan is [docs/v2/PLAN.md](docs/v2/PLAN.md), with a clickable mock in `docs/v2/mock.html` (sample data, throwaway code). Read the plan before changing anything: it has the order of the steps, the rules that protect stored boards, and how pull requests work here. This repo is public: no real bookmarks, keys or private addresses in commits.
+
 ## Tech Stack
 
 - **Framework**: React + Vite

@@ -29,7 +29,7 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20+
 - Google Chrome
 
 ### Install & Build
