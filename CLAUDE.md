@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a **local-first Chrome extension** (New Tab replacement) — a Toby-like bookmark manager. It is built and working; `dist/` is loadable as an unpacked extension. The original implementation plan is in [MASTER_PLAN.md](MASTER_PLAN.md) (historical) and the seed data is in [organized.json](organized.json).
 
-## Work in progress: v2.0.0
+## The plan of v2.0.0
 
-The approved plan is [docs/v2/PLAN.md](docs/v2/PLAN.md), with a clickable mock in `docs/v2/mock.html` (sample data, throwaway code). Read the plan before changing anything: it has the order of the steps, the rules that protect stored boards, and how pull requests work here. This repo is public: no real bookmarks, keys or private addresses in commits.
+[docs/v2/PLAN.md](docs/v2/PLAN.md) is what 2.0.0 was built from, with a mock in `docs/v2/mock.html` (sample data, throwaway code). Read its rules before changing anything: they protect stored boards, and say how pull requests work here. This repo is public: no real bookmarks, keys or private addresses in commits.
 
 ## Tech Stack
 
@@ -20,13 +20,15 @@ The approved plan is [docs/v2/PLAN.md](docs/v2/PLAN.md), with a clickable mock i
 
 ## Extension Permissions
 
-`tabs`, `storage`, `unlimitedStorage` (without it all boards together stop at 10 MB), plus `host_permissions` for `api.notion.com` — declared in `public/manifest.json`. (No `favicon` permission; see Favicons below.)
+In `public/manifest.json`; the reason for each is in [README.md](README.md#permissions). `unlimitedStorage`: without it all boards together stop at 10 MB. (No `favicon` permission; see Favicons below.)
+
+**A new permission with a warning goes under `optional_permissions` or `optional_host_permissions`** and is asked for when it is needed, right after a click. A normal one can turn the extension off at the update until the user accepts it.
 
 ## Data Format
 
 `organized.json` is the seed/export format. Structure: `{ version: 3, lists: [{ title, cards: [{ title, url, customTitle, customDescription }] }] }`.
 
-In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards created by dragging a live tab also carry `favIconUrl`. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
+In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards made from a tab also carry `favIconUrl`. Optional since 2.0.0: `color` on a list, and `site` (`name`, `description`, `image`) on a card. A new field must be kept by `normalizeImportedData`, otherwise Import drops it. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
 
 ## Export / Import
 
@@ -71,7 +73,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Import check + order of collections + settings + search + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + order of collections + settings + search + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from `~/Documents/KP/organized_chrome_extension`, not from `dist/`. An unpacked extension's id, and so its data, follows its folder path: update that folder in place and press Reload. **Never Remove it or load it from another path**; the boards would be gone.
@@ -102,7 +104,7 @@ One `DndContext` in `App.jsx` handles three drag types, discriminated by `active
 
 ### Favicons
 
-`getFaviconUrl` uses `https://www.google.com/s2/favicons?domain=<host>&sz=32`. This is a **third-party network request** — the one place the extension is not fully local. Swap it for `chrome://favicon/` (needs the `favicon` permission) if that matters.
+`getFaviconUrl` uses `https://www.google.com/s2/favicons?domain=<host>&sz=32`. This is a **third-party network request**. Swap it for `chrome://favicon/` (needs the `favicon` permission) if that matters.
 
 ### Website details
 

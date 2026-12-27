@@ -65,6 +65,14 @@ npm run build # Rebuild the extension
 
 > After rebuilding, click the reload icon on `chrome://extensions` to pick up changes.
 
+### Update from 1.x
+
+1. Export every board: a file is the only backup.
+2. Put the new version in the **same folder** as the old one.
+3. Click the reload icon on `chrome://extensions`, then reload the open New Tab pages.
+
+Never click **Remove**, and never load it from another folder: both lose your boards. Boards, Notion connections and the theme stay as they were. The online backup of 1.x is gone, and its stored token is deleted.
+
 ## Data Format
 
 Import/export uses a simple JSON schema:
@@ -80,13 +88,15 @@ Import/export uses a simple JSON schema:
           "title": "Page title",
           "url": "https://example.com",
           "customTitle": "My label",
-          "customDescription": ""
+          "customDescription": "My note"
         }
       ]
     }
   ]
 }
 ```
+
+A collection can also have a `color`, and a link the details of its website in `site`. Files from 1.x still import.
 
 ## Permissions
 
