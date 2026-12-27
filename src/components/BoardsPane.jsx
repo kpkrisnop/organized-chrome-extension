@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { generateId, parseOrganizedFile } from '../utils/helpers'
+import { generateId, parseTabonizeFile } from '../utils/helpers'
 import { MAIN, loadBoards, loadConnection, loadLists, saveConnection } from '../utils/storage'
 import { adoptDatabase, createDatabase, findTargets } from '../utils/notion'
 import { collectionName } from '../utils/merge'
@@ -248,7 +248,7 @@ function BoardFile({ board, isLast, onImport, onDelete }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = board.id === MAIN ? 'organized.json' : `organized-${board.name}.json`
+    a.download = board.id === MAIN ? 'tabonize.json' : `tabonize-${board.name}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -256,7 +256,7 @@ function BoardFile({ board, isLast, onImport, onDelete }) {
   function handleFile(e) {
     const file = e.target.files[0]
     e.target.value = '' // so picking the same file twice still fires onChange
-    parseOrganizedFile(file).then(
+    parseTabonizeFile(file).then(
       (lists) => {
         const n = lists.length
         if (confirm(`Replace the board "${board.name}" with ${n} collection${n === 1 ? '' : 's'} from this file?\n\n${connection ? `Links that are not in the file go to the trash in the Notion database "${connection.name}" too.\n\n` : ''}This cannot be undone — export first if you want to keep a copy.`)) {

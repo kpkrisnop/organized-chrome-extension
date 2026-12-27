@@ -19,6 +19,7 @@ dist/
 
 # Data & planning docs
 organized.json
+tabonize*.json
 MASTER_PLAN.md
 
 # Local env

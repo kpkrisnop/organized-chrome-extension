@@ -1,6 +1,6 @@
 # Tabonize v2.0.0: build plan
 
-KP renamed Organized to Tabonize and chose a new icon on 2026-12-27. Only what people see: storage keys, `organized.json` and the folder keep the old name. The mock still says Organized.
+KP renamed Organized to Tabonize and chose a new icon on 2026-12-27. The storage keys keep the old name, because renaming them can lose boards. Exports are now `tabonize.json`; an old `organized.json` still imports.
 
 KP approved this plan and the mock on 2026-12-27. Build it in the order below, one pull request per step.
 
@@ -32,7 +32,7 @@ Tick a step in the same pull request that finishes it.
 - Still KP's: a question about what to build, and publishing the release (step 10). Ask in the pull request and wait for the answer to that question.
 - Something here is wrong, unclear or harder than it looks: ask in the pull request before building something else.
 - Do not add features that are not in this file. Write ideas in the pull request.
-- **This repo is public.** No real bookmarks, keys, tokens, home addresses or private screenshots in commits, pull requests or test data. `organized.json` is ignored by git for this reason.
+- **This repo is public.** No real bookmarks, keys, tokens, home addresses or private screenshots in commits, pull requests or test data. `organized.json` and `tabonize*.json` are ignored by git for this reason.
 - Try the extension in a **separate Chrome profile**, with a Notion database made for testing. Never with KP's boards.
 
 ### Proof in the Artifacts tab

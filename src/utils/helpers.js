@@ -75,7 +75,7 @@ export function cleanSite(raw, pageUrl) {
 }
 
 // Rejects with a user-facing message string.
-export function parseOrganizedFile(file) {
+export function parseTabonizeFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) return reject('No file selected.')
     if (!file.name.endsWith('.json')) return reject('Please upload a .json file.')
@@ -87,7 +87,7 @@ export function parseOrganizedFile(file) {
         if (lists.length === 0) return reject('No collections found in the file.')
         resolve(lists)
       } catch {
-        reject('Could not parse the file. Make sure it is a valid organized.json.')
+        reject('Could not parse the file. Make sure it is a valid tabonize.json.')
       }
     }
     reader.readAsText(file)

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-The extension is called **Tabonize** since 2.0.0; before that it was Organized. Only the name people see changed. The storage keys (`organized_*`), the export file `organized.json`, the repo and KP's folder keep the old name: a renamed key or folder loses the boards.
+The extension is called **Tabonize** since 2.0.0; before that it was Organized. The storage keys (`organized_*`) keep the old name: a renamed key loses the boards. Exports are `tabonize.json`; old `organized.json` files still import.
 
 This is a **local-first Chrome extension** (New Tab replacement) — a Toby-like bookmark manager. It is built and working; `dist/` is loadable as an unpacked extension. The original implementation plan is in [MASTER_PLAN.md](MASTER_PLAN.md) (historical) and the seed data is in [organized.json](organized.json).
 
@@ -28,7 +28,7 @@ In `public/manifest.json`; the reason for each is in [README.md](README.md#permi
 
 ## Data Format
 
-`organized.json` is the seed/export format. Structure: `{ version: 3, lists: [{ title, cards: [{ title, url, customTitle, customDescription }] }] }`.
+`tabonize.json` is the export format (`organized.json` in the repo root, ignored by git, is the old seed in the same format). Structure: `{ version: 3, lists: [{ title, cards: [{ title, url, customTitle, customDescription }] }] }`.
 
 In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards made from a tab also carry `favIconUrl`. Optional since 2.0.0: `color` on a list, and `site` (`name`, `description`, `image`) on a card. A new field must be kept by `normalizeImportedData`, otherwise Import drops it. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
 
@@ -36,7 +36,7 @@ In memory, `normalizeImportedData` adds a generated `id` to every list and card.
 
 A board lives in one `chrome.storage.local` key (`organized_lists` for the first board, `organized_lists:<id>` for the others) — uninstalling the extension or clearing site data destroys it. Terminology in [CONTEXT.md](CONTEXT.md).
 
-- **Export**: Settings > Boards → serializes `{version: 3, lists}` to an `organized.json` download.
+- **Export**: Settings > Boards → serializes `{version: 3, lists}` to a `tabonize.json` download.
 - **Import**: Settings > Boards → replaces the whole board (confirmation prompt first). Also reachable from the first-run [ImportScreen](src/components/ImportScreen.jsx) when the board is empty.
 
 **Import must keep reading what Export writes**: it is the restore path. Don't change one without the other. Import is destructive: replace, not merge.
@@ -78,9 +78,9 @@ npm run build      # Build extension output to dist/
 npm test           # Import check + order of collections + settings + search + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
-The copy KP uses is loaded from `~/Documents/KP/organized_chrome_extension`, not from `dist/`. An unpacked extension's id, and so its data, follows its folder path: update that folder in place and press Reload. **Never Remove it or load it from another path**; the boards would be gone.
+The copy KP uses is loaded from **`dist/` of KP's own clone** of this repo, in the browser ego. So `npm run build` there changes KP's live copy at the next Reload: build only what is ready to use, and do other work in a git worktree elsewhere. An unpacked extension's id, and so its data, follows its folder path. **Never rename or move that clone, Remove the extension, or load it from another path**; the boards would be gone.
 
-To test in Chrome: build first, then load `dist/` as an unpacked extension at `chrome://extensions`.
+To test: build in a worktree, then load its `dist/` in a separate Chrome profile.
 
 ## Architecture
 
@@ -94,7 +94,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 - `src/utils/settings.js` — the settings of this computer and their defaults
 - `src/utils/duplicates.js` — `findDuplicates`: the same page saved twice, on all boards. Pure. What counts as the same page is `pageKey` in `helpers.js`, also used for “Already saved in”
 - `src/utils/tabs.js` — `openLink`: new tab, this tab, or the tab that already shows the page. `openGroup`: a whole collection as a tab group. `tabGroups` is an **optional** permission: as a normal one, Chrome turns the extension off at the update until the user accepts it
-- `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
+- `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseTabonizeFile`
 - `public/manifest.json` — MV3 manifest
 
 ### Drag and drop

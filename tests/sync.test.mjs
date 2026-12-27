@@ -621,7 +621,7 @@ const tests = {
     assert.equal(t.writes(), n)
     assert.equal(t.notion.rows().length, 5)
   },
-  async 'https:// added by Organized is not an edit'() {
+  async 'https:// added by Tabonize is not an edit'() {
     const t = await setup()
     const row = t.notion.addRow(t.db.dataSourceId, { URL: cell.url('n.com'), Collection: cell.select('Work') })
     const other = t.notion.addRow(t.db.dataSourceId, { URL: cell.url('o.com'), Collection: cell.select('Work') })
