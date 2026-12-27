@@ -1,81 +1,154 @@
+<img src="public/icon.svg" width="72" alt="Tabonize logo">
+
 # Tabonize
 
-A local-first Chrome extension that replaces the New Tab page with a personal bookmark manager — inspired by Toby. It was called Organized up to 1.1.0. Your links stay in your browser via `chrome.storage.local`. If you want, a board syncs with your own Notion database.
+Tabonize is a Chrome extension that turns the New Tab page into a board of your links. You sort them into collections, add a note about why you saved them, and find them again with a quick search. It was called Organized up to version 1.1.0.
 
-<img src="public/icon.svg" width="96" alt="Tabonize logo">
+Your boards are stored in your browser, and you don't need an account. If you like, a board can sync with your own Notion database.
 
-## Features
+![A web page is saved with a note from the Tabonize toolbar button and appears on the board in a new tab. An open tab is dragged into a collection, and a ⌘K search with a typing mistake finds the saved page](docs/demo/demo.gif)
 
-- **Collections** — group links into named lists, drag to reorder cards and lists. While you drag a collection, all of them shrink to one line. The **+** in the top bar adds a link, collection or board, and sorts collections A to Z
-- **Search** — ⌘K or Ctrl+K, or `/`, finds links on all boards, open tabs, collections and commands, also with typing mistakes. In a new tab, click the page first: until then the keys go to Chrome's address bar
-- **Save from any website** — the button in Chrome's toolbar saves the page you are on, with a note, to a board and collection you choose. Pin it from Chrome's puzzle menu
-- **Find duplicate links** — see where the same address is saved twice, on all boards, and delete them one by one
-- **Whole sets of tabs** — save a window as a collection, and open a collection as a tab group
-- **Notes** — write down why you saved a link; Cards and List show it, search finds it, Notion syncs it
-- **Website details** — if you allow it, a saved link gets the website's own description and picture (see [Privacy](#privacy))
-- **Collapse and colour** — a click on a title folds a collection to one line; seven colours in its ⋯ menu
-- **Open Tabs sidebar** — see all your current tabs; drag any tab into a collection to save it
-- **Live tab updates** — the sidebar refreshes automatically as you open or close tabs
-- **Boards** — several separate boards, each with its own collections
-- **Notion sync** — connect a board to a Notion database: every link is a row, changes go both ways, and it keeps working offline ([how to](docs/notion.md))
-- **Import / Export** — save a board as a JSON file and restore it. This is the only backup: Notion sync copies deletions too
-- **Light & Dark mode** — toggle in the top bar, or follow the computer
-- **Your look** — four card layouts (Compact, Cards, List, Icons) in three sizes
-- **Links your way** — open them in a new tab or this one, and switch to a page that is already open
-- **Settings** — boards, Notion keys, appearance and shortcuts in one window (⌘, or Ctrl+,)
-- **No cloud dependency** — works fully from `chrome.storage.local`; Notion sync is optional
+*Illustrated demo with sample data.*
 
-## Tech Stack
+[Install](#install) · [Keep your boards safe](#keep-your-boards-safe) · [Update](#update) · [Using it](#using-it) · [Notion sync](#notion-sync) · [Privacy](#privacy) · [Permissions](#permissions) · [For developers](#for-developers)
 
-| Layer | Choice |
+## Install
+
+You build the extension yourself and load the result into Chrome. You need [Node.js](https://nodejs.org) 20 or newer, and Git.
+
+1. Choose a place where the folder can stay for good. Moving it later loses your boards. Then run:
+
+   ```bash
+   git clone https://github.com/kpkrisnop/tabonize.git
+   cd tabonize
+   npm install
+   npm run build
+   ```
+
+2. Open `chrome://extensions` and turn on **Developer mode**, at the top right.
+3. Click **Load unpacked** and choose the `dist` folder that the build made.
+4. Open a new tab. Start with an empty board, load one from Notion, or drop in a file you exported earlier.
+
+To save pages from the toolbar, pin Tabonize from Chrome's puzzle menu.
+
+## Keep your boards safe
+
+> [!WARNING]
+> Chrome ties your boards to the folder you loaded the extension from. You lose them if you:
+>
+> - click **Remove** on `chrome://extensions`
+> - move or rename the folder, or a folder it is in
+> - load the extension from a different folder
+
+**An exported file is the only backup.** Tabonize never makes one by itself. Notion sync is not a backup, because it copies deletions too.
+
+To export, open **Settings > Boards**, press the pencil next to a board and click **Export**. You get one file per board, so do this for each of them. The first board becomes `tabonize.json`, and the others have their name in it, such as `tabonize-Work.json`.
+
+**Import** is in the same place. It replaces everything on that board with what is in the file, and asks you first. If the board is connected to Notion, the change goes there too. Old `organized.json` files still work.
+
+## Update
+
+1. Export every board.
+2. In the same folder as before, run:
+
+   ```bash
+   git pull
+   npm install
+   npm run build
+   ```
+
+3. On `chrome://extensions`, press the reload icon on Tabonize. Then reload any New Tab pages that are still open.
+
+### From version 1.x
+
+Do the same, and make sure the new version ends up in the folder Chrome already uses. If you loaded a copy of `dist` from somewhere else, replace the files inside that copy and keep the folder where it is. Then press the reload icon.
+
+Your boards, Notion connections and theme stay as they were. The online backup from 1.x is gone, and Tabonize deletes the access token it had stored in your browser. The token itself stays valid until you revoke it on GitHub.
+
+## Using it
+
+### Save links
+
+- The toolbar button saves the page you are on. You can change the title, add a note, and pick the board and collection.
+- The panel on the right lists your open tabs. Drag one into a collection to save it.
+- **Save window as collection**, in the **+** menu, saves all tabs of a window at once.
+- **Add link** under a collection takes a link you paste.
+
+If you save a page with the toolbar button or **New link** and already have it, Tabonize tells you where. **Find duplicate links** in the settings lists every address you saved more than once. You choose what to delete.
+
+### Find them again
+
+Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes, your open tabs and your collections. It copes with typing mistakes, and it can also run commands or search the web.
+
+In a fresh tab, click the page once before you press the keys. Until then, Chrome sends them to its address bar.
+
+| Keys | What they do |
 |---|---|
-| UI | React 18 + Vite |
-| Styling | Vanilla CSS (CSS variables for theming) |
-| Drag-and-drop | @dnd-kit/core + @dnd-kit/sortable |
-| Extension | Manifest V3, `newtab` override |
-| Storage | `chrome.storage.local` |
+| ⌘K or Ctrl+K | Search |
+| `/` | Search, when you are not typing |
+| ⌘, or Ctrl+, | Settings |
 
-## Getting Started
+### Arrange your boards
 
-### Prerequisites
+- Drag links and collections to reorder them, or sort the collections from A to Z.
+- Click a collection's title to fold it. Option-click or Alt-click folds all of them.
+- The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
+- You can have several boards, and switch between them in the top bar.
+- **Settings > Appearance** has four card layouts, three sizes, and a light and a dark theme.
 
-- Node.js 20+
-- Google Chrome
+## Notion sync
 
-### Install & Build
+You can connect each board to its own Notion database. Every link becomes a row, and changes go both ways. You can keep working offline.
+
+Only the board you have open syncs by itself. A link saved with the toolbar button goes to Notion when a New Tab page shows its board.
+
+Deleting a link here moves its row to the Notion trash, and trashing the row deletes the link here. [The Notion guide](docs/notion.md) explains how to connect a board and what happens when both sides change.
+
+## Privacy
+
+Your boards stay in this browser, and in your own Notion database if you connect one. Some requests do go to other companies and websites:
+
+- **Icons.** Many come from Google's icon service, which then sees the names of those websites. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
+- **Font.** The New Tab page loads the Inter font from Google Fonts.
+- **Website details.** The toolbar button reads the name, description and picture address from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it.
+- **Pictures.** They load from the websites themselves, in the Cards layout and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
+- **Notion.** Your Notion key is stored unencrypted in this browser profile, and is sent only to `api.notion.com`.
+
+If you search the web from ⌘K, your words go to the search engine you chose in Chrome.
+
+## Permissions
+
+| Permission | Why Tabonize needs it |
+|---|---|
+| `tabs` | To list your open tabs, save them, and switch to a page that is already open |
+| `storage` | To keep your boards and settings in this browser |
+| `unlimitedStorage` | To store more than Chrome's usual 10 MB |
+| `activeTab` | To read the page you are on when you press the toolbar button |
+| `scripting` | To read a page's name, description and picture address, from the toolbar button or from an open tab if you turned on Website details |
+| `search` | To search the web from ⌘K with the search engine you chose in Chrome |
+| `https://api.notion.com/*` | To sync the boards you connect to Notion |
+
+Chrome asks you about these two only when you use the feature. You can say no, and everything else still works.
+
+| Optional permission | Why Tabonize asks |
+|---|---|
+| `https://*/*` and `http://*/*` (all websites) | To read website details for links you save without the toolbar button |
+| `tabGroups` | To give a tab group the name and colour of its collection. Without it, the group opens without a name |
+
+## For developers
+
+Tabonize uses React, Vite, plain CSS and dnd-kit, on Manifest V3.
 
 ```bash
 npm install
-npm run build
+npm run build   # builds the extension into dist/
+npm test        # runs the tests, with a simulated Notion
+npm run dev     # Vite dev server; extension features need the build loaded in Chrome
 ```
 
-### Load in Chrome
+Try your changes in a separate Chrome profile, away from your own boards. [CONTEXT.md](CONTEXT.md) explains the words used in the code, and [docs/adr](docs/adr) the reasons behind the bigger decisions.
 
-1. Open `chrome://extensions`
-2. Enable **Developer mode** (top-right toggle)
-3. Click **Load unpacked** and select the `dist/` folder
-4. Open a new tab — Tabonize replaces it
-
-### Development
-
-```bash
-npm run dev   # Vite dev server (for component development)
-npm run build # Rebuild the extension
-```
-
-> After rebuilding, click the reload icon on `chrome://extensions` to pick up changes.
-
-### Update from 1.x
-
-1. Export every board: a file is the only backup.
-2. Put the new version in the **same folder** as the old one.
-3. Click the reload icon on `chrome://extensions`, then reload the open New Tab pages.
-
-Never click **Remove**, and never load it from another folder: both lose your boards. Boards, Notion connections and the theme stay as they were. The online backup of 1.x is gone, and its stored token is deleted.
-
-## Data Format
-
-Import/export uses a simple JSON schema:
+### Export file
 
 ```json
 {
@@ -83,12 +156,18 @@ Import/export uses a simple JSON schema:
   "lists": [
     {
       "title": "Collection name",
+      "color": "blue",
       "cards": [
         {
           "title": "Page title",
           "url": "https://example.com",
           "customTitle": "My label",
-          "customDescription": "My note"
+          "customDescription": "My note",
+          "site": {
+            "name": "Example",
+            "description": "What the website says about itself",
+            "image": "https://example.com/picture.png"
+          }
         }
       ]
     }
@@ -96,30 +175,8 @@ Import/export uses a simple JSON schema:
 }
 ```
 
-A collection can also have a `color`, and a link the details of its website in `site`. Files from 1.x still import.
-
-## Permissions
-
-| Permission | Reason |
-|---|---|
-| `tabs` | Read open tabs for the sidebar |
-| `storage` | Persist collections locally |
-| `activeTab` | Read the page you are on when you press the toolbar button |
-| `scripting` | Read the description and picture of a page: with the toolbar button, or from an open tab if you turned on Website details |
-| All websites (optional) | The same for a link you paste. Chrome asks when you turn on Website details; without it everything else works |
-| `tabGroups` (optional) | Give a tab group the name and colour of its collection. Chrome asks the first time; without it the group has no name |
-| `search` | Search the web from ⌘K with the search engine you chose in Chrome |
-| `unlimitedStorage` | Go past the browser's 10 MB limit for saved boards |
-| `api.notion.com` | Notion sync, only for boards you connect |
-
-## Privacy
-
-Your links stay in this browser, and in your own Notion database if you connect one. Some things still reach others:
-
-- **Icons** come from Google's icon service, which sees the names of the websites you saved.
-- **Pictures**, if you turn on Website details, come from the websites themselves. A website can then see that its picture was loaded, but not by which page. **Settings > Appearance > Show pictures** turns them off.
-- **Website details** are read when you save a link: with the toolbar button from the page you are on, otherwise only if you turned them on, from the open tab or by downloading the page once without your cookies.
+`color` and `site` are optional. A colour is `red`, `orange`, `yellow`, `green`, `blue`, `purple` or `pink`. Exported files also contain an `id` for each collection and link, and sometimes the address of an icon in `favIconUrl`. Import makes new ids.
 
 ## License
 
-MIT
+[MIT](LICENSE)
