@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/utils/backup.test.mjs && esbuild tests/sync.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module"
+    "test": "node tests/helpers.test.mjs && esbuild tests/sync.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

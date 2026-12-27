@@ -20,7 +20,7 @@ The approved plan is [docs/v2/PLAN.md](docs/v2/PLAN.md), with a clickable mock i
 
 ## Extension Permissions
 
-`tabs`, `storage`, `unlimitedStorage` (without it all boards together stop at 10 MB), plus `host_permissions` for `api.github.com` and `api.notion.com` — declared in `public/manifest.json`. (No `favicon` permission; see Favicons below.)
+`tabs`, `storage`, `unlimitedStorage` (without it all boards together stop at 10 MB), plus `host_permissions` for `api.notion.com` — declared in `public/manifest.json`. (No `favicon` permission; see Favicons below.)
 
 ## Data Format
 
@@ -28,31 +28,18 @@ The approved plan is [docs/v2/PLAN.md](docs/v2/PLAN.md), with a clickable mock i
 
 In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards created by dragging a live tab also carry `favIconUrl`. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
 
-## Backup / Restore
+## Export / Import
 
 A board lives in one `chrome.storage.local` key (`organized_lists` for the first board, `organized_lists:<id>` for the others) — uninstalling the extension or clearing site data destroys it. Terminology in [CONTEXT.md](CONTEXT.md).
 
 - **Export**: Navbar button → serializes `{version: 3, lists}` to an `organized.json` download.
 - **Import**: Navbar button → replaces the whole board (confirmation prompt first). Also reachable from the first-run [ImportScreen](src/components/ImportScreen.jsx) when the board is empty.
-- **Backup**: opt-in, off by default. Pushes the board to a private GitHub repo ~30s after edits settle. Config + token in the `organized_backup` key.
 
-Export and Backup **write byte-identical files**, which is what makes Import a valid restore path. Don't change one format without the other. Both are destructive on restore — replace, not merge.
+**Import must keep reading what Export writes**: it is the restore path. Don't change one without the other. Import is destructive: replace, not merge.
 
-Export and Import act on the open board. Backup, automatic or by button, pushes every board as stored: the first board uses the configured backup path; another board gets its own file beside it (`configForBoard`).
+Both act on the open board. Export is the only backup, because Notion sync copies deletions too. Up to 1.1.0 there was also an automatic online backup; see [docs/adr/0003-no-github-backup.md](docs/adr/0003-no-github-backup.md). On start, `removeOldBackup()` deletes its stored settings (`organized_backup`), which hold an access token. Do not use that key again.
 
-### How backup reaches GitHub
-
-No git — an extension has no filesystem or shell. [backup.js](src/utils/backup.js) calls the GitHub **Contents API** over `fetch()`; GitHub builds the commit server-side. Per push: `GET` the file for its `sha`, never from the browser's cache → bail if it is the sha of what we would send (no empty commits) → `PUT` the new base64 content with that `sha`. A 404 on the GET means first-ever backup, so the `PUT` omits `sha` and creates the file.
-
-Requires `host_permissions: ["https://api.github.com/*"]` or Chrome blocks the request.
-
-### Backup failure handling
-
-Backups fail silently by nature (expired token, revoked access, deleted repo all look the same), so `isStale()` drives a warning state on the Navbar Backup button when the last *success* is >3 days old, or when backup is enabled but has never succeeded. After a failure, `shouldRun()` backs off for an hour so a dead token doesn't retry on every debounce. Success is never throttled.
-
-The debounce effect in `App.jsx` is keyed on `lists` only, deliberately — a successful push writes `lastRun` back into the backup config, so depending on that config would re-trigger the effect and loop. Config is read from storage before a push, and again after it: only the outcome is written back, and only if repo, path and token are still the same.
-
-See [docs/adr/0001-no-background-worker.md](docs/adr/0001-no-background-worker.md) for why there is no `chrome.alarms` service worker.
+There is no background worker: see [docs/adr/0001-no-background-worker.md](docs/adr/0001-no-background-worker.md).
 
 ## Notion sync
 
@@ -73,7 +60,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Backup self-check + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from `~/Documents/KP/organized_chrome_extension`, not from `dist/`. An unpacked extension's id, and so its data, follows its folder path: update that folder in place and press Reload. **Never Remove it or load it from another path**; the boards would be gone.
@@ -84,7 +71,7 @@ To test in Chrome: build first, then load `dist/` as an unpacked extension at `c
 
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `BackupSettings`, `BoardSettings` (name, Notion connection, removal)
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `BoardSettings` (name, Notion connection, removal)
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseOrganizedFile`
 - `public/manifest.json` — MV3 manifest
@@ -103,6 +90,6 @@ One `DndContext` in `App.jsx` handles three drag types, discriminated by `active
 ## Key Design Decisions
 
 - **Notion-inspired UI**: neutral backgrounds, rounded borders, Inter/Roboto font, light + dark mode via CSS variables
-- **No cloud dependency**: everything works from `chrome.storage.local`; Notion and GitHub are opt-in (favicons excepted, see above)
+- **No cloud dependency**: everything works from `chrome.storage.local`; Notion is opt-in (favicons excepted, see above)
 - **Sidebar**: right panel showing live open tabs, drag-to-save into collections
 - **Undo**: `undoAction.undo` is an edit that puts back only what was deleted, so changes made since stay

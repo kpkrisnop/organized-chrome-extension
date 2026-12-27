@@ -1,5 +1,8 @@
 # Backups run from the New Tab page, not a background service worker
 
+> The backup described here was removed in 2.0.0 ([ADR 0003](0003-no-github-backup.md)).
+> The decision against a background worker stands, now for Notion sync ([ADR 0002](0002-notion-sync.md)).
+
 Automatic backup is scheduled work, so the obvious MV3 shape is `chrome.alarms`
 plus a background service worker. We deliberately did not do that: the New Tab
 page is the **only** writer of the Board, so a push triggered by that page

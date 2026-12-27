@@ -15,21 +15,18 @@ import Board from './components/Board'
 import Sidebar from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
-import BackupSettings from './components/BackupSettings'
 import BoardSettings from './components/BoardSettings'
 import { getFaviconUrl, generateId } from './utils/helpers'
 import {
-  MAIN, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadAllLists, loadBackup, loadBoards, loadConnection, loadLists,
-  loadStatus, loadTheme, onStorageChange, saveActiveBoard, saveBackup, saveTheme, statusKey, updateBoards, updateLists,
+  MAIN, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
+  loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, statusKey, updateBoards, updateLists,
 } from './utils/storage'
 import {
   addCard, addList, editCard, moveCard, moveList, removeCard, removeList, renameList, restoreCard,
 } from './utils/boardEdits'
-import { DEFAULT_BACKUP, backupBoards, isStale, sameTarget, shouldRun } from './utils/backup'
 import { syncBoard } from './utils/sync'
 import './styles/global.css'
 
-const BACKUP_DEBOUNCE_MS = 30_000
 const SYNC_DEBOUNCE_MS = 3_000
 const SYNC_EVERY_MS = 60_000
 
@@ -42,8 +39,6 @@ export default function App() {
   const [theme, setTheme] = useState('light')
   const [activeItem, setActiveItem] = useState(null) // { type, label, url }
   const [undoAction, setUndoAction] = useState(null) // { message, undo }
-  const [backup, setBackup] = useState(DEFAULT_BACKUP)
-  const [showBackup, setShowBackup] = useState(false)
   const [showBoard, setShowBoard] = useState(false)
   const [connection, setConnection] = useState(null)
   const [syncStatus, setSyncStatus] = useState({})
@@ -55,14 +50,13 @@ export default function App() {
   /* ── Init ───────────────────────────────────────────────────────────────── */
   useEffect(() => {
     async function init() {
-      const [savedBoards, active, savedTheme, savedBackup] = await Promise.all([
+      removeOldBackup().catch(() => {}) // the board opens all the same; the next start tries again
+      const [savedBoards, active, savedTheme] = await Promise.all([
         loadBoards(),
         loadActiveBoard(),
         loadTheme(),
-        loadBackup(),
       ])
       setTheme(savedTheme)
-      setBackup({ ...DEFAULT_BACKUP, ...savedBackup })
       setBoards(savedBoards)
       await openBoard(savedBoards.some((b) => b.id === active) ? active : MAIN)
     }
@@ -90,7 +84,6 @@ export default function App() {
   useEffect(() => onStorageChange((changes) => {
     const id = boardRef.current
     if (!id) return
-    if (changes.organized_backup) setBackup({ ...DEFAULT_BACKUP, ...changes.organized_backup.newValue })
     if (changes.organized_boards) {
       const all = changes.organized_boards.newValue
       setBoards(all)
@@ -136,26 +129,6 @@ export default function App() {
       chrome.tabs.onUpdated.removeListener(refreshTabs)
     }
   }, [])
-
-  /* Push to GitHub once edits settle. Every open tab gets here after an edit, so
-   * they take turns and read the config again: the second one finds the file
-   * already up to date. All boards are pushed, as stored: the edited one may no
-   * longer be the open one. Keyed on the board only, never on `backup`: a push
-   * writes lastRun back into it, which would re-trigger the effect forever. */
-  useEffect(() => {
-    if (!lists) return
-    const timer = setTimeout(() => navigator.locks.request('organized-backup', async () => {
-      const config = { ...DEFAULT_BACKUP, ...(await loadBackup()) }
-      if (!shouldRun(config)) return
-      const { outcome } = await backupBoards(await loadAllLists(), config)
-      const now = { ...config, ...(await loadBackup()) } // read again: the settings may have been changed meanwhile
-      if (!sameTarget(now, config)) return
-      const next = { ...now, ...outcome }
-      setBackup(next)
-      await saveBackup(next)
-    }), BACKUP_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [lists, boardId])
 
   /* ── Notion ──────────────────────────────────────────────────────────────── */
   const sync = useCallback(async (id, options) => {
@@ -208,11 +181,6 @@ export default function App() {
         if (stored && unsaved.current === mine && !mine.edits) setLists(stored)
       }
     }
-  }
-
-  function handleBackupSave(config) {
-    setBackup(config)
-    saveBackup(config)
   }
 
   function findListIdByCardId(cardId) {
@@ -382,14 +350,6 @@ export default function App() {
   const board = boards.find((b) => b.id === boardId) ?? { id: boardId, name: '' }
   const dialogs = (
     <>
-      {showBackup && (
-        <BackupSettings
-          config={backup}
-          boardId={boardId}
-          onSave={handleBackupSave}
-          onClose={() => setShowBackup(false)}
-        />
-      )}
       {showBoard && (
         <BoardSettings
           key={boardId}
@@ -428,8 +388,6 @@ export default function App() {
           onThemeToggle={handleThemeToggle}
           onExport={handleExport}
           onImport={handleImport}
-          onOpenBackup={() => setShowBackup(true)}
-          backupStale={isStale(backup)}
           boards={boards}
           boardId={boardId}
           onSwitchBoard={openBoard}

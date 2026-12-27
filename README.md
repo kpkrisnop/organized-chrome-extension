@@ -11,9 +11,9 @@ A local-first Chrome extension that replaces the New Tab page with a personal bo
 - **Live tab updates** — the sidebar refreshes automatically as you open or close tabs
 - **Boards** — several separate boards, each with its own collections
 - **Notion sync** — connect a board to a Notion database: every link is a row, changes go both ways, and it keeps working offline ([how to](docs/notion.md))
-- **Import / Export** — backup and restore your collections as a JSON file
+- **Import / Export** — save a board as a JSON file and restore it. This is the only backup: Notion sync copies deletions too
 - **Light & Dark mode** — toggle via the navbar
-- **No cloud dependency** — works fully from `chrome.storage.local`; Notion sync and GitHub backup are optional
+- **No cloud dependency** — works fully from `chrome.storage.local`; Notion sync is optional
 
 ## Tech Stack
 
@@ -86,7 +86,6 @@ Import/export uses a simple JSON schema:
 | `storage` | Persist collections locally |
 | `unlimitedStorage` | Go past the browser's 10 MB limit for saved boards |
 | `api.notion.com` | Notion sync, only for boards you connect |
-| `api.github.com` | GitHub backup, only if you turn it on |
 
 ## License
 

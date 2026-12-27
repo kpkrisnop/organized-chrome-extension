@@ -86,16 +86,12 @@ export async function deleteBoard(boardId) {
   return boards
 }
 
-/** [{ id, lists }], lists null if nothing was ever stored. */
-export const loadAllLists = async () =>
-  Promise.all((await loadBoards()).map(async ({ id }) => ({ id, lists: await loadLists(id) })))
-
 export const loadActiveBoard = async () => (await read(ACTIVE_KEY)) ?? MAIN
 export const saveActiveBoard = (boardId) => store({ [ACTIVE_KEY]: boardId })
 
 /* ── Notion ── */
 
-/** [{ id, name, workspace, token }] — tokens are stored unencrypted, like the GitHub one. */
+/** [{ id, name, workspace, token }] — tokens are stored unencrypted. */
 export const loadKeys = async () => (await read(KEYS_KEY)) ?? []
 export const saveKeys = (keys) => store({ [KEYS_KEY]: keys })
 
@@ -117,11 +113,14 @@ export const saveBase = (boardId, base) => store({ [baseKey(boardId)]: base })
 export const loadStatus = async (boardId) => (await read(statusKey(boardId))) ?? {}
 export const saveStatus = (boardId, status) => store({ [statusKey(boardId)]: status })
 
-/* ── Theme and GitHub backup ── */
+/* ── Theme ── */
 
 export const loadTheme = async () => (await read(THEME_KEY)) ?? 'light'
 export const saveTheme = (theme) => store({ [THEME_KEY]: theme })
 
-// Holds the GitHub backup settings, including the token. See CLAUDE.md.
-export const loadBackup = () => read(BACKUP_KEY)
-export const saveBackup = (config) => store({ [BACKUP_KEY]: config })
+/* ── Removed features ── */
+
+/** 1.x could back up online and kept an access token under this key. The feature is gone, so the token goes too. */
+export async function removeOldBackup() {
+  if (isChromeExtension()) await chrome.storage.local.remove(BACKUP_KEY)
+}
