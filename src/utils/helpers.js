@@ -12,6 +12,15 @@ export function getFaviconUrl(url) {
   }
 }
 
+/** A link as it is typed or pasted: `example.com` works too. */
+export function makeCard(link, title = '') {
+  const typed = link.trim()
+  const url = /^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`
+  let name = url
+  try { name = new URL(url).hostname || url } catch { /* kept as it was typed */ }
+  return { id: generateId(), title: name, url, customTitle: title.trim() || name, customDescription: '' }
+}
+
 // Rejects with a user-facing message string.
 export function parseOrganizedFile(file) {
   return new Promise((resolve, reject) => {

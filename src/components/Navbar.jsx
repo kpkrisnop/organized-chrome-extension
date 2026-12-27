@@ -13,6 +13,7 @@ function syncHint({ connection, status, progress }) {
 
 export default function Navbar({
   theme, onThemeToggle, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onConnect, onOpenSettings,
+  onNewLink, onNewList, onSortLists,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
@@ -35,6 +36,18 @@ export default function Navbar({
         />
       </div>
       <div className="navbar-actions">
+        <Menu
+          className="icon-btn"
+          title="Add a link, collection or board"
+          label={<Icon name="plus" />}
+          items={[
+            { label: 'New link', icon: 'link', onSelect: onNewLink },
+            { label: 'New collection', icon: 'list', onSelect: onNewList },
+            { label: 'New board', icon: 'board', onSelect: onAddBoard },
+            null,
+            { label: 'Sort collections A to Z', icon: 'sort', onSelect: onSortLists },
+          ]}
+        />
         <button
           className={`icon-btn${progress ? ' icon-btn--busy' : ''}`}
           onClick={() => { if (!connection) onConnect(); else if (!progress) onSync() }}

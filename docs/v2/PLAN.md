@@ -12,7 +12,7 @@ Tick a step in the same pull request that finishes it.
 
 - [x] 1. Remove GitHub backup
 - [x] 2. Top bar, settings window, boards and Notion keys
-- [ ] 3. Add and sort
+- [x] 3. Add and sort
 - [ ] 4. Card layout and size
 - [ ] 5. Collapse and colour
 - [ ] 6. ⌘K and fuzzy search

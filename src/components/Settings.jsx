@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage'
 import BoardsPane from './BoardsPane'
+import Dialog from './Dialog'
 import KeysPane from './KeysPane'
 import Icon from './Icon'
 
@@ -44,39 +45,15 @@ function useOverview(boards) {
   return overview
 }
 
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled):not([type=file]), select:not(:disabled)'
-
 /** view: { topic, boardId, keyId, isNew }: the topic, and what is unfolded in it. */
 export default function Settings({ view, onView, onClose, boards, progress, ...actions }) {
   const [query, setQuery] = useState('')
-  const dialogRef = useRef(null)
   const overview = useOverview(boards)
   const topic = TOPICS[view.topic]
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current
-    const before = document.activeElement
-    dialog.showModal()
-    return () => {
-      dialog.close()
-      before?.focus?.()
-    }
-  }, [])
 
   function close() {
     document.activeElement?.blur() // a name that is being typed is saved, as with a click elsewhere
     onClose()
-  }
-
-  // The rest of the page cannot be reached while the dialog is open, but Tab would go on to Chrome's own buttons.
-  function handleKeyDown(e) {
-    if (e.key !== 'Tab') return
-    const all = [...dialogRef.current.querySelectorAll(FOCUSABLE)]
-    const [from, to] = e.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]]
-    if (document.activeElement === from) {
-      e.preventDefault()
-      to.focus()
-    }
   }
 
   function go(next) {
@@ -87,14 +64,7 @@ export default function Settings({ view, onView, onClose, boards, progress, ...a
   const found = query.trim() && ENTRIES.filter((entry) => matches(query.trim(), entry))
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="settings"
-      aria-label="Settings"
-      onKeyDown={handleKeyDown}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}
-      onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); close() } }} // closing a file picker comes here too
-    >
+    <Dialog className="settings" label="Settings" onClose={close}>
       <div className="settings-window">
         <div className="settings-nav">
           <input
@@ -146,7 +116,7 @@ export default function Settings({ view, onView, onClose, boards, progress, ...a
         </div>
         <button className="icon-btn settings-close" onClick={close} title="Close" aria-label="Close"><Icon name="close" /></button>
       </div>
-    </dialog>
+    </Dialog>
   )
 }
 
