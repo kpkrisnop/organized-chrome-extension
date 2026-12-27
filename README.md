@@ -14,9 +14,11 @@ Your boards are stored in your browser, and you don't need an account. If you li
 
 ## Install
 
-You build the extension yourself and load the result into Chrome. You need [Node.js](https://nodejs.org) 20 or newer, and Git.
+Choose a place where the folder can stay for good. Moving it later loses your boards.
 
-1. Choose a place where the folder can stay for good. Moving it later loses your boards. Then run:
+1. Download `tabonize-2.0.0.zip` from [Releases](https://github.com/kpkrisnop/tabonize/releases) and unzip it there. You get a folder called `tabonize`.
+
+   Or build it yourself, with [Node.js](https://nodejs.org) 20 or newer and Git:
 
    ```bash
    git clone https://github.com/kpkrisnop/tabonize.git
@@ -26,7 +28,7 @@ You build the extension yourself and load the result into Chrome. You need [Node
    ```
 
 2. Open `chrome://extensions` and turn on **Developer mode**, at the top right.
-3. Click **Load unpacked** and choose the `dist` folder that the build made.
+3. Click **Load unpacked** and choose the `tabonize` folder from the zip, or the `dist` folder that the build made.
 4. Open a new tab. Start with an empty board, load one from Notion, or drop in a file you exported earlier.
 
 To save pages from the toolbar, pin Tabonize from Chrome's puzzle menu.
@@ -49,7 +51,9 @@ To export, open **Settings > Boards**, press the pencil next to a board and clic
 ## Update
 
 1. Export every board.
-2. In the same folder as before, run:
+2. Used the zip? Replace the files inside your `tabonize` folder with the ones from the new zip, and keep the folder where it is.
+
+   Built it yourself? In the same folder as before, run:
 
    ```bash
    git pull
