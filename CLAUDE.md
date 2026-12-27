@@ -65,7 +65,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - Any board can be deleted except the last one, also `MAIN`, so never assume that `MAIN` exists: fall back to the first board of the list. `MAIN` keeps its old storage key.
 - `saveConnection` clears the base in the same write. Changing a connection is a new `conn` id.
 - A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work. With `setting` (and `options` for a choice) it gets its control by itself, also in the search results.
-- `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`. Both show at once in every open tab.
+- `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`; `localStorage` has a copy that `public/theme.js` reads before the first paint. Both show at once in every open tab.
 - `organized_view:<board>` holds the collapsed collections. It is not part of the board, so it never starts a sync. A colour is part of the board (`list.color`, a name from `COLORS`), but not in Notion.
 - Card layout and size are `data-layout` and `data-size` on the board, and CSS variables (`--card-*`). Compact and Medium are the look of 1.1.0.
 
@@ -117,4 +117,4 @@ Pictures (`card.site.image`) load from the websites themselves: only `https:`, l
 - **Notion-inspired UI**: neutral backgrounds, rounded borders, Inter/Roboto font, light + dark mode via CSS variables
 - **No cloud dependency**: everything works from `chrome.storage.local`; Notion is opt-in (favicons excepted, see above)
 - **Sidebar**: right panel showing live open tabs, drag-to-save into collections
-- **Undo**: `undoAction.undo` is an edit that puts back only what was deleted, so changes made since stay. Undo of a move or a sort is `orderLists(ids)`: only the order, and collections it does not know keep their place
+- **Undo**: `undoAction.undo` is an edit that puts back only what was deleted, so changes made since stay. Undo of a move is `orderLists(ids)`: only the order, and collections it does not know keep their place

@@ -1,6 +1,6 @@
-/* The order of the collections: adding, moving, sorting, and Undo. Run: npm test */
+/* The order of the collections: adding, moving, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, addSite, colorList, editCard, insertList, moveListToEdge, orderLists, removeList, sortLists } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveListToEdge, orderLists, removeList } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -21,16 +21,10 @@ check('move to the top and to the bottom', () => {
   assert.equal(moveListToEdge('deleted', 'top')(lists), lists)
 })
 
-check('sorting ignores capitals, knows numbers, and leaves the old array alone', () => {
-  const lists = board('part 10', 'beta', 'Part 2', 'Alpha')
-  assert.equal(sortLists(lists).map((l) => l.title).join(), 'Alpha,beta,Part 2,part 10')
-  assert.equal(lists[0].title, 'part 10')
-})
-
-check('undo of a sort keeps what was added, deleted and changed in between', () => {
+check('undo of a move keeps what was added, deleted and changed in between', () => {
   const before = board('c', 'a', 'b')
   const undo = orderLists(before.map((l) => l.id))
-  let lists = sortLists(before)
+  let lists = moveListToEdge('c', 'bottom')(before)
   lists = addCard('a', { id: 'card' })(lists)
   lists = insertList(fresh, 'a')(lists)
   assert.equal(order(undo(lists)), 'new c a b')

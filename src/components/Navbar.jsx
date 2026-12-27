@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import Menu from './Menu'
 
@@ -11,13 +12,23 @@ function syncHint({ connection, status, progress }) {
     : `Connected to "${connection.name}". Click to sync now`
 }
 
+/** The theme button goes through these. */
+const THEMES = ['light', 'dark', 'system']
+const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'system' }
+
 export default function Navbar({
-  theme, onThemeToggle, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
-  onNewLink, onNewList, onSaveWindow, onSortLists,
+  theme, onTheme, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
+  onNewLink, onNewList, onSaveWindow,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
   const board = boards.find((b) => b.id === boardId)
+  const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]
+  const themeHint = `Theme: ${theme}${theme === 'system' ? ' (follows this computer)' : ''}. Click for ${nextTheme}`
+
+  // The sync icon always finishes its turn, so it never jumps back when a sync ends halfway.
+  const [isTurning, setIsTurning] = useState(false)
+  useEffect(() => { if (progress) setIsTurning(true) }, [progress])
 
   return (
     <nav className="navbar">
@@ -46,12 +57,12 @@ export default function Navbar({
             { label: 'New board', icon: 'board', onSelect: onAddBoard },
             null,
             { label: 'Save window as collection', icon: 'window', onSelect: onSaveWindow },
-            { label: 'Sort collections A to Z', icon: 'sort', onSelect: onSortLists },
           ]}
         />
         <button
-          className={`icon-btn${progress ? ' icon-btn--busy' : ''}`}
+          className={`icon-btn${progress || isTurning ? ' icon-btn--busy' : ''}`}
           onClick={() => { if (!progress) onSync() }}
+          onAnimationIteration={() => { if (!progress) setIsTurning(false) }}
           disabled={!connection}
           title={hint}
           aria-label={hint}
@@ -59,8 +70,8 @@ export default function Navbar({
           <Icon name="sync" />
           {connection && status.error && !progress && <span className="icon-btn-dot" />}
         </button>
-        <button className="icon-btn" onClick={onThemeToggle} title="Toggle theme" aria-label="Toggle theme">
-          <Icon name={theme === 'light' ? 'moon' : 'sun'} />
+        <button className="icon-btn" onClick={() => onTheme(nextTheme)} title={themeHint} aria-label={themeHint}>
+          <Icon name={THEME_ICONS[theme]} />
         </button>
         <button className="icon-btn" onClick={() => onOpenSettings()} title="Settings" aria-label="Settings">
           <Icon name="settings" />

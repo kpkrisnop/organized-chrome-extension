@@ -114,7 +114,7 @@ export default function List({
 
       {/* The whole header is the handle, except while the name is typed. */}
       <div className="list-header" {...(isEditingTitle ? {} : sortableListeners)}>
-        <span className="list-grip"><Icon name="grip" size={14} /></span>
+        <span className="list-grip"><Icon name="grip" /></span>
         <button className="list-toggle" onClick={toggle} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${list.title}`} title={TOGGLE_HINT}>
           <Icon name={isCollapsed ? 'right' : 'down'} size={13} />
         </button>
