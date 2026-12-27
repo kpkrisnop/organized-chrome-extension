@@ -4,7 +4,7 @@ import { NotionSim, cell, plain } from './notion-sim'
 import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/merge'
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
-import { deleteBoard, loadLists, loadStatus, saveConnection, saveKeys, updateLists } from '../src/utils/storage'
+import { deleteBoard, loadBase, loadBoards, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateLists } from '../src/utils/storage'
 import { addCard, addList, editCard, moveCard, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
@@ -362,6 +362,7 @@ const tests = {
   },
   async 'boards are apart; removing one leaves its database alone'() {
     const t = await setup()
+    await updateBoards((all) => [...all, { id: 'b2', name: 'Second' }])
     await sync()
     const db2 = await createDatabase(t.notion.token, 'home', 'Second', [])
     await updateLists('b2', () => [{ id: 'q', title: 'Q', cards: [card('q1', 'Q1')] }])
@@ -372,7 +373,37 @@ const tests = {
     await deleteBoard('b2')
     assert.equal(t.notion.rows(db2.dataSourceId).length, 1)
     assert.ok(!Object.keys(disk).some((k) => k.includes('b2')))
-    await assert.rejects(deleteBoard('main'))
+    await assert.rejects(deleteBoard('main'), /last board/)
+    assert.deepEqual((await loadBoards()).map((b) => b.id), ['main'])
+    assert.deepEqual(await loadLists('main'), board())
+  },
+  async 'the first board can be deleted too, also while it syncs'() {
+    const t = await setup()
+    await updateBoards((all) => [...all, { id: 'b2', name: 'Second' }])
+    await updateLists('b2', () => [{ id: 'q', title: 'Q', cards: [card('q1', 'Q1')] }])
+    await sync()
+    await edit(removeList('l1'))
+    let deleted
+    t.notion.before = () => { deleted ??= deleteBoard('main') }
+    await sync()
+    await deleted
+    t.notion.before = undefined
+    assert.equal(t.notion.rows().length, 5)
+    assert.deepEqual((await loadBoards()).map((b) => b.id), ['b2'])
+    assert.deepEqual(Object.keys(disk).sort(), ['organized_boards', 'organized_lists:b2', 'organized_notion_keys'])
+  },
+  async 'another connection starts without a base: the old database is left alone'() {
+    const t = await setup()
+    await sync()
+    const other = await createDatabase(t.notion.token, 'home', 'Other', [])
+    t.notion.addRow(other.dataSourceId, { Name: cell.title('Z'), URL: cell.url('https://z.com/'), Collection: cell.select('Work') })
+    await edit(removeCard('a'))
+    await saveConnection('main', { conn: 'new', keyId: 'k', ...other })
+    assert.equal(await loadBase('main'), null)
+    await sync(); await t.ok()
+    assert.equal(t.notion.rows(t.db.dataSourceId).length, 5)
+    assert.equal(t.notion.rows(other.dataSourceId).length, 5)
+    assert.deepEqual(await show(), ['Work: B C Z', 'Play, fun: D E', 'Empty: '])
   },
   async 'an existing database gets the missing columns, a wrong type is refused'() {
     const t = await setup()

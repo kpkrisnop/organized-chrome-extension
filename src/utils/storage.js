@@ -75,11 +75,14 @@ export async function updateBoards(change) {
 
 /** Deletes the board from this browser only. Its Notion database is not touched. */
 export async function deleteBoard(boardId) {
-  if (boardId === MAIN) throw new Error('The first board cannot be removed.')
-  // The connection goes first: a sync that is still running stops when it is gone.
-  if (isChromeExtension()) await chrome.storage.local.remove(connectionKey(boardId))
-  const boards = await updateBoards((all) => all.filter((b) => b.id !== boardId))
+  const boards = await updateBoards((all) => {
+    const left = all.filter((b) => b.id !== boardId)
+    if (!left.length) throw new Error('The last board cannot be deleted.')
+    return left
+  })
   if (isChromeExtension()) {
+    // The connection goes before the links: a sync that is still running stops when it is gone.
+    await chrome.storage.local.remove(connectionKey(boardId))
     await navigator.locks.request(`organized-write:${boardId}`, () =>
       chrome.storage.local.remove([listsKey(boardId), baseKey(boardId), statusKey(boardId)]))
   }
@@ -94,16 +97,25 @@ export const saveActiveBoard = (boardId) => store({ [ACTIVE_KEY]: boardId })
 /** [{ id, name, workspace, token }] — tokens are stored unencrypted. */
 export const loadKeys = async () => (await read(KEYS_KEY)) ?? []
 export const saveKeys = (keys) => store({ [KEYS_KEY]: keys })
+export const updateKeys = (change) =>
+  navigator.locks.request('organized-keys', async () => saveKeys(change(await loadKeys())))
 
 /** { conn, keyId, dataSourceId, databaseId, name } or null */
 export const loadConnection = (boardId) => read(connectionKey(boardId))
 export async function saveConnection(boardId, connection) {
   if (!isChromeExtension()) return
   if (connection) {
-    await store({ [connectionKey(boardId)]: connection, [statusKey(boardId)]: {} })
+    // In one write: what the board knew about the database before does not belong to this connection.
+    await store({ [connectionKey(boardId)]: connection, [statusKey(boardId)]: {}, [baseKey(boardId)]: null })
   } else {
     await chrome.storage.local.remove([connectionKey(boardId), baseKey(boardId), statusKey(boardId)])
   }
+}
+
+/** [{ board, connection }] of the boards that use this key. */
+export async function boardsWithKey(keyId) {
+  const all = await Promise.all((await loadBoards()).map(async (board) => ({ board, connection: await loadConnection(board.id) })))
+  return all.filter((b) => b.connection?.keyId === keyId)
 }
 
 /** What Notion held after the last sync: { conn, rows: { [cardId]: row } } */
@@ -112,6 +124,21 @@ export const saveBase = (boardId, base) => store({ [baseKey(boardId)]: base })
 
 export const loadStatus = async (boardId) => (await read(statusKey(boardId))) ?? {}
 export const saveStatus = (boardId, status) => store({ [statusKey(boardId)]: status })
+
+/** What Settings shows about all boards: { keys, boards: [{ id, name, links, connection, status }] } */
+export async function loadOverview(boards) {
+  const [keys, all] = await Promise.all([
+    loadKeys(),
+    Promise.all(boards.map(async (b) => {
+      const [lists, connection, status] = await Promise.all([loadLists(b.id), loadConnection(b.id), loadStatus(b.id)])
+      return { ...b, links: (lists ?? []).reduce((n, l) => n + l.cards.length, 0), connection, status }
+    })),
+  ])
+  return { keys, boards: all }
+}
+/** True when a change in storage can change what loadOverview gives. */
+export const touchesOverview = (changes) =>
+  Object.keys(changes).some((k) => k === KEYS_KEY || /^organized_(lists|notion|notion_status)(:|$)/.test(k))
 
 /* ── Theme ── */
 
