@@ -2,6 +2,7 @@
 
 > The backup described here was removed in 2.0.0 ([ADR 0003](0003-no-github-backup.md)).
 > The decision against a background worker stands, now for Notion sync ([ADR 0002](0002-notion-sync.md)).
+> The toolbar window is a second writer; [ADR 0004](0004-save-popup.md) looked at this again.
 
 Automatic backup is scheduled work, so the obvious MV3 shape is `chrome.alarms`
 plus a background service worker. We deliberately did not do that: the New Tab

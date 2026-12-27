@@ -18,6 +18,7 @@ import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
 import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
+import useSystemTheme from './components/useSystemTheme'
 import Settings from './components/Settings'
 import { getFaviconUrl, generateId, isMac, makeCard } from './utils/helpers'
 import {
@@ -46,12 +47,12 @@ const isKey = (e, key, code) => e.key.toLowerCase() === key || (e.code === code 
 
 const listElement = (listId) => document.getElementById(`list-${listId}`)
 
-/** Scrolls to a collection and lights it up, once React has drawn it. */
-function reveal(listId, block = 'nearest') {
+/** Scrolls to a collection, or to one card in it, and lights it up, once React has drawn it. */
+function reveal(listId, block = 'nearest', cardId) {
   setTimeout(() => {
-    const element = listElement(listId)
+    const element = cardId ? document.getElementById(`card-${cardId}`) : listElement(listId)
     element?.scrollIntoView({ block })
-    element?.animate([{ borderColor: 'var(--accent)' }, { borderColor: 'var(--accent)' }, { borderColor: 'transparent' }], 1600)
+    element?.animate([{ borderColor: 'var(--accent)' }, { borderColor: 'var(--accent)', offset: 0.5 }], 1600)
   })
 }
 
@@ -59,17 +60,6 @@ function reveal(listId, block = 'nearest') {
 function topmostList(lists) {
   const top = document.querySelector('.board').getBoundingClientRect().top + 60
   return lists.find((l) => listElement(l.id)?.getBoundingClientRect().bottom > top) ?? lists[0]
-}
-
-function useSystemTheme() {
-  const [isDark, setIsDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
-  useEffect(() => {
-    const query = matchMedia('(prefers-color-scheme: dark)')
-    const update = () => setIsDark(query.matches)
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return isDark ? 'dark' : 'light'
 }
 
 export default function App() {
@@ -109,7 +99,14 @@ export default function App() {
       setTheme(savedTheme)
       setPreferences(savedPreferences)
       setBoards(savedBoards)
-      await openBoard(savedBoards.some((b) => b.id === active) ? active : savedBoards[0].id)
+      // The save window links to a card: index.html#board=…&card=…
+      const asked = new URLSearchParams(location.hash.slice(1))
+      const id = [asked.get('board'), active].find((id) => savedBoards.some((b) => b.id === id)) ?? savedBoards[0].id
+      const list = asked.has('card') && (await loadLists(id))?.find((l) => l.cards.some((c) => c.id === asked.get('card')))
+      if (location.hash) history.replaceState(null, '', location.pathname) // a reload does not jump again
+      if (list) await updateCollapsed(id, (old) => old.filter((l) => l !== list.id))
+      await openBoard(id)
+      if (list) reveal(list.id, 'center', asked.get('card'))
     }
     init()
   }, [])

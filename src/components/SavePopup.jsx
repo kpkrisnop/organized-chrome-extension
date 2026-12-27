@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState } from 'react'
+import { addCard, addList, addSite, moveCard, removeCard } from '../utils/boardEdits'
+import { generateId, isSamePage, makeCard, usesHttp } from '../utils/helpers'
+import { siteOfTab } from '../utils/site'
+import { loadActiveBoard, loadBoards, loadConnection, loadLists, loadSettings, loadTheme, updateLists, updateSettings } from '../utils/storage'
+import SitePreview from './SitePreview'
+import useSystemTheme from './useSystemTheme'
+import '../styles/global.css'
+
+/** All that the window shows: { tab, boards: [{ id, name, lists, isConnected }], settings, theme, place } */
+async function load() {
+  const [[tab], boards, active, settings, theme] = await Promise.all([
+    chrome.tabs.query({ active: true, currentWindow: true }), loadBoards(), loadActiveBoard(), loadSettings(), loadTheme(),
+  ])
+  const all = await Promise.all(boards.map(async (board) => {
+    const [lists, connection] = await Promise.all([loadLists(board.id), loadConnection(board.id)])
+    // A board without collections gets its first one with the link.
+    return { ...board, lists: lists?.length ? lists : [{ id: generateId(), title: 'My Links', cards: [] }], isConnected: !!connection }
+  }))
+  // The place used last, or what is left of it.
+  const board = all.find((b) => b.id === settings.lastTarget?.boardId) ?? all.find((b) => b.id === active) ?? all[0]
+  const list = board.lists.find((l) => l.id === settings.lastTarget?.listId) ?? board.lists[0]
+  return { tab, boards: all, settings, theme, place: { boardId: board.id, listId: list.id } }
+}
+
+export default function SavePopup() {
+  const [data, setData] = useState(null)
+  const system = useSystemTheme()
+
+  useEffect(() => { load().then(setData) }, [])
+  useEffect(() => {
+    if (data) document.documentElement.setAttribute('data-theme', data.theme === 'system' ? system : data.theme)
+  }, [data, system])
+
+  return data && <Save {...data} />
+}
+
+function Save({ tab, boards, settings, place: first }) {
+  const [site, setSite] = useState(undefined)
+  const [title, setTitle] = useState(tab.title ?? '')
+  const [note, setNote] = useState('')
+  const [place, setPlace] = useState(first)
+  const [card, setCard] = useState(null) // the link, once it is saved
+  const [error, setError] = useState('')
+  const [isBusy, setIsBusy] = useState(false)
+  const savedAt = useRef(null) // { boardId, cardId }: details that come later still go there
+
+  const board = boards.find((b) => b.id === place.boardId)
+  const list = board.lists.find((l) => l.id === place.listId)
+  const earlier = boards.flatMap((b) => b.lists.map((l) => ({ board: b, list: l })))
+    .find((at) => at.list.cards.some((c) => isSamePage(c.url, tab.url)))
+
+  // Chrome does not let us read its own pages, its store and PDFs. Those are saved with title and link only.
+  useEffect(() => {
+    if (!usesHttp(tab.url)) return
+    siteOfTab(tab).then((found) => {
+      setSite(found)
+      const at = savedAt.current
+      if (found && at) updateLists(at.boardId, (stored) => addSite(at.cardId, tab.url, found)(stored ?? []))
+    }).catch(() => {})
+  }, [tab])
+
+  async function act(work) {
+    setIsBusy(true)
+    setError('')
+    try {
+      await work()
+    } catch (e) {
+      setError(`This was not saved. Chrome says: ${e.message}`)
+    }
+    setIsBusy(false)
+  }
+
+  /* The collection can be new, or deleted since the window opened. The link needs it, so it comes along. */
+  const addTo = (to, item) => (stored) => {
+    const target = boards.find((b) => b.id === to.boardId).lists.find((l) => l.id === to.listId)
+    return addCard(target.id, item)(addList({ ...target, cards: [] })(stored ?? []))
+  }
+
+  const save = (e) => {
+    e.preventDefault()
+    act(async () => {
+      const item = {
+        ...makeCard(tab.url, { title, note }),
+        title: tab.title || tab.url,
+        ...(tab.favIconUrl && { favIconUrl: tab.favIconUrl }),
+        ...(site && { site }),
+      }
+      await updateLists(place.boardId, addTo(place, item))
+      savedAt.current = { boardId: place.boardId, cardId: item.id }
+      setCard(item)
+      updateSettings({ lastTarget: place }).catch(() => {})
+    })
+  }
+
+  const move = (to) => act(async () => {
+    if (to.boardId === place.boardId) {
+      await updateLists(to.boardId, (stored) => moveCard(card.id, to.listId, null)(addTo(to, card)(stored)))
+    } else {
+      // First there, then away here: when it stops in between, the link is there twice, not gone.
+      const stored = (await loadLists(place.boardId))?.flatMap((l) => l.cards).find((c) => c.id === card.id) ?? card
+      const moved = { ...stored, id: generateId() } // an id belongs to one board, and to one row in its database
+      await updateLists(to.boardId, addTo(to, moved))
+      await updateLists(place.boardId, (all) => removeCard(card.id)(all ?? []))
+      savedAt.current = { boardId: to.boardId, cardId: moved.id }
+      setCard(moved)
+    }
+    setPlace(to)
+    updateSettings({ lastTarget: to }).catch(() => {})
+  })
+
+  const undo = () => act(async () => {
+    savedAt.current = null
+    await updateLists(place.boardId, (stored) => removeCard(card.id)(stored ?? []))
+    setCard(null)
+  })
+
+  async function show() {
+    await chrome.tabs.create({ url: `index.html#${new URLSearchParams({ board: place.boardId, card: card.id })}` })
+    window.close()
+  }
+
+  const places = (
+    <>
+      {boards.length > 1 && (
+        <select
+          className="settings-field"
+          aria-label="Board"
+          disabled={isBusy}
+          value={place.boardId}
+          onChange={(e) => {
+            const to = { boardId: e.target.value, listId: boards.find((b) => b.id === e.target.value).lists[0].id }
+            if (card) move(to)
+            else setPlace(to)
+          }}
+        >
+          {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      )}
+      <select
+        className="settings-field"
+        aria-label="Collection"
+        disabled={isBusy}
+        value={place.listId}
+        onChange={(e) => {
+          const to = { ...place, listId: e.target.value }
+          if (card) move(to)
+          else setPlace(to)
+        }}
+      >
+        {board.lists.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+      </select>
+    </>
+  )
+
+  const problem = error && <p className="settings-error" role="alert">{error}</p>
+
+  if (card) {
+    return (
+      <div className="popup-body">
+        <h1 role="status">Saved to {list.title}</h1>
+        <p className="settings-hint">{card.customTitle}</p>
+        <p className="settings-label">Move to</p>
+        <div className="popup-places">{places}</div>
+        {board.isConnected && <p className="settings-hint">Notion gets it while this board is open in a new tab, now or the next time.</p>}
+        {problem}
+        <div className="settings-actions">
+          <button className="btn" onClick={undo} disabled={isBusy}>Undo</button>
+          <span className="settings-space" />
+          <button className="btn btn--main" onClick={show} disabled={isBusy} autoFocus>Show on board</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form className="popup-body" onSubmit={save}>
+      {site
+        ? <SitePreview url={tab.url} site={site} showPicture={settings.showPictures} />
+        : <p className="popup-link">{tab.url}</p>}
+      {earlier && <p className="link-dialog-saved" role="status">Already saved in {boards.length > 1 ? `${earlier.board.name} › ` : ''}{earlier.list.title}</p>}
+      <label className="settings-label" htmlFor="popup-title">Title</label>
+      <input id="popup-title" className="settings-field" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <label className="settings-label" htmlFor="popup-note">Note</label>
+      <textarea id="popup-note" className="settings-field" rows={2} autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why did you save this? Search finds it too." />
+      <p className="settings-label">Where</p>
+      <div className="popup-places">{places}</div>
+      {problem}
+      <div className="settings-actions">
+        <button className="btn btn--main popup-save" disabled={isBusy}>Save to {list.title}</button>
+      </div>
+    </form>
+  )
+}

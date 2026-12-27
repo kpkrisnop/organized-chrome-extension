@@ -6,12 +6,17 @@
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
+  "action": {
+    "default_title": "Save to Organized",
+    "default_popup": "popup.html"
+  },
   "permissions": [
     "tabs",
     "search",
     "storage",
     "unlimitedStorage",
-    "scripting"
+    "scripting",
+    "activeTab"
   ],
   "host_permissions": [
     "https://api.notion.com/*"
