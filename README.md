@@ -80,6 +80,12 @@ Your boards, Notion connections and theme stay as they were. The online backup f
 
 If you save a page with the toolbar button or **New link** and already have it, Tabonize tells you where. **Find duplicate links** in the settings lists every address you saved more than once. You choose what to delete.
 
+### Tidy up
+
+Point at a link and tick its box to select it. After that, a click selects more links, and Shift-click selects everything in between. The bar at the bottom moves, opens or deletes them all at once. **Undo** puts them back where they were.
+
+The star on a link makes it a favourite. The sort button can put favourites first.
+
 ### Find them again
 
 Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes, your open tabs and your collections. It copes with typing mistakes, and it can also run commands or search the web.

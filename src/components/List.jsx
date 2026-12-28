@@ -14,7 +14,7 @@ const TOGGLE_HINT = `Collapse or expand (${isMac ? 'Option' : 'Alt'}-click: all)
 /** isLine: only the header, while a collection is dragged. showsDate: { list, cards }, when they are sorted by it. */
 export default function List({
   list, settings, showsDate, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onDelete,
-  onCardAdd, onCardOpen, onCardStar, cardMenu,
+  onCardAdd, onCardOpen, onCardStar, cardMenu, selected, onSelect,
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(list.title)
@@ -167,7 +167,19 @@ export default function List({
       {!isShort && <SortableContext items={cardIds} strategy={settings.layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
-            <Card key={card.id} card={card} listId={list.id} show={show} showsDate={showsDate.cards} menu={cardMenu(card, list.id)} onOpen={onCardOpen} onStar={onCardStar} />
+            <Card
+              key={card.id}
+              card={card}
+              listId={list.id}
+              show={show}
+              showsDate={showsDate.cards}
+              menu={cardMenu(card, list.id)}
+              isSelecting={selected.length > 0}
+              isSelected={selected.includes(card.id)}
+              onSelect={onSelect}
+              onOpen={onCardOpen}
+              onStar={onCardStar}
+            />
           ))}
 
           {/* Inline new card input */}

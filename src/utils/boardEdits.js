@@ -69,6 +69,41 @@ export const moveCard = (cardId, toListId, beforeId) => (lists) => {
   })
 }
 
+/* Several links at once: one edit, and one Undo. */
+export const removeCards = (ids) => (lists) =>
+  lists.map((l) => (l.cards.some((c) => ids.includes(c.id)) ? { ...l, cards: l.cards.filter((c) => !ids.includes(c.id)) } : l))
+
+/** To the end of a collection, in the order of the board. Those that are in it already keep their place. */
+export const moveCards = (ids, toListId) => (lists) => {
+  if (!lists.some((l) => l.id === toListId)) return lists
+  const cards = lists.filter((l) => l.id !== toListId).flatMap((l) => l.cards).filter((c) => ids.includes(c.id))
+  return mapList(removeCards(cards.map((c) => c.id))(lists), toListId, (l) => ({ ...l, cards: [...l.cards, ...cards] }))
+}
+
+/** Where these links are now, for the Undo: { card, list, before }, with the ids of the links in front of it, the nearest first. */
+export const placesOf = (lists, ids) => lists.flatMap((list) =>
+  list.cards.flatMap((card, i) => (ids.includes(card.id) ? [{ card, list, before: list.cards.slice(0, i).map((c) => c.id).reverse() }] : [])))
+
+/** Behind the nearest link that is still in front of it. A collection that is gone comes back with only these links. */
+const putAt = (lists, { list, before }, card) => {
+  if (!lists.some((l) => l.id === list.id)) return [...lists, { ...list, cards: [card] }]
+  return mapList(lists, list.id, (l) => {
+    const front = before.find((id) => l.cards.some((c) => c.id === id))
+    return { ...l, cards: insertAt(l.cards, l.cards.findIndex((c) => c.id === front) + 1, card) }
+  })
+}
+
+/** Undo of removeCards. A link that a sync brought back meanwhile is left alone. */
+export const restoreCards = (places) => (lists) =>
+  places.reduce((now, place) => (hasCard(now, place.card.id) ? now : putAt(now, place, place.card)), lists)
+
+/** Undo of moveCards. The links go back as they are now, and one that was deleted meanwhile stays deleted. */
+export const moveCardsBack = (places) => (lists) => {
+  const now = new Map(lists.flatMap((l) => l.cards).map((c) => [c.id, c]))
+  const left = places.filter((p) => now.has(p.card.id))
+  return left.reduce((all, place) => putAt(all, place, now.get(place.card.id)), removeCards(left.map((p) => p.card.id))(lists))
+}
+
 export const moveList = (listId, overListId) => (lists) => {
   const from = lists.findIndex((l) => l.id === listId)
   const to = lists.findIndex((l) => l.id === overListId)

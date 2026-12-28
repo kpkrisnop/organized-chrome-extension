@@ -16,6 +16,7 @@ import Board from './components/Board'
 import Sidebar, { CANCEL } from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
+import SelectionBar from './components/SelectionBar'
 import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
 import useSystemTheme from './components/useSystemTheme'
@@ -27,8 +28,8 @@ import {
   updateBoards, updateCollapsed, updateLists, updateSettings, updateSort, viewKey,
 } from './utils/storage'
 import {
-  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
-  restoreCard, starCard,
+  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, orderLists, placesOf,
+  removeCard, removeCards, removeList, renameList, restoreCard, restoreCards, starCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
@@ -87,6 +88,7 @@ export default function App() {
   const [undoAction, setUndoAction] = useState(null) // { message, undo }, or { message, label, run }
   const [newListId, setNewListId] = useState(null) // the collection that was just made: its name is typed first
   const [link, setLink] = useState(null) // { listId, card, focus } while its dialog is open; without a card for a new link
+  const [picked, setPicked] = useState([]) // ids of the selected cards, also of those that are gone by now
   const [isSearching, setIsSearching] = useState(false)
   const [settings, setSettings] = useState(null) // { topic, boardId, isNew } while the window is open
   const [connection, setConnection] = useState(null)
@@ -94,6 +96,10 @@ export default function App() {
   const [progress, setProgress] = useState({}) // by board id: { done, total } while this tab syncs it
 
   const shownLists = useMemo(() => lists && sortBoard(preview ?? lists, sort), [preview, lists, sort])
+
+  // Another tab or a sync can delete a selected card.
+  const selected = useMemo(() => (picked.length && lists ? lists.flatMap((l) => l.cards).filter((c) => picked.includes(c.id)).map((c) => c.id) : []), [picked, lists])
+  const lastPicked = useRef(null) // where a Shift-click starts
 
   const boardRef = useRef(null)
   const unsaved = useRef({ edits: 0 }) // edits of this tab on their way to storage; a new object per opened board
@@ -132,6 +138,7 @@ export default function App() {
     setPreview(null)
     setUndoAction(null)
     setLink(null)
+    setPicked([])
     setNewListId(null) // coming back to a board does not ask for the name again
     saveActiveBoard(id)
     const [savedLists, savedCollapsed, savedSort, savedConnection, savedStatus] =
@@ -476,16 +483,22 @@ export default function App() {
     if (shownSettings.siteDetails) list.cards.forEach((card, i) => fillSite(boardId, card, tabs[i]))
   }
 
-  async function handleOpenAll({ title, color, cards }) {
+  const someLinks = (count) => `${count} ${count === 1 ? 'link' : 'links'}`
+
+  /** group: { title, color }, or nothing for loose tabs. Returns false when the user said no. */
+  async function openMany(cards, group) {
     try {
-      const canName = await askToNameGroups() // the first time only, and a no is fine
-      if (cards.length > ASK_ABOVE && !confirm(`Open ${cards.length} links at once?`)) return
-      const failed = await openGroup(cards.map((c) => c.url), { title, color: knownColor(color), canName })
-      if (failed) setUndoAction({ message: `${failed} ${failed === 1 ? 'link' : 'links'} could not be opened` })
+      const canName = group && await askToNameGroups() // the first time only, and a no is fine
+      if (cards.length > ASK_ABOVE && !confirm(`Open ${cards.length} links at once?`)) return false
+      const failed = await openGroup(cards.map((c) => c.url), group && { ...group, canName })
+      if (failed) setUndoAction({ message: `${someLinks(failed)} could not be opened` })
     } catch (e) {
       alert(`Not everything was opened. Chrome says: ${e.message}`)
     }
+    return true
   }
+
+  const handleOpenAll = ({ title, color, cards }) => openMany(cards, { title, color: knownColor(color) })
 
   function handleSaveLink({ listId, url, title, note }) {
     const { card } = link
@@ -552,6 +565,48 @@ export default function App() {
       undo: restoreCard(list, card, index),
     })
   }
+
+  /* ── Several links at once ── */
+  /** withRange: from the card that was clicked last to this one, as they are on screen. */
+  function handleSelect(cardId, withRange) {
+    const cards = shownLists.find((l) => l.cards.some((c) => c.id === cardId))?.cards.map((c) => c.id) ?? []
+    const from = withRange && selected.length ? cards.indexOf(lastPicked.current) : -1
+    const to = cards.indexOf(cardId)
+    lastPicked.current = cardId
+    if (from >= 0) setPicked([...new Set([...selected, ...cards.slice(Math.min(from, to), Math.max(from, to) + 1)])])
+    else setPicked(selected.includes(cardId) ? selected.filter((id) => id !== cardId) : [...selected, cardId])
+  }
+
+  function handleSelectedMove(toListId) {
+    const { title, cards } = lists.find((l) => l.id === toListId)
+    const ids = selected.filter((id) => !cards.some((c) => c.id === id))
+    if (!ids.length) return setUndoAction({ message: `Already in "${title}"` })
+    commit(moveCards(ids, toListId))
+    setPicked([])
+    setUndoAction({ message: `Moved ${someLinks(ids.length)} to "${title}"`, undo: moveCardsBack(placesOf(lists, ids)) })
+  }
+
+  function handleSelectedDelete() {
+    commit(removeCards(selected))
+    setPicked([])
+    setUndoAction({ message: `Deleted ${someLinks(selected.length)}`, undo: restoreCards(placesOf(lists, selected)) })
+  }
+
+  async function handleSelectedOpen() {
+    const cards = shownLists.flatMap((l) => l.cards).filter((c) => selected.includes(c.id))
+    if (await openMany(cards)) setPicked([])
+  }
+
+  const isDraggingAny = Boolean(activeItem)
+  useEffect(() => {
+    if (!selected.length || isDraggingAny) return // Esc then only stops the drag
+    function handleEscape(e) {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]') || e.target.closest('input:not([type="checkbox"])')) return
+      setPicked([])
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [selected.length, isDraggingAny])
 
   function handleUndo() {
     if (!undoAction) return
@@ -771,6 +826,8 @@ export default function App() {
             onCardOpen={handleOpenLink}
             onCardStar={handleCardStar}
             cardMenu={cardMenu}
+            selected={selected}
+            onSelect={handleSelect}
           />
           {preferences.showTabs && <Sidebar tabs={activeTabs} />}
         </div>
@@ -804,6 +861,17 @@ export default function App() {
         )}
       </DragOverlay>
     </DndContext>
+    )}
+
+    {selected.length > 0 && (
+      <SelectionBar
+        count={selected.length}
+        lists={lists}
+        onMove={handleSelectedMove}
+        onOpen={handleSelectedOpen}
+        onDelete={handleSelectedDelete}
+        onCancel={() => setPicked([])}
+      />
     )}
 
     {undoAction && (

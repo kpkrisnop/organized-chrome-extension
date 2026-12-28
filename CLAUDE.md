@@ -59,6 +59,10 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - `connection.conn` is a random id per connection. A running sync stops when it changes, and a base with another id is ignored.
 - **Every board change goes through `updateLists(boardId, change)`** with a pure function from [boardEdits.js](src/utils/boardEdits.js) that finds things by id. Never store a copy of the board a page was holding: with sync, stale copies become deletions in Notion.
 
+## Selecting several links
+
+`picked` in `App.jsx` holds ids, `selected` those that still exist: use `selected`. Move and Delete are one edit (`moveCards`, `removeCards`). `placesOf` is taken before it, for the Undo (`moveCardsBack`, `restoreCards`).
+
 ## Boards and settings
 
 - Settings shows **all** boards, read from storage by `loadOverview`. `lists`, `connection` and `syncStatus` in `App.jsx` are about the open board only: never use them for a board in Settings.
@@ -88,7 +92,7 @@ To test: build in a worktree, then load its `dist/` in a separate Chrome profile
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `popup.html` + `src/popup.jsx` — the window of the toolbar button (`SavePopup`). It writes through `updateLists` and never syncs, see [docs/adr/0004-save-popup.md](docs/adr/0004-save-popup.md). `index.html#board=…&card=…` opens the board at a card
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands) with `SearchFilters`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `SelectionBar`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands) with `SearchFilters`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
 - `src/utils/filters.js` — the filters of ⌘K and its regex, pure. Only links are filtered. `^` and `$` are the start and end of the title or the address
