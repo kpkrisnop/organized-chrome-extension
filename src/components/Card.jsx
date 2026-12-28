@@ -41,7 +41,7 @@ export default function Card({ card, listId, show, showsDate, menu, isSelecting,
     <div
       ref={setNodeRef}
       id={`card-${card.id}`}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`card${isDragging ? ' card--dragging' : ''}${isSelected ? ' card--selected' : ''}`}
       {...attributes}
       {...listeners}

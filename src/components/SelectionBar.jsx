@@ -5,7 +5,7 @@ import Menu from './Menu'
 export default function SelectionBar({ count, hidden, lists, onMove, onOpen, onDelete, onCancel }) {
   return (
     <div className="selection-bar" role="toolbar" aria-label="Selected links">
-      <span className="selection-count" role="status">{count} selected{hidden > 0 && `, ${hidden} in collapsed collections`}</span>
+      <span className="selection-count" role="status">{count} selected{hidden > 0 && `, ${hidden} not shown`}</span>
       {/* A menu that is open closes when a sync changes the collections. */}
       <Menu
         key={lists.map((l) => l.id).join()}

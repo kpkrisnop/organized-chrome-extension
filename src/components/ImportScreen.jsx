@@ -45,7 +45,8 @@ export default function ImportScreen({ onImport, onConnect }) {
             ref={fileInputRef}
             type="file"
             accept=".json"
-            style={{ display: 'none' }}
+            aria-label="Choose a tabonize.json file"
+            onClick={(e) => e.stopPropagation()} // the box around it would open the file window again
             onChange={(e) => processFile(e.target.files[0])}
           />
         </div>
