@@ -31,6 +31,12 @@ export const editCard = (cardId, changes) => (lists) =>
     ? { ...l, cards: l.cards.map((c) => (c.id === cardId ? editOne(c, changes) : c)) }
     : l))
 
+/** A favourite has `starred: true`, any other card has nothing. */
+export const starCard = (cardId, isStarred) => (lists) =>
+  lists.map((l) => (l.cards.some((c) => c.id === cardId)
+    ? { ...l, cards: l.cards.map(({ starred: _, ...c }, i) => (c.id !== cardId ? l.cards[i] : isStarred ? { ...c, starred: true } : c)) }
+    : l))
+
 /** The details arrive after the save. The link can be gone or changed by then. */
 export const addSite = (cardId, url, site) => (lists) =>
   lists.some((l) => l.cards.some((c) => c.id === cardId && c.url === url)) ? editCard(cardId, { site })(lists) : lists

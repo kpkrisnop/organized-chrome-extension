@@ -29,9 +29,9 @@ export default function Navbar({
   const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]
   const themeHint = `Theme: ${theme}${theme === 'system' ? ' (follows this computer)' : ''}. Click for ${nextTheme}`
 
-  const sortItems = (part) => Object.entries(SORTS).map(([how, label]) => ({ label, checked: sort[part] === how, onSelect: () => onSort(part, how) }))
+  const sortItems = (part) => Object.entries(SORTS[part]).map(([how, label]) => ({ label, checked: sort[part] === how, onSelect: () => onSort(part, how) }))
   const lookItems = (setting, values) => values.map((value) => ({ label: nameOf(value), checked: settings[setting] === value, onSelect: () => onSetting(setting, value) }))
-  const sortName = sort.lists !== 'manual' ? SORTS[sort.lists] : sort.cards !== 'manual' ? `Links: ${SORTS[sort.cards]}` : ''
+  const sortName = sort.lists !== 'manual' ? SORTS.lists[sort.lists] : sort.cards !== 'manual' ? `Links: ${SORTS.cards[sort.cards]}` : ''
 
   // The sync icon always finishes its turn, so it never jumps back when a sync ends halfway.
   const [isTurning, setIsTurning] = useState(false)

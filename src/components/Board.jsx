@@ -5,7 +5,7 @@ import List from './List'
 import { isByDate } from '../utils/sort'
 
 /** sorting: { id, top } of the collection that is dragged, and all of them are one line. newListId: its name is being typed. */
-export default function Board({ lists, collapsed, settings, sort, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, cardMenu }) {
+export default function Board({ lists, collapsed, settings, sort, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, onCardStar, cardMenu }) {
   const ref = useRef(null)
   const isSorting = Boolean(sorting)
 
@@ -44,6 +44,7 @@ export default function Board({ lists, collapsed, settings, sort, sorting, newLi
             onDelete={onListDelete}
             onCardAdd={onCardAdd}
             onCardOpen={onCardOpen}
+            onCardStar={onCardStar}
             cardMenu={cardMenu}
           />
         ))}

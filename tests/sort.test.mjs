@@ -32,6 +32,13 @@ check('by date: without a date it counts as the oldest, equal ones keep the manu
   assert.deepEqual(cards('newest'), ['part 2', 'Part 10', 'Émile', 'การบ้าน'])
 })
 
+check('favourites first, both parts in the manual order, and only for links', () => {
+  const cards = ['a', 'b', 'c', 'd'].map((id) => ({ id, url: 'x', ...('bd'.includes(id) && { starred: true }) }))
+  const [list] = sortBoard([{ id: 'l', title: 'L', cards }], { lists: 'manual', cards: 'starred' })
+  assert.equal(list.cards.map((c) => c.id).join(''), 'bdac')
+  assert.deepEqual(withSort({ lists: 'starred', cards: 'starred' }), { lists: 'manual', cards: 'starred' })
+})
+
 check('an unknown sort is the manual order', () => {
   assert.deepEqual(withSort({ lists: 'constructor', cards: 'za', more: 1 }), { lists: 'manual', cards: 'za' })
 })

@@ -18,6 +18,13 @@ check('an imported collection keeps a known colour, and only that', () => {
   assert.ok(!('color' in lists[1]))
 })
 
+check('export and import keep a favourite, and only a real one', () => {
+  const cards = [{ url: 'https://a.com', starred: true }, { url: 'https://b.com', starred: 'yes' }, { url: 'https://c.com' }]
+  const [list] = normalizeImportedData(JSON.parse(JSON.stringify({ lists: normalizeImportedData({ lists: [{ title: 'L', cards }] }) })))
+  assert.deepEqual(list.cards.map((c) => c.starred), [true, undefined, undefined])
+  assert.ok(!('starred' in list.cards[1]))
+})
+
 check('website details: only text, and only an https picture', () => {
   const page = 'https://example.com/a/b'
   assert.deepEqual(cleanSite({ name: ' N ', description: '<img onerror>', image: '../p.png' }, page), { name: 'N', description: '<img onerror>', image: 'https://example.com/p.png' })

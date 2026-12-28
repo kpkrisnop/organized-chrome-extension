@@ -471,6 +471,30 @@ input { font-family: inherit; }
 .card-action[aria-expanded="true"] { opacity: 1; }
 .card-action:hover { background: var(--bg-hover); color: var(--text); }
 
+/* The star of a favourite is always there, the others appear when they can be used. */
+.card-star {
+  display: none;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.card:hover .card-star,
+.card:focus-within .card-star,
+.card-star--on { display: grid; }
+.card-star:hover { background: var(--bg-hover); color: var(--text); }
+.card-star--on,
+.card-star--on:hover { color: #cb912f; }
+.card-star--on svg { fill: currentColor; }
+
+/* Under the icon: on the right it would be on the edge of the picture. */
+[data-layout="cards"] .card-star { position: absolute; top: calc(var(--card-space) + var(--card-icon) + 8px); left: calc(2px + var(--card-icon) / 2); }
+[data-layout="icons"] .card-star { position: absolute; top: 3px; left: 3px; background: var(--bg-card); }
+[data-layout="gallery"] .card-star { position: absolute; top: 5px; left: 5px; background: var(--bg-card); }
+
 /* Layout: Cards */
 .card-note,
 .card-by,
@@ -1131,6 +1155,8 @@ input { font-family: inherit; }
 .filter .switch::after { width: 12px; height: 12px; }
 .filter .switch:checked::after { transform: translateX(10px); }
 label.filter { cursor: pointer; }
+button.filter { color: var(--text); }
+button.filter--on svg { color: #cb912f; fill: currentColor; }
 
 /* The days always have the second line, so nothing jumps when a name gets longer. */
 .filters-break { width: 100%; margin-top: -6px; } /* its own gap */

@@ -50,6 +50,11 @@ time. Moving a Card between Collections is a move, not a copy.
 What the user wrote about a Card. The code calls it `customDescription`, and
 Notion's column is **Description**.
 
+## Favourite
+
+A Card with a star. It stays in its Collection; a star changes nothing else. In
+code: `starred`.
+
 ## Website details
 
 The name, description, picture, author and date that a website gives about

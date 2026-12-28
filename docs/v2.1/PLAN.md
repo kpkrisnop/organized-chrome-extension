@@ -14,7 +14,7 @@ KP approved the mock on 2026-12-28. Build it in the order below, one pull reques
 - [x] 5. Search filters
 - [x] 6. Appearance button (#20)
 - [x] 7. Gallery (#18)
-- [ ] 8. Favourites (#19)
+- [x] 8. Favourites (#19)
 - [ ] 9. Select several links (#21)
 - [ ] 10. Polish: wording and look, without a new design
 - [ ] 11. Code check of everything since 2.0.0
