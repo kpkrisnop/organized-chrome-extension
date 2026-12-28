@@ -130,6 +130,7 @@ export default function List({
         {isEditingTitle ? (
           <input
             className="list-title-input"
+            aria-label="Collection name"
             value={titleDraft}
             autoFocus
             onFocus={(e) => e.target.select()}

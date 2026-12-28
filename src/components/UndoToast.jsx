@@ -13,7 +13,7 @@ export default function UndoToast({ action, message, label, onUndo, onDismiss, d
     <div className="undo-toast">
       <span className="undo-toast-message">{message}</span>
       {label && <button className="undo-toast-btn" onClick={onUndo}>{label}</button>}
-      <button className="undo-toast-close" onClick={onDismiss}>×</button>
+      <button className="undo-toast-close" aria-label="Close message" onClick={onDismiss}>×</button>
     </div>
   )
 }

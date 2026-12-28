@@ -1,6 +1,6 @@
 /* The order of the collections: adding, moving, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, addSite, colorList, editCard, insertList, moveCards, moveCardsBack, moveListToEdge, orderLists, placesOf, removeCards, removeList, restoreCards, starCard } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, orderLists, placesOf, removeCards, removeList, restoreCards, starCard } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -52,8 +52,8 @@ check('several links move together, in the order of the board, and those already
 check('undo of moving or deleting several puts each one back where it was', () => {
   for (const ids of [['1', '2', '3'], ['1', '3', '5'], ['2'], ['6', '4'], ['1', '2', '3', '4', '5', '6']]) {
     const places = placesOf(filled(), ids)
-    assert.equal(show(moveCardsBack(places)(moveCards(ids, 'c')(filled()))), 'a123 b456 c')
-    assert.equal(show(moveCardsBack(places)(moveCards(ids, 'a')(filled()))), 'a123 b456 c')
+    assert.equal(show(moveCardsBack(places, 'c')(moveCards(ids, 'c')(filled()))), 'a123 b456 c')
+    assert.equal(show(moveCardsBack(places, 'a')(moveCards(ids, 'a')(filled()))), 'a123 b456 c')
     assert.equal(show(restoreCards(places)(removeCards(ids)(filled()))), 'a123 b456 c')
   }
 })
@@ -62,9 +62,10 @@ check('undo keeps what changed in between', () => {
   const places = placesOf(filled(), ['2', '3', '5'])
   let moved = moveCards(['2', '3', '5'], 'c')(filled())
   moved = editCard('2', { customTitle: 'new' })(addCard('a', { id: '7' })(removeCards(['1', '3'])(moved)))
-  const back = moveCardsBack(places)(moved)
+  const back = moveCardsBack(places, 'c')(moved)
   assert.equal(show(back), 'a27 b456 c') // 3 was deleted, so it stays away
   assert.equal(back[0].cards[0].customTitle, 'new')
+  assert.equal(show(moveCardsBack(places, 'c')(moveCard('5', 'a', null)(moved))), 'a275 b46 c') // 5 was moved on, so it stays there
 
   let deleted = removeCards(['2', '3', '5'])(filled())
   deleted = addCard('c', { id: '3' })(removeList('b')(deleted)) // a sync brought 3 back elsewhere

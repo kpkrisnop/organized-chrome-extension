@@ -225,7 +225,7 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
         await trashRow(token, t.page)
         delete base.rows[t.id]
         fresh.set(t.page, null)
-        base.trashed = Object.fromEntries([...Object.entries(base.trashed), [t.id, t.page]].slice(-KEEP_TRASHED))
+        base.trashed = Object.fromEntries([...Object.entries(base.trashed), [t.id, t.page]].slice(-Math.max(KEEP_TRASHED, trash.size))) // all of one deletion
       } })),
     ].filter((job) => !failed.has(job.id))
     if (!jobs.length) {
