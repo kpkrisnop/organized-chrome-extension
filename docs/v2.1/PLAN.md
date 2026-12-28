@@ -18,7 +18,7 @@ KP approved the mock on 2026-12-28. Build it in the order below, one pull reques
 - [x] 9. Select several links (#21)
 - [x] 10. Polish: wording and look, without a new design
 - [x] 11. Code check of everything since 2.0.0
-- [ ] 12. Release 2.1.0
+- [x] 12. Release 2.1.0
 
 ## What KP decided
 
