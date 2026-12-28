@@ -52,8 +52,15 @@ export class NotionSim {
     this.setColumns(s, columns);
     return s;
   }
-  private setColumns(s: Source, columns: Record<string, any>) {
+  setColumns(s: Source, columns: Record<string, any>) {
     for (const [name, def] of Object.entries(columns)) {
+      if (typeof def.name === 'string' && Object.keys(def).length === 1) {
+        const c = s.columns.find((x) => x.name === name || x.id === name);
+        if (!c) throw bad(name + ' is not a property that exists.');
+        if (s.columns.some((x) => x.name === def.name)) throw bad('Cannot rename to a name that exists: ' + def.name);
+        c.name = def.name;
+        continue;
+      }
       const type = Object.keys(def).find((k) => k in EMPTY);
       if (!type) throw bad('unknown column type for ' + name);
       if (s.columns.some((c) => c.name === name)) continue;

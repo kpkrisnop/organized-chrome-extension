@@ -30,7 +30,7 @@ In `public/manifest.json`; the reason for each is in [README.md](README.md#permi
 
 `tabonize.json` is the export format (`organized.json` in the repo root, ignored by git, is the old seed in the same format). Structure: `{ version: 3, lists: [{ title, cards: [{ title, url, customTitle, customDescription }] }] }`.
 
-In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards made from a tab also carry `favIconUrl`. Optional since 2.0.0: `color` on a list, and `site` (`name`, `description`, `image`) on a card. A new field must be kept by `normalizeImportedData`, otherwise Import drops it. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
+In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards made from a tab also carry `favIconUrl`. Optional since 2.0.0: `color` on a list, and `site` (`name`, `description`, `image`, since 2.1.0 `author` and `published`) on a card. Since 2.1.0 also `added` (ISO date) on both; without it, `addedAt` reads the time from the id. A new field must be kept by `normalizeImportedData`, otherwise Import drops it. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
 
 ## Export / Import
 
@@ -54,6 +54,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - [merge.js](src/utils/merge.js) is pure: `merge()` brings Notion's changes in, `diff()` lists what to send. Change rules there and add a case to `tests/sync.test.mjs`.
 - [sync.js](src/utils/sync.js) order: read all → merge and store board + base in one write → send edits, new rows, deletions → look again for new edits.
 - `base.pending` holds the new rows about to be sent, so a sync cut off before the answer knows them again. `base.descColumn` is the id of the Description column: another id means it was made again, so its empty cells are not a wish.
+- `base.columns` is `{ field: column id }` of the columns added in 2.1.0 that are usable (`MORE` in `notion.js`), `base.colls` the number of each collection. A field that a row lacks is a column the user keeps for something else. A field that only the base lacks is new: an empty cell is then filled in, any other is kept.
 - `base.trashed` holds the pages of the last 50 deleted links, for undo. An update or a deletion reads its row again first; if it changed, `run` starts over (3 times at most) with `fresh`, the rows known better than a query that lags behind.
 - `connection.conn` is a random id per connection. A running sync stops when it changes, and a base with another id is ignored.
 - **Every board change goes through `updateLists(boardId, change)`** with a pure function from [boardEdits.js](src/utils/boardEdits.js) that finds things by id. Never store a copy of the board a page was holding: with sync, stale copies become deletions in Notion.
@@ -66,7 +67,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - `saveConnection` clears the base in the same write. Changing a connection is a new `conn` id.
 - A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work. With `setting` (and `options` for a choice) it gets its control by itself, also in the search results.
 - `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`; `localStorage` has a copy that `public/theme.js` reads before the first paint. Both show at once in every open tab.
-- `organized_view:<board>` holds the collapsed collections. It is not part of the board, so it never starts a sync. A colour is part of the board (`list.color`, a name from `COLORS`), but not in Notion.
+- `organized_view:<board>` holds the collapsed collections and the sort (`sort.js`). `lists` in `App.jsx` is always the manual order; `shownLists` is what you see. It is not part of the board, so it never starts a sync. A colour is part of the board (`list.color`, a name from `COLORS`), but not in Notion.
 - Card layout and size are `data-layout` and `data-size` on the board, and CSS variables (`--card-*`). Compact and Medium are the look of 1.1.0.
 
 ## Development Commands
@@ -90,7 +91,7 @@ To test: build in a worktree, then load its `dist/` in a separate Chrome profile
 - `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
-- `src/utils/site.js` — name, description and picture of a website (`card.site`), from an open tab or by download. Off until the user allows it: `siteDetails` is `null` before the question, and `App.jsx` shows it as off when the permission is gone. `cleanSite` in `helpers.js` decides what is kept. It is added after the save as its own edit (`addSite`), only when the card still has that address, and goes when the address changes (`editCard`, `merge.js`)
+- `src/utils/site.js` — name, description, picture, author and date of a website (`card.site`), from an open tab or by download. Off until the user allows it: `siteDetails` is `null` before the question, and `App.jsx` shows it as off when the permission is gone. `cleanSite` in `helpers.js` decides what is kept. It is added after the save as its own edit (`addSite`), only when the card still has that address, and goes when the address changes (`editCard`, `merge.js`)
 - `src/utils/settings.js` — the settings of this computer and their defaults
 - `src/utils/duplicates.js` — `findDuplicates`: the same page saved twice, on all boards. Pure. What counts as the same page is `pageKey` in `helpers.js`, also used for “Already saved in”
 - `src/utils/tabs.js` — `openLink`: new tab, this tab, or the tab that already shows the page. `openGroup`: a whole collection as a tab group. `tabGroups` is an **optional** permission: as a normal one, Chrome turns the extension off at the update until the user accepts it

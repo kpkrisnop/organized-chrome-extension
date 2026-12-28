@@ -23,16 +23,28 @@ Another computer or Chrome profile: do steps 3 and 4 there with the same databas
 |---|---|
 | Name | The title of the link |
 | URL | The link. `example.com` works too. A row without a usable link is left alone. |
-| Collection | The collection. A new option makes a new collection, at the end of the board. |
+| Collection | The collection. A new option makes a new collection, at the end of the board unless it has a Collection Order. |
 | Description | The note of the link |
-| Order | The position inside its collection. Empty means at the end. |
+| Link Order | The position inside its collection. Empty means at the end. |
+| Collection Order | The position of the collection on the board, the same number on all its rows |
+| Image, Site, Site Description, Author, Published | What the website says about itself. Only `https` pictures. |
+| Added | When the link was saved |
 
-Other columns are yours. Do not rename or retype these; the title column may have any name. In Notion, group a view by Collection and sort by Order to see the board as it is here.
+The first five are needed for syncing. Tabonize adds the others by itself. If you have a column with one of those names but another type, it stays yours, and Tabonize does without.
+
+Other columns are yours. Do not rename or retype these; the title column may have any name. In Notion, group a view by Collection and sort by Link Order to see the board as it is here.
+
+### Update from 2.0.0
+
+The first sync with 2.1.0 renames **Order** to **Link Order**, adds the new columns and fills them, about one row per second. **Update every computer:** 2.0.0 stops syncing with the database after that. It shows an error and removes nothing.
+
+The first computer that syncs gives its order of collections to the others. If the options of the Collection column have the better order, press **Settings > Boards > Use the order in Notion** on that board.
 
 ## Rules
 
 - **When:** the open board syncs when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit. The sync button and **Sync now** do it at once. Other boards sync when you open them, press **Sync now**, connect them, import into them or delete a duplicate link there. A link saved with the toolbar button is sent when a New Tab page shows its board.
-- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Tabonize wins. The order: Notion wins.
+- **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Tabonize wins. The order of links and of collections: Notion wins.
+- **To move a collection in Notion**, change Collection Order on all its rows, or on most of them. Sorting on one computer (A to Z, by date) only changes the view there and is not sent.
 - **The same link added on two computers:** it becomes one if name and note agree. Otherwise both stay.
 - **Deleted on one side, edited on the other:** the edit wins and the link stays.
 - **Typing in Notion during a sync:** each row is looked at again just before it is changed or trashed, and what was typed is merged first.
@@ -46,7 +58,7 @@ Other columns are yours. Do not rename or retype these; the title column may hav
 
 ## Limits
 
-- The order and colour of the collections, empty collections, and the description and picture of a website are not in Notion. Each computer keeps its own.
+- The colour of the collections and empty collections are not in Notion. Each computer keeps its own.
 - When the last link of a collection is moved or removed in Notion, the collection disappears here.
 - Commas in a collection name become spaces in Notion. Names that differ only by case are one collection there.
 - A link over 2000 characters, or one other computers would refuse (`javascript:`, `data:`), is left empty in Notion. If the row had a link before, Notion keeps the old one.

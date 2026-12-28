@@ -20,6 +20,12 @@ boards with a database each, with a much smaller engine.
   board.** Before, every open tab wrote its whole copy, so an old tab could undo
   newer edits. With sync that would have deleted rows in Notion.
 
+- **The order of the collections is a number on every row** (since 2.1.0). A
+  collection has no row of its own, and options of a column cannot be put in
+  order through the API. Moving one changes only its rows. The base remembers the
+  number of each collection (`colls`), so a move that is half sent is seen as a
+  move, and not taken back. Which rows were changed counts, not what most have.
+
 ## Consequences
 
 Edits made just before the last tab closes reach Notion when the next one opens.

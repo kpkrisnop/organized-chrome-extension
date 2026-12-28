@@ -2,18 +2,20 @@
  * The rules of the two-way sync, without any network or storage.
  *
  * One Card is one Notion row. `base` is what Notion held after the last sync,
- * keyed by card id: { page, name, url, desc, coll, order }. Comparing the board
+ * keyed by card id: { page, name, url, desc, coll, order, collOrder } and DETAILS. Comparing the board
  * and the rows with it tells who changed what since:
  *   - merge() brings Notion's changes into the board,
  *   - diff() lists what has to be sent to Notion.
  * There is no queue of unsent edits: whatever differs from the base is unsent.
  */
-import { generateId } from './helpers.js'
+import { cleanSite, generateId, keepAdded } from './helpers.js'
 
 const MAX_NAME = 2000
 const MAX_URL = 2000
 const MAX_DESC = 50_000
 const FIELDS = ['name', 'url', 'desc']
+/** What a link knows about its website, and when it was added. A row has only those its database has a usable column for. */
+export const DETAILS = ['image', 'site', 'siteDesc', 'author', 'published', 'added']
 const UNSORTED = 'Unsorted'
 /** Never ends in half an emoji, which is not valid text. */
 const cut = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '').toWellFormed()
@@ -34,6 +36,22 @@ export function toRow(card, title) {
     coll: collectionName(title),
   }
 }
+
+/** To the minute: Notion does not promise more. */
+const minute = (date) => { const time = Date.parse(date); return time ? new Date(Math.floor(time / 60_000) * 60_000).toISOString() : '' }
+const details = (site, added) => ({
+  image: site?.image?.length <= MAX_URL ? site.image : '',
+  site: cut(site?.name ?? '', MAX_NAME),
+  siteDesc: cut(site?.description ?? '', MAX_NAME),
+  author: cut(site?.author ?? '', MAX_NAME),
+  published: site?.published ?? '',
+  added: minute(added),
+})
+const siteOfRow = (row) => cleanSite({ image: row.image, name: row.site, description: row.siteDesc, author: row.author, published: row.published })
+/** Both sides through the same cleaning, so that what does not count on a card is not a difference either. */
+const detailsOfRow = (row) => details(siteOfRow(row), row.added)
+const detailsOfCard = (card) => details(cleanSite(card.site), keepAdded(card).added)
+const withoutDetails = (row) => Object.fromEntries(Object.entries(row).filter(([f]) => !DETAILS.includes(f)))
 
 /** A link typed in Notion: "example.com" is accepted, anything that could run code is not. '' if unusable. */
 export function usableUrl(raw) {
@@ -59,8 +77,10 @@ const canon = (row) => {
  * lists: the board. base: { [cardId]: row }. rows: every row Notion has now.
  * options: collection names in the order of the Notion column, for new collections.
  * pending: { [cardId]: row } sent as new rows, but perhaps cut off before the answer came. Null on the first sync of a connection.
+ * colls: { [collection]: number }, the order of the collections after the last sync. Null without a column for it.
+ * Returns { lists, rows, colls }.
  */
-export function merge(lists, base, rows, options = [], pending = null) {
+export function merge(lists, base, rows, options = [], pending = null, colls = null) {
   const board = lists.map((l) => ({ ...l, cards: [...l.cards] }))
   const byPage = new Map(rows.map((r) => [r.page, r]))
   const old = { ...base }
@@ -104,12 +124,12 @@ export function merge(lists, base, rows, options = [], pending = null) {
       // Notion wins where the two differ, but an empty cell never clears anything here.
       const mine = toRow(card, title)
       known.add(r.page)
-      return { ...r, ...Object.fromEntries(FIELDS.map((f) => [f, r[f] ? mine[f] : r[f]])), order: null }
+      return { ...withoutDetails(r), ...Object.fromEntries(FIELDS.map((f) => [f, r[f] ? mine[f] : r[f]])), order: null }
     })
   }
   for (const [id, b] of Object.entries(old)) {
     if (where.has(id) || !byPage.has(b.page)) continue
-    offer(b, false, () => { delete old[id]; return b })
+    offer(b, false, () => { delete old[id]; return withoutDetails(b) })
   }
   // The same link can be there twice: first those with the same name and note, then the rest.
   for (const exact of [true, false]) {
@@ -170,11 +190,21 @@ export function merge(lists, base, rows, options = [], pending = null) {
     if (row.name && theirs('name')) changes.customTitle = row.name
     if (theirs('url') && usableUrl(row.url)) changes.url = usableUrl(row.url)
     if (theirs('desc')) changes.customDescription = row.desc
-    const updated = Object.keys(changes).length ? { ...card, ...changes } : card
+    // Details that the base does not know yet: a new column, or a first sync. Then an empty cell is filled in, and any other is kept.
+    const [now, then, here] = [detailsOfRow(row), detailsOfRow(b), detailsOfCard(card)]
+    const news = DETAILS.filter((f) => f in row && now[f] !== here[f] && (b[f] === undefined ? now[f] : now[f] !== then[f] && here[f] === then[f]))
+    if (news.includes('added') && now.added) changes.added = now.added
+    const updated = Object.keys(changes).length || news.length ? { ...card, ...changes } : card
     if (changes.url) {
       delete updated.favIconUrl
       delete updated.site
     }
+    // Another link is another website: its details come along, or they are still on their way.
+    const site = changes.url
+      ? DETAILS.some((f) => f !== 'added' && f in row && now[f] !== then[f]) && siteOfRow(row)
+      : news.some((f) => f !== 'added') && siteOfRow({ ...here, ...Object.fromEntries(news.map((f) => [f, now[f]])) })
+    if (site) updated.site = site
+    else if (site === undefined) delete updated.site
     if (updated !== card) list.cards = list.cards.map((c) => (c.id === id ? updated : c))
 
     const movedThere = row.coll && !moved && collKey(row.coll) !== collKey(b.coll)
@@ -198,8 +228,11 @@ export function merge(lists, base, rows, options = [], pending = null) {
   const find = (title) => board.find((l) => collKey(l.title) === collKey(title))
   const rank = (title) => { const i = options.findIndex((o) => collKey(o) === collKey(title)); return i < 0 ? Infinity : i }
   const missing = place.filter((p) => !p.list && !find(titleOf(p))).map(titleOf)
+  const made = new Set()
   for (const title of missing.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)))) {
-    if (!find(title)) board.push({ id: generateId(), title, cards: [] })
+    if (find(title)) continue
+    made.add(collKey(title))
+    board.push({ id: generateId(), title, cards: [] })
   }
   const orderOf = (p) => p.row.order ?? Infinity
   place.sort((a, b) => (orderOf(a) === orderOf(b) ? 0 : orderOf(a) - orderOf(b)))
@@ -210,20 +243,72 @@ export function merge(lists, base, rows, options = [], pending = null) {
   }
 
   /* 6. A collection exists in Notion only through its links. */
-  const result = board.filter((l) => l.cards.length || !taken.has(l))
-  return { lists: JSON.stringify(result) === JSON.stringify(lists) ? lists : result, rows: next }
+  const kept = board.filter((l) => l.cards.length || !taken.has(l))
+
+  /* 7. The order of the collections. The number is on every row of a collection; a move there wins. */
+  const { lists: result, colls: numbers } = colls ? orderCollections(kept, base, rows, colls, made) : { lists: kept, colls: null }
+  return { lists: JSON.stringify(result) === JSON.stringify(lists) ? lists : result, rows: next, colls: numbers }
 }
 
-const newCard = (id, row, url) => ({
-  id,
-  title: row.name || url,
-  url,
-  customTitle: row.name || url,
-  customDescription: row.desc,
-})
+/** made: the collections that are new here, by collKey. */
+function orderCollections(lists, base, rows, colls, made) {
+  const before = new Map(Object.values(base).map((b) => [b.page, b]))
+  const told = new Map() // collection → the numbers that are news, with how often they are there
+  for (const r of rows) {
+    if (typeof r.collOrder !== 'number' || !r.coll) continue
+    const key = collKey(r.coll)
+    const b = before.get(r.page)
+    // A row that came from another collection still has the number of that one, so it tells nothing.
+    const isNews = !Object.hasOwn(colls, key) || (typeof b?.collOrder === 'number' && collKey(b.coll) === key && r.collOrder !== b.collOrder)
+    if (!isNews) continue
+    const numbers = told.get(key) ?? new Map()
+    told.set(key, numbers.set(r.collOrder, (numbers.get(r.collOrder) ?? 0) + 1))
+  }
+  const numbers = {}
+  const moved = new Map() // list → its new number
+  for (const l of lists) {
+    const key = collKey(l.title)
+    if (Object.hasOwn(numbers, key)) continue // a second one with this name stays where it is
+    const news = [...(told.get(key) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0]
+    const number = news ?? colls[key]
+    if (number === undefined) continue
+    numbers[key] = number
+    if (number !== colls[key] || made.has(key)) moved.set(l, number)
+  }
+  const result = lists.filter((l) => !moved.has(l))
+  for (const [l, number] of [...moved].sort((a, b) => a[1] - b[1])) {
+    const numberOf = (x) => numbers[collKey(x.title)]
+    const next = result.findIndex((x) => numberOf(x) > number)
+    result.splice(next < 0 ? result.findLastIndex((x) => numberOf(x) !== undefined) + 1 : next, 0, l)
+  }
+  return { lists: result, colls: numbers }
+}
 
-/** What Notion lacks: { create: [{ id, row }], update: [{ id, page, changes }], trash: [{ id, page }] } */
-export function diff(lists, base) {
+const newCard = (id, row, url) => {
+  const site = siteOfRow(row)
+  const added = minute(row.added) || row.created
+  return {
+    id,
+    title: row.name || url,
+    url,
+    customTitle: row.name || url,
+    customDescription: row.desc,
+    ...(site && { site }),
+    ...(added && { added }),
+  }
+}
+
+/**
+ * What Notion lacks: { create: [{ id, row }], update: [{ id, page, changes }], trash: [{ id, page }] }, and
+ * colls: the number of each collection, to remember. columns: which of DETAILS the database can hold.
+ */
+export function diff(lists, base, { columns = [], colls = null } = {}) {
+  const places = new Map(lists.map((l) => [collKey(l.title), 0])) // two collections with one name are one in Notion
+  if (colls) {
+    const keys = [...places.keys()]
+    const sizes = keys.map((key) => lists.reduce((n, l) => n + (collKey(l.title) === key ? l.cards.length : 0), 0) || 0.5)
+    assignOrders(keys.map((key) => colls[key] ?? null), sizes).forEach((number, i) => places.set(keys[i], number))
+  }
   const create = []
   const update = []
   const here = new Set()
@@ -235,30 +320,37 @@ export function diff(lists, base) {
     l.cards.forEach((card, i) => {
       here.add(card.id)
       const b = base[card.id]
-      const row = { ...toRow(card, l.title), order: orders[i] }
+      const known = detailsOfCard(card)
+      const row = {
+        ...toRow(card, l.title), order: orders[i],
+        ...(colls && { collOrder: places.get(collKey(l.title)) }), ...Object.fromEntries(columns.map((f) => [f, known[f]])),
+      }
       if (!b) return create.push({ id: card.id, row })
       const changes = {}
       for (const f of [...FIELDS, 'order']) if (row[f] !== b[f]) changes[f] = row[f]
       // Notion keeps the old link: an empty one would be filled in again by another computer, and come back here.
       if (card.url && !row.url) delete changes.url
+      const there = detailsOfRow(b)
+      for (const f of columns) if (row[f] !== there[f]) changes[f] = row[f]
+      if (colls && row.collOrder !== b.collOrder) changes.collOrder = row.collOrder
       if (!b.coll || collKey(row.coll) !== collKey(b.coll)) changes.coll = row.coll
       if (Object.keys(changes).length) update.push({ id: card.id, page: b.page, changes })
     })
   }
   const trash = Object.entries(base).filter(([id]) => !here.has(id)).map(([id, b]) => ({ id, page: b.page }))
-  return { create, update, trash }
+  return { create, update, trash, colls: colls && Object.fromEntries(places) }
 }
 
-/** Numbers that put the cards in this order, keeping as many of the present ones as possible: moving one card changes one row. */
-export function assignOrders(orders) {
-  // Longest increasing run of the present numbers.
+/** Numbers that put the cards in this order, keeping as many of the present ones as possible: moving one card changes one row. sizes: how many rows each number is on. */
+export function assignOrders(orders, sizes = orders.map(() => 1)) {
+  // The increasing run of the present numbers that is on the most rows.
   const best = []
   let end = -1
   orders.forEach((o, i) => {
     if (o === null) return
-    best[i] = { length: 1, from: -1 }
+    best[i] = { length: sizes[i], from: -1 }
     for (let j = 0; j < i; j++) {
-      if (best[j] && orders[j] < o && best[j].length + 1 > best[i].length) best[i] = { length: best[j].length + 1, from: j }
+      if (best[j] && orders[j] < o && best[j].length + sizes[i] > best[i].length) best[i] = { length: best[j].length + sizes[i], from: j }
     }
     if (end < 0 || best[i].length > best[end].length) end = i
   })

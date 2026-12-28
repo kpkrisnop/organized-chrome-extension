@@ -4,6 +4,7 @@
  * when another tab or a Notion sync changed the board in the meantime.
  */
 import { arrayMove } from '@dnd-kit/sortable'
+import { collectionName } from './merge.js'
 
 const mapList = (lists, listId, change) => lists.map((l) => (l.id === listId ? change(l) : l))
 const insertAt = (items, index, item) => [...items.slice(0, index), item, ...items.slice(index)]
@@ -79,6 +80,13 @@ export const moveListToEdge = (listId, edge) => (lists) => {
   if (!list) return lists
   const rest = removeList(listId)(lists)
   return edge === 'top' ? [list, ...rest] : [...rest, list]
+}
+
+/** Collections in the order of these names, without regard to case. The others follow, in the order they have. */
+export const orderByNames = (names) => (lists) => {
+  const place = new Map(names.map((name, i) => [collectionName(name).toLowerCase(), i]))
+  const of = (l) => place.get(collectionName(l.title).toLowerCase()) ?? Infinity
+  return lists.toSorted((a, b) => (of(a) === of(b) ? 0 : of(a) - of(b)))
 }
 
 /** Undo of a move. Only the order: collections that are not in `ids` keep their place. */
