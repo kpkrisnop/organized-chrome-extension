@@ -41,7 +41,7 @@ const ENTRIES = [
     options: SIZES.map((name) => [name, nameOf(name)]),
   },
   { topic: 'look', name: 'Show notes', about: 'In Cards and List: your note, or what the website says about itself', setting: 'showNotes' },
-  { topic: 'look', name: 'Show pictures', about: 'In Cards. They come from the websites, which can see that a picture was loaded', setting: 'showPictures' },
+  { topic: 'look', name: 'Show pictures', about: 'In Cards and Gallery. They come from the websites, which can see that a picture was loaded', setting: 'showPictures' },
   { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
   { topic: 'links', name: 'Open links in', about: 'Where a click on a link opens it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
   { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },

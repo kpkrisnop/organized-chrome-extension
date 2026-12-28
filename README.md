@@ -100,7 +100,7 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 - Click a collection's title to fold it. Option-click or Alt-click folds all of them.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - You can have several boards, and switch between them in the top bar.
-- **Settings > Appearance** has four card layouts, three sizes, and a light, a dark and a system theme. The appearance button at the top of the board changes the layout and the size too.
+- **Settings > Appearance** has five card layouts, three sizes, and a light, a dark and a system theme. The appearance button at the top of the board changes the layout and the size too.
 
 ## Notion sync
 
@@ -117,7 +117,7 @@ Your boards stay in this browser, and in your own Notion database if you connect
 - **Icons.** Many come from Google's icon service, which then sees the names of those websites. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
 - **Font.** The New Tab page loads the Inter font from Google Fonts.
 - **Website details.** The toolbar button reads the name, description and picture address from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it.
-- **Pictures.** They load from the websites themselves, in the Cards layout and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
+- **Pictures.** They load from the websites themselves, in the Cards and Gallery layouts and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
 - **Notion.** Your Notion key is stored unencrypted in this browser profile, and is sent only to `api.notion.com`.
 
 If you search the web from ⌘K, your words go to the search engine you chose in Chrome.

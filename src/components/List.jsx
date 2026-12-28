@@ -58,7 +58,8 @@ export default function List({
 
   const show = {
     note: settings.showNotes && ['cards', 'list'].includes(settings.layout),
-    picture: settings.showPictures && settings.layout === 'cards',
+    picture: settings.showPictures && ['cards', 'gallery'].includes(settings.layout),
+    tile: settings.layout === 'gallery',
   }
   const isShort = isLine || isCollapsed
   const toggle = (e) => onToggle(list.id, { all: e.altKey })

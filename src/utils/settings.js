@@ -1,6 +1,6 @@
 /* The settings of this computer. `organized_settings` holds only what was changed. */
 
-export const LAYOUTS = ['compact', 'cards', 'list', 'icons']
+export const LAYOUTS = ['compact', 'cards', 'list', 'icons', 'gallery']
 export const SIZES = ['small', 'medium', 'large']
 /** How a layout or a size is called on screen. */
 export const nameOf = (value) => value[0].toUpperCase() + value.slice(1)
