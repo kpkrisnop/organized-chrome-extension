@@ -84,8 +84,10 @@ export function toDay(value) {
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day) ? day : ''
   }
   const time = new Date(/\d{4}/.test(typed) ? typed : NaN) // "March 5, 2024" is that day here, not in Greenwich
-  return Number.isNaN(time.getTime()) ? '' : new Date(Date.UTC(time.getFullYear(), time.getMonth(), time.getDate())).toISOString().slice(0, 10)
+  // "202403" is read as the year 202403, which Notion refuses.
+  return Number.isNaN(time.getTime()) || time.getFullYear() > 9999 ? '' : new Date(Date.UTC(time.getFullYear(), time.getMonth(), time.getDate())).toISOString().slice(0, 10)
 }
+const MAX_IMAGE = 2000 // more does not fit in Notion
 /** What is kept of a website's details: text, a day, and only an https picture. Undefined when nothing is left. */
 export function cleanSite(raw, pageUrl) {
   const site = {}
@@ -98,8 +100,10 @@ export function cleanSite(raw, pageUrl) {
   if (author && !usesHttp(author)) site.author = author // some pages give the address of a profile
   if (published) site.published = published
   try {
-    const image = new URL(short(raw?.image, 2000), pageUrl)
-    if (image.protocol === 'https:' && raw.image) site.image = image.href
+    const typed = typeof raw?.image === 'string' && raw.image.trim()
+    const image = typed && new URL(typed, pageUrl)
+    // Never cut: half an address is a broken picture. Thai letters get nine times as long in it.
+    if (image && image.protocol === 'https:' && image.href.length <= MAX_IMAGE) site.image = image.href
   } catch { /* no picture */ }
   return Object.keys(site).length ? site : undefined
 }

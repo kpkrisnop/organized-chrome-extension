@@ -132,8 +132,23 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
   const remade = DETAILS.filter((f) => stored?.columns?.[f] && stored.columns[f] !== source.columns[f])
   if (remade.length) known = Object.fromEntries(Object.entries(known).map(([id, b]) => [id, Object.fromEntries(Object.entries(b).filter(([f]) => !remade.includes(f)))]))
 
+  // Edits we sent without hearing back. Those that arrived are not Notion's news: an edit made here since would lose to them.
+  // Not collOrder: `colls` remembers that one.
+  const sent = (stored?.conn === conn && stored.sent) || {}
+  const now = new Map(rows.map((r) => [r.page, r]))
+  known = Object.fromEntries(Object.entries(known).map(([id, b]) => {
+    const row = now.get(b.page)
+    return [id, { ...b, ...Object.fromEntries(Object.entries(sent[id] ?? {}).filter(([f, value]) => f !== 'collOrder' && row?.[f] === value)) }]
+  }))
+
   const gonePages = new Set(gone.map((b) => b.page))
   const wasTrashed = { ...(stored?.conn === conn && stored.trashed) }
+  // The same for deletions: the row is gone because of us, so a link that is back by an undo is not one that Notion lost.
+  for (const [id, page] of Object.entries((stored?.conn === conn && stored.trashing) || {})) {
+    if (!gonePages.has(page)) continue
+    delete known[id]
+    wasTrashed[id] = page
+  }
 
   /* Merge: the board and the base are stored together, or not at all */
   await checkConnected()
@@ -213,7 +228,14 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     // Deletions last: if an Import is cut off, another computer must not find an empty database.
     const trash = new Set(todo.trash.map((t) => t.id))
     const jobs = [
-      ...todo.update.map((t) => ({ ...t, run: async () => { if (!(await asRead(t))) return; await updateRow(token, t.page, source.title, t.changes); base.rows[t.id] = { ...base.rows[t.id], ...t.changes }; fresh.set(t.page, base.rows[t.id]) } })),
+      ...todo.update.map((t) => ({ ...t, run: async () => {
+        if (!(await asRead(t))) return
+        started.add(t.id)
+        await updateRow(token, t.page, source.title, t.changes)
+        base.rows[t.id] = { ...base.rows[t.id], ...t.changes }
+        delete base.sent[t.id]
+        fresh.set(t.page, base.rows[t.id])
+      } })),
       ...todo.create.map((t) => ({ ...t, run: async () => { if (full) throw full; started.add(t.id); base.rows[t.id] = { ...t.row, page: await makeRow(t) }; delete base.pending[t.id] } })),
       ...(ask ? [] : todo.trash).map((t) => ({ ...t, run: async () => {
         // The new rows of an Import were refused: do not leave Notion empty.
@@ -222,8 +244,10 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
           return failed.set(t.id, null)
         }
         if (!(await asRead(t))) return
+        started.add(t.id)
         await trashRow(token, t.page)
         delete base.rows[t.id]
+        delete base.trashing[t.id]
         fresh.set(t.page, null)
         base.trashed = Object.fromEntries([...Object.entries(base.trashed), [t.id, t.page]].slice(-Math.max(KEEP_TRASHED, trash.size))) // all of one deletion
       } })),
@@ -239,7 +263,10 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     // Noted before they are sent: when the page closes before the answer is stored, the next sync knows them again.
     base.pending = Object.fromEntries(todo.create.map((t) => [t.id, t.row]))
     base.pendingAt = Date.now()
-    if (todo.create.length) await saveBase(boardId, base)
+    base.sent = Object.fromEntries(todo.update.map((t) => [t.id, t.changes]))
+    base.trashing = Object.fromEntries((ask ? [] : todo.trash).map((t) => [t.id, t.page]))
+    await checkConnected()
+    await saveBase(boardId, base)
     const started = new Set()
     let done = 0
     onProgress(0, jobs.length)
@@ -254,6 +281,8 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
           // Trashed in Notion since it was read: the next sync sees that. Anything else is reported.
           failed.set(job.id, e.status === 404 ? null : e)
           delete base.pending[job.id]
+          delete base.sent[job.id]
+          delete base.trashing[job.id]
         }
         onProgress(++done, jobs.length)
         if (done % SAVE_EVERY === 0) await saveBase(boardId, base)
@@ -261,7 +290,7 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
       await pool(jobs.filter((job) => !trash.has(job.id)), work)
       await pool(jobs.filter((job) => trash.has(job.id)), work)
     } finally {
-      for (const id of Object.keys(base.pending)) if (!started.has(id)) delete base.pending[id]
+      for (const waiting of [base.pending, base.sent, base.trashing]) for (const id of Object.keys(waiting)) if (!started.has(id)) delete waiting[id]
       if ((await loadConnection(boardId))?.conn === conn) await saveBase(boardId, base)
     }
     if (changed && again < 3) return run(boardId, connection, may, onProgress, again + 1, fresh, before)

@@ -270,6 +270,74 @@ const tests = {
     await sync()
     assert.deepEqual([t.more('A').site, t.more('A').desc, t.more('A').image], ['Sample', 'Other', null])
   },
+  async 'a new address here does not get the old website from another computer'() {
+    for (const details of [null, { name: 'New' }]) {
+      const t = await setup()
+      await sync()
+      await t.second(async () => {
+        await sync()
+        const { id } = (await loadLists('main')).flatMap((l) => l.cards).find((c) => c.customTitle === 'A')
+        await edit(addSite(id, 'https://a.com/', SITE)) // "Fill in" on the other computer
+        await sync()
+      })
+      await edit(editCard('a', { url: 'https://b.org/' }), ...(details ? [addSite('a', 'https://b.org/', details)] : []))
+      await sync(); await t.ok()
+      const site = async () => (await loadLists('main')).flatMap((l) => l.cards).find((c) => c.url === 'https://b.org/').site
+      assert.deepEqual(await site(), details ?? undefined)
+      assert.deepEqual([t.more('A').site, t.more('A').image], [details?.name ?? '', null])
+      await t.second(async () => { await sync(); await t.ok(); assert.deepEqual(await site(), details ?? undefined) })
+    }
+  },
+  async 'deleted here, another address typed in Notion: the link comes back without the old website'() {
+    const t = await setup()
+    await edit(editCard('a', { site: SITE }))
+    await sync()
+    await edit(removeCard('a'))
+    t.notion.edit(t.row('A').id, { URL: cell.url('https://b.org/') })
+    await sync(); await t.ok()
+    const a = (await loadLists('main')).flatMap((l) => l.cards).find((c) => c.customTitle === 'A')
+    assert.deepEqual([a.url, a.site], ['https://b.org/', undefined])
+    assert.deepEqual([t.more('A').site, t.more('A').image], ['', null])
+  },
+  async 'an edit whose answer got lost does not undo the edit made after it'() {
+    const t = await setup()
+    await sync()
+    t.notion.failures = [{ method: 'PATCH', path: /^\/pages/, status: 502, after: true, times: 1 }]
+    await edit(starCard('a', true), editCard('a', { customDescription: 'wrong' }), moveCard('a', 'l2', null))
+    await sync()
+    assert.equal(t.values('A').desc, 'wrong') // it did arrive
+    await edit(starCard('a', false), editCard('a', { customDescription: '' }), moveCard('a', 'l1', 'b'))
+    await sync(); await t.ok()
+    const { cards } = (await loadLists('main'))[0]
+    assert.deepEqual(cards.map((c) => [c.customTitle, c.customDescription, c.starred]), [['A', '', undefined], ['B', '', undefined], ['C', '', undefined]])
+    assert.deepEqual([t.values('A').desc, t.values('A').coll, cellsOf(t.notion.show(t.row('A'))).Favourite.checkbox], ['', 'Work', false])
+    // What somebody typed in Notion after it still arrives.
+    t.notion.failures = [{ method: 'PATCH', path: /^\/pages/, status: 502, after: true, times: 1 }]
+    await edit(editCard('b', { customDescription: 'mine' }))
+    await sync()
+    t.notion.edit(t.row('B').id, { Name: cell.title('B2') })
+    await sync(); await t.ok()
+    assert.deepEqual((await show())[0], 'Work: A B2 C')
+    assert.equal(t.values('B2').desc, 'mine')
+  },
+  async 'undo of a deletion whose answer got lost keeps the link, in the same row'() {
+    for (const arrived of [true, false]) {
+      const t = await setup()
+      await sync()
+      const [{ page }, list] = [(await loadBase('main')).rows.b, board()[0]]
+      t.notion.failures = [{ method: 'PATCH', path: /^\/pages/, status: 502, after: arrived, times: 1 }]
+      await edit(removeCard('b'))
+      await sync()
+      assert.equal(t.notion.pages.get(page).in_trash, arrived)
+      await edit(restoreCard(list, list.cards[1], 1))
+      await sync(); await t.ok()
+      assert.deepEqual((await show())[0], 'Work: A B C')
+      assert.deepEqual([t.notion.rows().length, t.row('B').id], [5, page])
+      const writes = t.writes()
+      await sync(); await t.ok()
+      assert.equal(t.writes(), writes)
+    }
+  },
   async 'details on both sides at the first sync: those in Notion stay, empty cells are filled'() {
     const t = await setup()
     await edit(editCard('a', { site: { name: 'Here', author: 'Ann' } }))

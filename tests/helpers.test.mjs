@@ -43,6 +43,15 @@ check('website details: an author who is a name, and a day', () => {
   assert.equal(cleanSite({ author: 'https://example.com/ann' }), undefined)
 })
 
+check('website details: a year Notion refuses is no date, and a long picture address is not cut', () => {
+  for (const published of ['202403', '171234', 'March 5, 12024']) assert.equal(cleanSite({ published }), undefined)
+  const site = { name: 'N', image: `https://a.com/${'ก'.repeat(900)}.png` } // 8118 characters once it is encoded
+  assert.deepEqual(cleanSite(site), { name: 'N' })
+  assert.deepEqual(cleanSite({ image: `https://a.com/${'x'.repeat(2100)}.png` }), undefined)
+  assert.equal(cleanSite({ image: ` https://a.com/${'x'.repeat(1900)}.png ` }).image.slice(-5), 'x.png')
+  for (const image of [{}, 5, ' ']) assert.equal(cleanSite({ image }, 'https://example.com/a'), undefined)
+})
+
 check('import keeps website details and drops bad ones', () => {
   const cards = [{ url: 'https://a.com', site: { name: 'A', image: 'https://a.com/p.png', more: 1 } }, { url: 'https://b.com', site: 'text' }, { url: 'https://c.com', site: { image: 'http://c.com/p.png' } }]
   const [list] = normalizeImportedData({ lists: [{ title: 'L', cards }] })

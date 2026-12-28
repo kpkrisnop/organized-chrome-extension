@@ -181,7 +181,12 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
       const url = usableUrl(row.url)
       // An emptied name, link or collection does not count.
       const edited = FIELDS.some((f) => (row[f] || f === 'desc') && canon(row)[f] !== canon(b)[f]) || (row.coll && collKey(row.coll) !== collKey(b.coll))
-      if (edited && url) place.push({ row, card: newCard(id, row, url) })
+      if (!edited || !url) continue
+      const back = newCard(id, row, url)
+      // Another link typed in Notion, and the details in the row are still about the old one.
+      const [now, then] = [detailsOfRow(row), detailsOfRow(b)]
+      if (url !== usableUrl(b.url) && SITE_FIELDS.every((f) => now[f] === then[f])) delete back.site
+      place.push({ row, card: back })
       continue
     }
     const list = where.get(id)
@@ -201,7 +206,9 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
     if (theirs('desc')) changes.customDescription = row.desc
     // Details that the base does not know yet: a new column, or a first sync. Then an empty cell is filled in, and any other is kept.
     const [now, then, here] = [detailsOfRow(row), detailsOfRow(b), detailsOfCard(card)]
-    const news = DETAILS.filter((f) => f in row && now[f] !== here[f] && (b[f] === undefined ? now[f] : now[f] !== then[f] && here[f] === then[f]))
+    // The link was changed here: what the row says about the website is about the old one.
+    const isOldSite = !untouched('url') && usableUrl(row.url) !== mine.url
+    const news = DETAILS.filter((f) => f in row && !(isOldSite && SITE_FIELDS.includes(f)) && now[f] !== here[f] && (b[f] === undefined ? now[f] : now[f] !== then[f] && here[f] === then[f]))
     if (news.includes('added') && now.added) changes.added = now.added
     const updated = Object.keys(changes).length || news.length ? { ...card, ...changes } : card
     if (news.includes('starred')) {
