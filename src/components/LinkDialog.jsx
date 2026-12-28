@@ -68,13 +68,13 @@ export default function LinkDialog({ link, boards, boardId, lists, settings, onS
         {site && <SitePreview url={url} site={site} showPicture={settings.showPictures} />}
         {settings.siteDetails === null && (
           <div className="link-dialog-ask">
-            <p>Show the description and picture of websites you save? Chrome will ask if Tabonize may read websites. You can change this in Settings.</p>
+            <p>Show the description and picture of websites you save? Chrome will ask if Tabonize may read and change data on all websites. Tabonize only reads. You can turn this off in Settings.</p>
             <button className="btn" type="button" onClick={() => onSiteDetails(true)}>Turn on</button>
             <button className="btn" type="button" onClick={() => onSiteDetails(false)}>No thanks</button>
           </div>
         )}
         <label className="settings-label" htmlFor="link-title">Title</label>
-        <input ref={field('title')} id="link-title" className="settings-field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="The name of the website" />
+        <input ref={field('title')} id="link-title" className="settings-field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional" />
         <label className="settings-label" htmlFor="link-note">Note</label>
         <textarea ref={field('note')} id="link-note" className="settings-field" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why did you save this? Search finds it too." />
         <label className="settings-label" htmlFor="link-list">Collection</label>

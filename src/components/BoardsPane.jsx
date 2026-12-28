@@ -12,7 +12,7 @@ const when = (at) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium
 const keyLabel = (k) => (k.workspace ? `${k.name} (${k.workspace})` : k.name)
 
 function summary({ connection, status }, keys, progress) {
-  if (!connection) return 'Only on this computer'
+  if (!connection) return 'Only in this browser'
   const key = keys.find((k) => k.id === connection.keyId)
   const synced = progress ? 'syncing…' : status.at ? `synced ${when(status.at)}` : 'not synced yet'
   return `Notion: ${connection.name} · key ${key?.name ?? 'missing'} · ${synced}`
@@ -97,7 +97,7 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
   const connect = () => act(async () => {
     const [kind, id] = [target.slice(0, target.indexOf(':')), target.slice(target.indexOf(':') + 1)]
     for (const other of await loadBoards()) { // again: it may have been connected in another tab meanwhile
-      if (other.id !== board.id && (await loadConnection(other.id))?.dataSourceId === id) throw new Error(`The board "${other.name}" uses this database already.`)
+      if (other.id !== board.id && (await loadConnection(other.id))?.dataSourceId === id) throw new Error(`The board "${other.name}" already uses this database. Choose another one, or disconnect that board first.`)
     }
     const lists = (await loadLists(board.id)) ?? []
     const names = [...new Map(lists.map((l) => [collectionName(l.title).toLowerCase(), collectionName(l.title)])).values()].slice(0, 100)
@@ -157,7 +157,7 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
             <a href={`https://www.notion.so/${(connection.databaseId || connection.dataSourceId).replace(/-/g, '')}`} target="_blank" rel="noreferrer">
               {connection.name}
             </a>
-            . Every link is a row; changes go both ways.{' '}
+            . Every link is a row. Changes go both ways, and so do deletions.{' '}
             <span role="status">
               {progress
                 ? progress.total ? `Sending ${progress.done} of ${progress.total}…` : 'Syncing…'
@@ -222,12 +222,12 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
         </div>
       </div>
       {targets && !list.busy && !targets.databases.length && !targets.pages.length && (
-        <p className="settings-hint">This key sees nothing yet. In Notion, open a database or page, then ••• &gt; Connections, and add it.</p>
+        <p className="settings-hint">This key has no access to a database or page yet. In Notion, open one and add your connection under ••• &gt; Connections. Then click Refresh list.</p>
       )}
       {numbers && (
         <p className="settings-box">
           Notion has {links(numbers.there)}, this board has {links(numbers.here)}, and {numbers.both} of them are the same.
-          Both sides will then have all of them. Where the same link differs, Notion's version is kept.
+          Both sides will then have all of them. If the name or note of a link differs, Notion's version is kept.
         </p>
       )}
       <div className="settings-actions">
@@ -240,7 +240,7 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
         {connection && !status.ask && !status.askRemove && (
           <button className="btn" disabled={busy || !!progress} title="Puts the collections in the order of the options of the Collection column" onClick={takeOrder}>Use the order in Notion</button>
         )}
-        <button className="btn" disabled={busy || list.busy || !key} onClick={look}>Look again</button>
+        <button className="btn" disabled={busy || list.busy || !key} onClick={look}>Refresh list</button>
         {connection && <button className="btn" disabled={busy} onClick={disconnect}>Disconnect</button>}
       </div>
       {(error || list.error) && <p className="settings-error" role="alert">{error || list.error}</p>}
@@ -270,7 +270,7 @@ function BoardFile({ board, isLast, onImport, onDelete }) {
     parseTabonizeFile(file).then(
       (lists) => {
         const n = lists.length
-        if (confirm(`Replace the board "${board.name}" with ${n} collection${n === 1 ? '' : 's'} from this file?\n\n${connection ? `Links that are not in the file go to the trash in the Notion database "${connection.name}" too.\n\n` : ''}This cannot be undone — export first if you want to keep a copy.`)) {
+        if (confirm(`Replace the board "${board.name}" with ${n} collection${n === 1 ? '' : 's'} from this file?\n\n${connection ? `Links that are not in the file are also moved to the trash in the Notion database "${connection.name}".\n\n` : ''}This cannot be undone. To keep a copy, cancel and export the board first.`)) {
           onImport(board.id, lists)
         }
       },
@@ -285,14 +285,14 @@ function BoardFile({ board, isLast, onImport, onDelete }) {
         <button className="btn" onClick={() => fileInputRef.current?.click()}>Import…</button>
         <input ref={fileInputRef} type="file" accept=".json" hidden onChange={handleFile} />
         <span className="settings-space" />
-        <button className="btn btn--danger" disabled={isLast} title={isLast ? 'The last board stays' : undefined} onClick={() => setAsking(true)}>
+        <button className="btn btn--danger" disabled={isLast} title={isLast ? 'The last board cannot be deleted' : undefined} onClick={() => setAsking(true)}>
           Delete board
         </button>
       </div>
       {asking && !isLast && (
         <div className="settings-box settings-box--danger" role="alert">
           {connection
-            ? `Delete "${board.name}" from this browser? The Notion database "${connection.name}" stays as it is.`
+            ? `Delete "${board.name}" from this browser? The Notion database "${connection.name}" stays as it is. Changes that were not synced yet are lost.`
             : `Delete "${board.name}"? It is not in Notion, so its ${links(board.links)} are gone for good. Export the board first if you want to keep them.`}
           <div className="settings-actions">
             <button className="btn btn--delete" onClick={() => onDelete(board.id)}>Delete board</button>

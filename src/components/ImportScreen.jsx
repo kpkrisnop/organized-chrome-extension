@@ -17,14 +17,14 @@ export default function ImportScreen({ onImport, onConnect }) {
   }
 
   function handleStartEmpty() {
-    onImport([{ id: generateId(), title: 'My Links', cards: [] }])
+    onImport([{ id: generateId(), title: 'My links', cards: [] }])
   }
 
   return (
     <div className="import-screen">
       <div className="import-container">
         <p className="import-logo">Tabonize</p>
-        <p className="import-subtitle">Your personal bookmark manager</p>
+        <p className="import-subtitle">Save links in collections on your New Tab page</p>
 
         <div
           className={`import-dropzone${isDragging ? ' import-dropzone--over' : ''}`}
@@ -38,9 +38,9 @@ export default function ImportScreen({ onImport, onConnect }) {
               d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
           </svg>
           <p className="import-dropzone-label">
-            Drop your <code>tabonize.json</code> here
+            Drop an exported file here, such as <code>tabonize.json</code>
           </p>
-          <p className="import-dropzone-sub">or click to browse</p>
+          <p className="import-dropzone-sub">or click to choose a file</p>
           <input
             ref={fileInputRef}
             type="file"

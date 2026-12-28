@@ -11,16 +11,16 @@ export default function FillIn({ fill, onStart, onStop }) {
 
   const about = isRunning
     ? `Reading ${fill.done} of ${fill.total}. You can go on working, but keep this tab open.`
-    : fill?.error ? `This stopped. Chrome says: ${fill.error}`
+    : fill?.error ? `Stopped by an error. Chrome says: ${fill.error}`
       : fill ? `${links(fill.done)} read: ${fill.pictures} with a picture. The others show their icon.`
-        : missing === 0 ? 'Every link has been read'
-          : `${missing === null ? 'Links' : links(missing)} saved without details, on all boards. Tabonize downloads each page once, without your cookies.`
+        : missing === 0 ? 'No links are missing website details'
+          : `${missing === null ? 'Links' : links(missing)} without website details, on all boards. Tabonize reads the page in its open tab, or downloads it without your cookies.`
 
   return (
     <div className="settings-row settings-row--tall">
       <div className="fill-in">
         <div>
-          <b>Fill in links already saved</b>
+          <b>Fill in details of saved links</b>
           <small role="status">{about}</small>
         </div>
         {isRunning

@@ -35,7 +35,7 @@ export default function KeysPane({ overview, view, onView, onSync }) {
         ? <AddKey onAdded={(keyId) => onView({ topic: 'keys', keyId })} onCancel={() => toggle(NEW_KEY)} />
         : <button className="btn settings-add" onClick={() => toggle(NEW_KEY)}>Add a key</button>}
       <p className="settings-hint">
-        Keys are stored unencrypted in this browser profile. They are never in an export and are sent only to Notion.
+        Keys are stored unencrypted in this browser profile. They are never part of an export, and are sent only to Notion.
       </p>
     </>
   )
@@ -91,7 +91,7 @@ function Key({ apiKey, users, onSync, onRemoved }) {
   return (
     <>
       <NameField id="key-name" value={apiKey.name} onSave={rename} />
-      <TokenField id="key-token" label="API key" placeholder="Saved. Paste a new one to replace it" value={token} onChange={setToken} />
+      <TokenField id="key-token" label="API token" placeholder="Saved. Paste a new token to replace it" value={token} onChange={setToken} />
       <div className="settings-actions">
         <button className="btn" disabled={busy || !token.trim()} onClick={replace}>{busy ? 'Checking…' : 'Replace key'}</button>
         <span className="settings-space" />
@@ -119,7 +119,7 @@ function AddKey({ onAdded, onCancel }) {
 
   return (
     <form className="settings-box" onSubmit={(e) => { e.preventDefault(); if (token.trim() && !busy) add() }}>
-      <TokenField id="new-token" label="API key" placeholder="ntn_…" value={token} onChange={setToken} autoFocus />
+      <TokenField id="new-token" label="API token" placeholder="ntn_…" value={token} onChange={setToken} autoFocus />
       <p className="settings-hint">
         In Notion's{' '}
         <a href="https://app.notion.com/developers/connections" target="_blank" rel="noreferrer">developer portal</a>

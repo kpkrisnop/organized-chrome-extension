@@ -16,7 +16,7 @@ async function load() {
   const all = await Promise.all(boards.map(async (board) => {
     const [lists, connection] = await Promise.all([loadLists(board.id), loadConnection(board.id)])
     // A board without collections gets its first one with the link.
-    return { ...board, lists: lists?.length ? lists : [{ id: generateId(), title: 'My Links', cards: [] }], isConnected: !!connection }
+    return { ...board, lists: lists?.length ? lists : [{ id: generateId(), title: 'My links', cards: [] }], isConnected: !!connection }
   }))
   // The place used last, or what is left of it.
   const board = all.find((b) => b.id === settings.lastTarget?.boardId) ?? all.find((b) => b.id === active) ?? all[0]
@@ -70,7 +70,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
     try {
       await work()
     } catch (e) {
-      setError(`This was not saved. Chrome says: ${e.message}`)
+      setError(`This change was not saved. Try again. Chrome says: ${e.message}`)
     }
     setIsBusy(false)
   }
@@ -185,13 +185,13 @@ function Save({ tab, tabs, boards, settings, place: first }) {
 
   const problem = error && <p className="settings-error" role="alert">{error}</p>
 
-  const later = board.isConnected && <p className="settings-hint">Notion gets it while this board is open in a new tab, now or the next time.</p>
+  const later = board.isConnected && <p className="settings-hint">This goes to Notion when a New Tab page shows this board.</p>
 
   if (saved) {
     return (
       <div className="popup-body">
         <h1 role="status">Saved {count(saved.cards)} to {board.name}</h1>
-        <label className="settings-label" htmlFor="popup-name">Collection</label>
+        <label className="settings-label" htmlFor="popup-name">Collection name</label>
         <input
           id="popup-name"
           className="settings-field"

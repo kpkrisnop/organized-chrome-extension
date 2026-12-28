@@ -13,21 +13,21 @@ import Icon from './Icon'
 const COMMAND = isMac ? '⌘' : 'Ctrl'
 
 const TOPICS = {
-  boards: { title: 'Boards', icon: 'board', about: 'Boards live on this computer. Connect one to a Notion database if you want it synced.' },
-  keys: { title: 'Notion keys', icon: 'key', about: 'API keys, kept apart from boards. Several boards can use one key.' },
-  look: { title: 'Appearance', icon: 'look', about: 'How your boards look on this computer.' },
+  boards: { title: 'Boards', icon: 'board', about: 'Boards are stored in this browser. You can connect each one to a Notion database to sync it.' },
+  keys: { title: 'Notion keys', icon: 'key', about: 'Tabonize uses a key to read and change your Notion databases. Several boards can use the same key.' },
+  look: { title: 'Appearance', icon: 'look', about: 'How your boards look in this browser.' },
   links: { title: 'Links and tabs', icon: 'open', about: 'What happens when you open or save a link.' },
-  shortcuts: { title: 'Shortcuts', icon: 'keyboard', about: 'Work without the mouse.' },
+  shortcuts: { title: 'Shortcuts', icon: 'keyboard', about: 'Keys you can use on the New Tab page.' },
 }
-const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This computer', ['look', 'links', 'shortcuts']]]
+const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This browser', ['look', 'links', 'shortcuts']]]
 
 /* What the search finds. A setting is added here in the step that makes it work. */
 const ENTRIES = [
-  { topic: 'boards', name: 'Add, rename or delete a board', about: 'Boards live on this computer' },
+  { topic: 'boards', name: 'Add, rename or delete a board', about: 'Boards are stored in this browser' },
   { topic: 'boards', name: 'Connect a board to Notion', about: 'Choose a key and a database, sync now, or disconnect' },
-  { topic: 'boards', name: 'Import and export', about: 'Inside each board, as a JSON file' },
+  { topic: 'boards', name: 'Import and export', about: 'Save a board as a JSON file, or replace it with one' },
   { topic: 'boards', name: 'Find duplicate links', about: 'The same address saved more than once, on all boards', pane: 'duplicates', button: 'Find' },
-  { topic: 'keys', name: 'Add, rename, replace or remove an API key', about: 'Notion keys (tokens), kept in this browser' },
+  { topic: 'keys', name: 'Add, rename, replace or remove a Notion key', about: 'A key holds an API token and is stored in this browser' },
   {
     topic: 'look', name: 'Theme', about: 'System follows this computer', setting: 'theme',
     options: [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']],
@@ -40,13 +40,13 @@ const ENTRIES = [
     topic: 'look', name: 'Card size', about: 'Width and text size of every card', setting: 'size',
     options: SIZES.map((name) => [name, nameOf(name)]),
   },
-  { topic: 'look', name: 'Show notes', about: 'In Cards and List: your note, or what the website says about itself', setting: 'showNotes' },
+  { topic: 'look', name: 'Show notes', about: 'In Cards and List. A link without a note shows the description from its website', setting: 'showNotes' },
   { topic: 'look', name: 'Show pictures', about: 'In Cards and Gallery. They come from the websites, which can see that a picture was loaded', setting: 'showPictures' },
   { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
-  { topic: 'links', name: 'Open links in', about: 'Where a click on a link opens it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
+  { topic: 'links', name: 'Open links in', about: 'Where a link opens when you click it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
   { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },
-  { topic: 'links', name: 'Website details', about: 'Read the description, picture, author and date of a website when you save it. Chrome asks for permission', setting: 'siteDetails' },
-  { topic: 'links', name: 'Fill in links already saved', about: 'Read the website details of older links', isFillIn: true },
+  { topic: 'links', name: 'Website details', about: 'Read the name, description, picture, author and date of a website when you add a link. Chrome asks for permission first', setting: 'siteDetails' },
+  { topic: 'links', name: 'Fill in details of saved links', about: 'Read the website details of links that have none', isFillIn: true },
   { topic: 'shortcuts', name: 'Search', about: 'Links on all boards, open tabs, collections and commands', keys: [COMMAND, 'K'] },
   { topic: 'shortcuts', name: 'Search with one key', about: 'When you are not typing', keys: ['/'] },
   { topic: 'shortcuts', name: 'Settings', about: 'Opens this window', keys: [COMMAND, ','] },

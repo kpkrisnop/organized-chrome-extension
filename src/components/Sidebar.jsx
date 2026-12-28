@@ -11,7 +11,7 @@ export default function Sidebar({ tabs }) {
   return (
     <aside ref={setNodeRef} className="sidebar">
       <div className="sidebar-header">
-        <p className="sidebar-title">Open Tabs</p>
+        <p className="sidebar-title">Open tabs</p>
         <p className="sidebar-hint">Drag a tab into a collection to save it</p>
       </div>
       <div className="sidebar-tabs">
