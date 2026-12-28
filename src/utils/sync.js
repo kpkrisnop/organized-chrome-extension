@@ -197,6 +197,7 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
   }
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const todo = diff(pass ? (await loadLists(boardId)) ?? [] : merged.lists, base.rows, columnsOf(base))
+    const renumbered = JSON.stringify(todo.colls) !== JSON.stringify(base.colls)
     base.colls = todo.colls
     todo.create = todo.create.filter((t) => !failed.has(t.id))
     // Perhaps an Import during this sync: merge again, so that the same links keep their rows.
@@ -227,7 +228,14 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
         base.trashed = Object.fromEntries([...Object.entries(base.trashed), [t.id, t.page]].slice(-KEEP_TRASHED))
       } })),
     ].filter((job) => !failed.has(job.id))
-    if (!jobs.length) break
+    if (!jobs.length) {
+      // An empty collection has no rows to send, but its new place counts in the next merge.
+      if (renumbered) {
+        await checkConnected()
+        await saveBase(boardId, base)
+      }
+      break
+    }
     // Noted before they are sent: when the page closes before the answer is stored, the next sync knows them again.
     base.pending = Object.fromEntries(todo.create.map((t) => [t.id, t.row]))
     base.pendingAt = Date.now()

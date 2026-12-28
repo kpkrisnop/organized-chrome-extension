@@ -161,6 +161,38 @@ const tests = {
     assert.equal(await titles(), 'Two Between Three One No number')
     assert.ok(t.more('M').place > t.more('X0').place)
   },
+  async 'moving an empty collection here does not take back a move made on another computer'() {
+    for (const syncsBetween of [true, false]) {
+      const t = await setup(three())
+      await sync()
+      await t.second(async () => {
+        await sync()
+        await edit(addList({ id: 'e', title: 'Empty', cards: [] }))
+        await sync()
+        await edit(moveListToEdge('e', 'top'))
+        if (syncsBetween) await sync()
+      })
+      await edit(moveList('l0', 'l1'))
+      await sync()
+      await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'Two One Three') })
+      await sync(); await t.ok()
+      assert.equal(await titles(), 'Two One Three')
+    }
+  },
+  async 'an import restores the website details in the file, and Notion fills in the others'() {
+    const t = await setup()
+    await edit(editCard('a', { site: SITE, added: '2026-05-06T07:08:00.000Z' }))
+    await sync()
+    const file = structuredClone(await loadLists('main'))
+    const { image: _, ...rest } = SITE
+    await edit(editCard('a', { site: { ...SITE, name: 'Later' } }))
+    await sync()
+    file[0].cards[0] = { ...file[0].cards[0], id: 'new', site: rest }
+    await edit(() => file)
+    await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards[0].site, SITE)
+    assert.deepEqual([t.more('A').site, t.more('A').image, t.more('A').added], ['Sample', SITE.image, '2026-05-06T07:08:00.000Z'])
+  },
   async 'the order of the options in Notion can be taken over'() {
     const t = await setup(three())
     await sync()

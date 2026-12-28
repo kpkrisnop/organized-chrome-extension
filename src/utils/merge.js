@@ -129,7 +129,12 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
   }
   for (const [id, b] of Object.entries(old)) {
     if (where.has(id) || !byPage.has(b.page)) continue
-    offer(b, false, () => { delete old[id]; return withoutDetails(b) })
+    // An imported card: the details in the file are restored, and Notion fills in those the file lacks.
+    offer(b, false, (card) => {
+      delete old[id]
+      const inFile = { ...detailsOfCard(card), added: card.added }
+      return Object.fromEntries(Object.entries(b).filter(([f]) => !DETAILS.includes(f) || inFile[f]))
+    })
   }
   // The same link can be there twice: first those with the same name and note, then the rest.
   for (const exact of [true, false]) {
@@ -276,8 +281,12 @@ function orderCollections(lists, base, rows, colls, made) {
     if (number !== colls[key] || made.has(key)) moved.set(l, number)
   }
   const result = lists.filter((l) => !moved.has(l))
+  // A collection that was moved here has an old number until the move is sent. For the comparison it gets one that fits its place.
+  const fitting = assignOrders(result.map((l) => numbers[collKey(l.title)] ?? null), result.map((l) => l.cards.length || 0.5))
+  const shown = new Map(result.map((l, i) => [l, numbers[collKey(l.title)] === undefined ? undefined : fitting[i]]))
   for (const [l, number] of [...moved].sort((a, b) => a[1] - b[1])) {
-    const numberOf = (x) => numbers[collKey(x.title)]
+    const numberOf = (x) => shown.get(x)
+    shown.set(l, number)
     const next = result.findIndex((x) => numberOf(x) > number)
     result.splice(next < 0 ? result.findLastIndex((x) => numberOf(x) !== undefined) + 1 : next, 0, l)
   }

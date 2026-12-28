@@ -31,7 +31,8 @@ check('website details: an author who is a name, and a day', () => {
   assert.deepEqual(cleanSite({ author: ' Ann ', published: '2024-03-05T23:30:00-08:00' }), { author: 'Ann', published: '2024-03-05' })
   assert.deepEqual(cleanSite({ published: 'March 5, 2024' }), { published: '2024-03-05' })
   assert.deepEqual(cleanSite({ published: '2024-03-05T08:00:00Z' }), { published: '2024-03-05' })
-  for (const published of ['yesterday', '5', '2024-99-99', '', null, {}]) assert.equal(cleanSite({ published }), undefined)
+  assert.equal(cleanSite({ description: 'x'.repeat(498) + ' 😀' }).description, 'x'.repeat(498))
+  for (const published of ['2024-02-31', '2023-02-29T10:00:00Z', 'yesterday', '5', '2024-99-99', '', null, {}]) assert.equal(cleanSite({ published }), undefined)
   assert.equal(cleanSite({ author: 'https://example.com/ann' }), undefined)
 })
 
