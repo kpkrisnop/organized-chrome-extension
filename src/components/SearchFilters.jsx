@@ -35,8 +35,7 @@ export default function SearchFilters({ filters, isRegex, boards, sites, onChang
       {(isFiltering(filters) || isRegex) && (
         <button className="filters-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(NO_FILTERS); onRegex(false); onDone() }}>Clear</button>
       )}
-      <span className="filters-break" />
-      <div className={look(from || to)}>
+      <div className={`${look(from || to)} filter--days`}>
         <label>Added from <input type="date" className={from && 'filter-day'} value={from} max={to || undefined} onChange={(e) => onChange({ from: e.target.value })} /></label>
         <label>to <input type="date" className={to && 'filter-day'} aria-label="Added to" value={to} min={from || undefined} onChange={(e) => onChange({ to: e.target.value })} /></label>
       </div>
