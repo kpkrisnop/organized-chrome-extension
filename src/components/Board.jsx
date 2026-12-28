@@ -5,7 +5,7 @@ import List from './List'
 import { isByDate } from '../utils/sort'
 
 /** sorting: { id, top } of the collection that is dragged, and all of them are one line. newListId: its name is being typed. */
-export default function Board({ lists, collapsed, settings, sort, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, onCardStar, cardMenu }) {
+export default function Board({ lists, collapsed, settings, sort, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, onCardStar, cardMenu, selected, onSelect }) {
   const ref = useRef(null)
   const isSorting = Boolean(sorting)
 
@@ -23,7 +23,7 @@ export default function Board({ lists, collapsed, settings, sort, sorting, newLi
   }, [sorting])
 
   return (
-    <div ref={ref} className={`board${isSorting ? ' board--sorting' : ''}`} data-layout={settings.layout} data-size={settings.size}>
+    <div ref={ref} className={`board${isSorting ? ' board--sorting' : ''}${selected.length ? ' board--selecting' : ''}`} data-layout={settings.layout} data-size={settings.size}>
       <SortableContext items={lists.map((l) => l.id)} strategy={verticalListSortingStrategy}>
         {lists.map((list, i) => (
           <List
@@ -46,6 +46,8 @@ export default function Board({ lists, collapsed, settings, sort, sorting, newLi
             onCardOpen={onCardOpen}
             onCardStar={onCardStar}
             cardMenu={cardMenu}
+            selected={selected}
+            onSelect={onSelect}
           />
         ))}
       </SortableContext>

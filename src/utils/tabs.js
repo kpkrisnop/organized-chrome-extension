@@ -46,10 +46,10 @@ const GROUPS = { permissions: ['tabGroups'] }
 export const askToNameGroups = async () => chrome.permissions.request(GROUPS)
 
 /**
- * Opens links behind this page, together in one group. Returns how many did not open.
+ * Opens links behind this page, together in one group, or loose without a title. Returns how many did not open.
  * Without the permission, or without a colour, the group is what Chrome makes of it.
  */
-export async function openGroup(urls, { title, color, canName }) {
+export async function openGroup(urls, { title, color, canName } = {}) {
   const tabIds = []
   for (const url of urls) { // one after the other, so they stay in order
     if (!URL.canParse(url)) continue // Chrome would look for it inside this extension
@@ -57,7 +57,7 @@ export async function openGroup(urls, { title, color, canName }) {
       tabIds.push((await chrome.tabs.create({ url, active: false })).id)
     } catch { /* not a link Chrome can open */ }
   }
-  if (tabIds.length) {
+  if (tabIds.length && title !== undefined) {
     const groupId = await chrome.tabs.group({ tabIds })
     if (canName) await chrome.tabGroups.update(groupId, { title, color: color ?? 'grey' }) // our colours are names Chrome knows too
   }
