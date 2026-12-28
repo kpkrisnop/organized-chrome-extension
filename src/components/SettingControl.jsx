@@ -5,6 +5,7 @@ const PICTURES = {
   compact: grid(9, 3, 30, 10, 34, 15),
   cards: grid(4, 2, 47, 19, 51, 23),
   list: grid(5, 1, 98, 5, 0, 9),
+  gallery: grid(3, 3, 30, 27, 34, 0).flatMap(([x, y, width, height]) => [[x, y, width, height], [x, y + height + 4, width, 5]]),
   icons: grid(10, 5, 14, 14, 20, 22),
 }
 

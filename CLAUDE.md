@@ -113,7 +113,7 @@ One `DndContext` in `App.jsx` handles three drag types, discriminated by `active
 
 ### Website details
 
-Pictures (`card.site.image`) load from the websites themselves: only `https:`, lazily, without a referrer, and only in the Cards layout with **Show pictures** on. Everything from a website is untrusted: show it as text, never as HTML.
+Pictures (`card.site.image`) load from the websites themselves: only `https:`, lazily, without a referrer, and only in the Cards and Gallery layouts with **Show pictures** on. Everything from a website is untrusted: show it as text, never as HTML.
 
 ## Key Design Decisions
 
