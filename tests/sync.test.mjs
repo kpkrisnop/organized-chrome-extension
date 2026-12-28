@@ -5,7 +5,7 @@ import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/mer
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
 import { deleteBoard, loadBase, loadBoards, loadCollapsed, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateCollapsed, updateLists } from '../src/utils/storage'
-import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, restoreCard, starCard } from '../src/utils/boardEdits'
+import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, placesOf, removeCards, restoreCard, restoreCards, starCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
 let disk = {}
@@ -964,6 +964,29 @@ const tests = {
     assert.equal(t.notion.rows().length, 5)
     assert.equal(plain(cellsOf(t.notion.show(t.row('A'))).Own), 'mine')
     assert.deepEqual(await loadLists('main'), board())
+  },
+  async 'undo of a large deletion brings all the same rows back'() {
+    const many = Array.from({ length: 130 }, (_, i) => card('m' + i, 'M' + i))
+    const t = await setup([{ id: 'l1', title: 'Work', cards: many }])
+    await sync()
+    const pages = () => t.notion.rows().map((r) => r.id).sort()
+    const before = pages()
+    const ids = many.slice(0, 60).map((c) => c.id)
+    const places = placesOf(await loadLists('main'), ids)
+    await edit(removeCards(ids))
+    await sync(); await t.ok()
+    assert.equal(pages().length, 70)
+    await edit(restoreCards(places))
+    await sync(); await t.ok()
+    assert.deepEqual(pages(), before)
+  },
+  async 'a day without a time in Added is that day here'() {
+    const t = await setup()
+    await sync()
+    t.notion.edit(t.row('A').id, { Added: { date: { start: '2026-03-05' } } })
+    await sync(); await t.ok()
+    const { added } = (await loadLists('main'))[0].cards[0]
+    assert.equal(new Date(added).getTime(), new Date(2026, 2, 5).getTime())
   },
   async 'delete and undo while the query still shows old rows: one link, and it comes to rest'() {
     const t = await setup()

@@ -580,10 +580,9 @@ export default function App() {
   function handleSelectedMove(toListId) {
     const { title, cards } = lists.find((l) => l.id === toListId)
     const ids = selected.filter((id) => !cards.some((c) => c.id === id))
-    if (!ids.length) return setUndoAction({ message: `Already in "${title}"` })
     commit(moveCards(ids, toListId))
     setPicked([])
-    setUndoAction({ message: `Moved ${someLinks(ids.length)} to "${title}"`, undo: moveCardsBack(placesOf(lists, ids)) })
+    setUndoAction({ message: `Moved ${someLinks(ids.length)} to "${title}"`, undo: moveCardsBack(placesOf(lists, ids), toListId) })
   }
 
   function handleSelectedDelete() {
@@ -866,7 +865,8 @@ export default function App() {
     {selected.length > 0 && (
       <SelectionBar
         count={selected.length}
-        lists={lists}
+        hidden={lists.filter((l) => collapsed.includes(l.id)).flatMap((l) => l.cards).filter((c) => selected.includes(c.id)).length}
+        lists={lists.filter((l) => !selected.every((id) => l.cards.some((c) => c.id === id)))}
         onMove={handleSelectedMove}
         onOpen={handleSelectedOpen}
         onDelete={handleSelectedDelete}

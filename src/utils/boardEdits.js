@@ -97,9 +97,9 @@ const putAt = (lists, { list, before }, card) => {
 export const restoreCards = (places) => (lists) =>
   places.reduce((now, place) => (hasCard(now, place.card.id) ? now : putAt(now, place, place.card)), lists)
 
-/** Undo of moveCards. The links go back as they are now, and one that was deleted meanwhile stays deleted. */
-export const moveCardsBack = (places) => (lists) => {
-  const now = new Map(lists.flatMap((l) => l.cards).map((c) => [c.id, c]))
+/** Undo of moveCards. The links go back as they are now. One that was deleted or moved on meanwhile is left alone. */
+export const moveCardsBack = (places, toListId) => (lists) => {
+  const now = new Map(lists.find((l) => l.id === toListId)?.cards.map((c) => [c.id, c]))
   const left = places.filter((p) => now.has(p.card.id))
   return left.reduce((all, place) => putAt(all, place, now.get(place.card.id)), removeCards(left.map((p) => p.card.id))(lists))
 }
