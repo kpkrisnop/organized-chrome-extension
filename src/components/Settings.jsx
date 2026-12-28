@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isMac } from '../utils/helpers'
+import { LAYOUTS, nameOf, SIZES } from '../utils/settings'
 import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage'
 import BoardsPane from './BoardsPane'
 import DuplicatesPane from './DuplicatesPane'
@@ -33,11 +34,11 @@ const ENTRIES = [
   },
   {
     topic: 'look', name: 'Card layout', about: 'How the links in a collection are shown', setting: 'layout', hasPictures: true,
-    options: [['compact', 'Compact'], ['cards', 'Cards'], ['list', 'List'], ['icons', 'Icons']],
+    options: LAYOUTS.map((name) => [name, nameOf(name)]),
   },
   {
     topic: 'look', name: 'Card size', about: 'Width and text size of every card', setting: 'size',
-    options: [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']],
+    options: SIZES.map((name) => [name, nameOf(name)]),
   },
   { topic: 'look', name: 'Show notes', about: 'In Cards and List: your note, or what the website says about itself', setting: 'showNotes' },
   { topic: 'look', name: 'Show pictures', about: 'In Cards. They come from the websites, which can see that a picture was loaded', setting: 'showPictures' },
