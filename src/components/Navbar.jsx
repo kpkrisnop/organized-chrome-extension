@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import Menu from './Menu'
 import { isMac } from '../utils/helpers'
+import { SORTS } from '../utils/sort'
 
 function syncHint({ connection, status, progress }) {
   if (!connection) return 'Only on this computer. To sync with Notion, connect this board in Settings > Boards'
@@ -19,13 +20,16 @@ const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'system' }
 
 export default function Navbar({
   theme, onTheme, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
-  onSearch, onNewLink, onNewList, onSaveWindow,
+  sort, onSort, onSearch, onNewLink, onNewList, onSaveWindow,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
   const board = boards.find((b) => b.id === boardId)
   const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]
   const themeHint = `Theme: ${theme}${theme === 'system' ? ' (follows this computer)' : ''}. Click for ${nextTheme}`
+
+  const sortItems = (part) => Object.entries(SORTS).map(([how, label]) => ({ label, checked: sort[part] === how, onSelect: () => onSort(part, how) }))
+  const sortName = sort.lists !== 'manual' ? SORTS[sort.lists] : sort.cards !== 'manual' ? `Links: ${SORTS[sort.cards]}` : ''
 
   // The sync icon always finishes its turn, so it never jumps back when a sync ends halfway.
   const [isTurning, setIsTurning] = useState(false)
@@ -62,6 +66,12 @@ export default function Navbar({
             null,
             { label: 'Save window as collection', icon: 'window', onSelect: onSaveWindow },
           ]}
+        />
+        <Menu
+          className={`sort-btn${sortName ? ' sort-btn--on' : ''}`}
+          title={sortName ? `Sorted: ${sortName}. Your manual order is kept` : 'Sort collections and links'}
+          label={<><Icon name="sort" />{sortName}</>}
+          items={[{ heading: 'Collections' }, ...sortItems('lists'), null, { heading: 'Links in each collection' }, ...sortItems('cards')]}
         />
         <button
           className={`icon-btn${progress || isTurning ? ' icon-btn--busy' : ''}`}

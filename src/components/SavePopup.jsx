@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { addCard, addList, addSite, moveCard, removeCard, removeList, renameList } from '../utils/boardEdits'
-import { generateId, isSamePage, listOfTabs, makeCard, usesHttp } from '../utils/helpers'
+import { generateId, isSamePage, keepAdded, listOfTabs, makeCard, usesHttp } from '../utils/helpers'
 import { siteOfTab } from '../utils/site'
 import { loadActiveBoard, loadBoards, loadConnection, loadLists, loadSettings, loadTheme, updateLists, updateSettings } from '../utils/storage'
 import { tabsOfWindow } from '../utils/tabs'
@@ -103,7 +103,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
     } else {
       // First there, then away here: when it stops in between, the link is there twice, not gone.
       const stored = (await loadLists(place.boardId))?.flatMap((l) => l.cards).find((c) => c.id === card.id) ?? card
-      const moved = { ...stored, id: generateId() } // an id belongs to one board, and to one row in its database
+      const moved = { ...stored, ...keepAdded(stored), id: generateId() } // an id belongs to one board, and to one row in its database
       await updateLists(to.boardId, addTo(to, moved))
       await updateLists(place.boardId, (all) => removeCard(card.id)(all ?? []))
       savedAt.current = { boardId: to.boardId, cardId: moved.id }

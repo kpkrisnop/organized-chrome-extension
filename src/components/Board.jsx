@@ -2,9 +2,10 @@ import { useLayoutEffect, useRef } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import Icon from './Icon'
 import List from './List'
+import { isByDate } from '../utils/sort'
 
 /** sorting: { id, top } of the collection that is dragged, and all of them are one line. newListId: its name is being typed. */
-export default function Board({ lists, collapsed, settings, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, cardMenu }) {
+export default function Board({ lists, collapsed, settings, sort, sorting, newListId, onNewList, onListToggle, onListExpand, onListRename, onListColor, onListOpen, onListMove, onListDelete, onCardAdd, onCardOpen, cardMenu }) {
   const ref = useRef(null)
   const isSorting = Boolean(sorting)
 
@@ -29,10 +30,11 @@ export default function Board({ lists, collapsed, settings, sorting, newListId, 
             key={list.id}
             list={list}
             settings={settings}
+            showsDate={{ list: isByDate(sort.lists), cards: isByDate(sort.cards) }}
             isLine={isSorting}
             isCollapsed={collapsed.includes(list.id)}
             isNew={list.id === newListId}
-            onInsertBefore={i > 0 && !isSorting ? () => onNewList(list.id) : null}
+            onInsertBefore={i > 0 && !isSorting && sort.lists === 'manual' ? () => onNewList(list.id) : null}
             onToggle={onListToggle}
             onExpand={onListExpand}
             onRename={onListRename}

@@ -1,4 +1,5 @@
 import { withDefaults } from './settings'
+import { withSort } from './sort'
 
 const LISTS_KEY = 'organized_lists'
 export const THEME_KEY = 'organized_theme'
@@ -102,7 +103,12 @@ export const saveActiveBoard = (boardId) => store({ [ACTIVE_KEY]: boardId })
 export const loadCollapsed = async (boardId) => (await read(viewKey(boardId)))?.collapsed ?? []
 export const updateCollapsed = (boardId, change) =>
   navigator.locks.request(`organized-view:${boardId}`, async () =>
-    store({ [viewKey(boardId)]: { collapsed: change(await loadCollapsed(boardId)) } }))
+    store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), collapsed: change(await loadCollapsed(boardId)) } }))
+/** { lists, cards }: how the collections and the links are sorted, see sort.js. */
+export const loadSort = async (boardId) => withSort((await read(viewKey(boardId)))?.sort)
+export const updateSort = (boardId, changes) =>
+  navigator.locks.request(`organized-view:${boardId}`, async () =>
+    store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), sort: { ...(await loadSort(boardId)), ...changes } } }))
 
 /* ── Notion ── */
 

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { getFaviconUrl, getHost } from '../utils/helpers'
+import { addedAt, getFaviconUrl, getHost, showDay } from '../utils/helpers'
 import Icon from './Icon'
 import Menu, { MenuList } from './Menu'
 import { SitePicture } from './SitePreview'
 
 /** show: { note, picture }: what this layout has room for. menu: the items of the ⋯ menu, also with a right-click. */
-export default function Card({ card, listId, show, menu, onOpen }) {
+export default function Card({ card, listId, show, showsDate, menu, onOpen }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', card, listId },
@@ -58,7 +58,7 @@ export default function Card({ card, listId, show, menu, onOpen }) {
           {name}
         </a>
         {show.note && about && <span className="card-note">{about}</span>}
-        <span className="card-host">{getHost(card.url)}</span>
+        <span className="card-host">{showsDate && addedAt(card) ? `Added ${showDay(addedAt(card))}` : getHost(card.url)}</span>
       </div>
       {show.picture && <SitePicture src={card.site?.image} className="card-picture" />}
       <Menu className="card-action" title="Link menu" label={<Icon name="dots" size={14} />} items={menu} />
