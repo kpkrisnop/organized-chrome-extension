@@ -6,8 +6,8 @@
  * closed) goes on with the next one: unsent changes are simply what differs
  * from the base. See docs/adr/0002-notion-sync.md.
  */
-import { diff, merge, usableUrl } from './merge'
-import { NotionError, createRow, explain, readRow, readRows, readSource, restoreRow, trashRow, updateRow } from './notion'
+import { DETAILS, diff, merge, usableUrl } from './merge'
+import { NotionError, addColumns, createRow, explain, readRow, readRows, readSource, restoreRow, trashRow, updateRow } from './notion'
 import { loadBase, loadConnection, loadKeys, loadLists, loadStatus, saveBase, saveStatus, updateLists } from './storage'
 
 const FRESH_MS = 60_000
@@ -26,12 +26,18 @@ class AskRemove extends Error {
   }
 }
 
+/** What diff needs to know about the columns of the database, as the base remembers it. */
+const columnsOf = (base) => ({
+  columns: DETAILS.filter((f) => base.columns?.[f]),
+  colls: base.columns?.collOrder ? base.colls ?? {} : null,
+})
+
 const count = (d) => d.create.length + d.update.length + d.trash.length
 
 async function pendingChanges(boardId, connection) {
   const base = await loadBase(boardId)
   if (base?.conn !== connection.conn) return true
-  return count(diff((await loadLists(boardId)) ?? [], base.rows)) > 0
+  return count(diff((await loadLists(boardId)) ?? [], base.rows, columnsOf(base))) > 0
 }
 
 /**
@@ -81,7 +87,12 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     const wait = LAG_MS - (Date.now() - (stored.pendingAt ?? 0))
     if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, LAG_MS)))
   }
-  const source = await readSource(token, dataSourceId)
+  let source = await readSource(token, dataSourceId)
+  if (Object.keys(source.lacks).length) {
+    await checkConnected()
+    await addColumns(token, dataSourceId, source.lacks)
+    source = await readSource(token, dataSourceId)
+  }
   let rows = await readRows(token, dataSourceId, source.title)
   // A query can lag behind. What was read page by page is newer, and a row we trashed does not come back by a late answer.
   const trashed = new Set(stored?.conn === conn ? Object.values(stored.trashed ?? {}) : [])
@@ -117,6 +128,10 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     known = Object.fromEntries(Object.entries(known).map(([id, b]) => [id, empty.has(b.page) ? { ...b, desc: '' } : b]))
   }
 
+  // The same for the columns with website details.
+  const remade = DETAILS.filter((f) => stored?.columns?.[f] && stored.columns[f] !== source.columns[f])
+  if (remade.length) known = Object.fromEntries(Object.entries(known).map(([id, b]) => [id, Object.fromEntries(Object.entries(b).filter(([f]) => !remade.includes(f)))]))
+
   const gonePages = new Set(gone.map((b) => b.page))
   const wasTrashed = { ...(stored?.conn === conn && stored.trashed) }
 
@@ -128,7 +143,8 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     const back = Object.entries(wasTrashed)
       .map(([id, page]) => [id, rows.find((r) => r.page === page)])
       .filter(([id, r]) => r && ids.has(id))
-    const join = (base) => merge(lists ?? [], base, rows, source.options, stored?.conn === conn ? (lists && stored.pending) ?? {} : null)
+    const join = (base) => merge(lists ?? [], base, rows, source.options, stored?.conn === conn ? (lists && stored.pending) ?? {} : null,
+      source.columns.collOrder ? (lists && stored?.conn === conn && stored.colls) || {} : null)
     const all = { ...Object.fromEntries(back), ...known }
     let m = join(all)
     // Forgotten, so they are sent as new. Not those that another computer made again: they have a row already.
@@ -140,7 +156,7 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     const left = new Set(m.lists.flatMap((l) => l.cards.map((c) => c.id)))
     const removed = [...ids].filter((id) => !left.has(id)).length
     if (removed > 10 && removed > ids.size / 2 && removed > may.mayRemove) throw new AskRemove(removed)
-    return { lists: m.lists, base: { conn, rows: m.rows, descColumn: source.descColumn, trashed: stillTrashed, asked: stored?.conn === conn && !!stored.asked } }
+    return { lists: m.lists, base: { conn, rows: m.rows, descColumn: source.descColumn, columns: source.columns, colls: m.colls, trashed: stillTrashed, asked: stored?.conn === conn && !!stored.asked } }
   })
   const base = merged.base
   const before = firstCount ?? Object.keys(base.rows).length // rows made below do not count: they would hide a mass deletion
@@ -154,7 +170,7 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
   // Looked at just before it is written: what was typed in Notion since we read it is merged first, not overwritten.
   const asRead = async (t) => {
     const row = await readRow(token, t.page, dataSourceId, source.title)
-    const same = row && ['name', 'url', 'desc', 'coll', 'order'].every((f) => row[f] === base.rows[t.id][f])
+    const same = row && ['name', 'url', 'desc', 'coll', 'order', 'collOrder', ...DETAILS].every((f) => row[f] === base.rows[t.id][f])
     if (!same) {
       changed = true
       fresh.set(t.page, row)
@@ -180,7 +196,8 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
     return createRow(token, dataSourceId, source.title, t.row)
   }
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const todo = diff(pass ? (await loadLists(boardId)) ?? [] : merged.lists, base.rows)
+    const todo = diff(pass ? (await loadLists(boardId)) ?? [] : merged.lists, base.rows, columnsOf(base))
+    base.colls = todo.colls
     todo.create = todo.create.filter((t) => !failed.has(t.id))
     // Perhaps an Import during this sync: merge again, so that the same links keep their rows.
     if (pass && todo.create.length && todo.trash.length) return run(boardId, connection, may, onProgress, again, fresh, before)

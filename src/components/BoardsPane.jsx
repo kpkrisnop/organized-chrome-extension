@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateId, parseTabonizeFile } from '../utils/helpers'
-import { MAIN, loadBoards, loadConnection, loadLists, saveConnection } from '../utils/storage'
-import { adoptDatabase, createDatabase, findTargets } from '../utils/notion'
+import { orderByNames } from '../utils/boardEdits'
+import { MAIN, loadBoards, loadConnection, loadLists, saveConnection, updateLists } from '../utils/storage'
+import { adoptDatabase, createDatabase, findTargets, readSource } from '../utils/notion'
 import { collectionName } from '../utils/merge'
 import { previewConnection } from '../utils/sync'
 import { Fold, NameField, useAction } from './settingsParts'
@@ -120,6 +121,13 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
     await onSync(board.id, { force: true })
   })
 
+  const takeOrder = () => act(async () => {
+    if (!confirm(`Put the collections of "${board.name}" in the order they have in Notion?\n\nThat is the order of the options in the Collection column. It replaces the order here and on your other computers.`)) return
+    const { options } = await readSource(keys.find((k) => k.id === connection.keyId)?.token, connection.dataSourceId)
+    await updateLists(board.id, (lists) => orderByNames(options)(lists ?? []))
+    await onSync(board.id)
+  })
+
   const disconnect = () => act(async () => {
     if (confirm(`Stop syncing with "${connection.name}"?\n\nThe links stay here and in Notion. Changes are no longer sent either way.`)) {
       await saveConnection(board.id, null)
@@ -228,6 +236,9 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
         </button>
         {connection && !status.ask && !status.askRemove && (
           <button className="btn" disabled={busy || !!progress} onClick={() => answer()}>Sync now</button>
+        )}
+        {connection && !status.ask && !status.askRemove && (
+          <button className="btn" disabled={busy || !!progress} title="Puts the collections in the order of the options of the Collection column" onClick={takeOrder}>Use the order in Notion</button>
         )}
         <button className="btn" disabled={busy || list.busy || !key} onClick={look}>Look again</button>
         {connection && <button className="btn" disabled={busy} onClick={disconnect}>Disconnect</button>}

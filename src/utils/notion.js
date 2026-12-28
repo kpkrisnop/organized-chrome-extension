@@ -9,7 +9,19 @@ const TRIES = 4
 const MAX_WAIT_MS = 60_000 // a longer wait is left to a later sync: this one holds the lock of the board
 
 const TITLE_COLUMN = 'Name'
-const COLUMNS = { URL: 'url', Collection: 'select', Description: 'rich_text', Order: 'number' }
+/** Without these there is no sync. */
+const COLUMNS = { URL: 'url', Collection: 'select', Description: 'rich_text', 'Link Order': 'number' }
+/** Since 2.1.0: { field of a row: [column, type] }. A column with this name but another type is the user's own, and is left alone. */
+const MORE = {
+  collOrder: ['Collection Order', 'number'],
+  image: ['Image', 'url'],
+  site: ['Site', 'rich_text'],
+  siteDesc: ['Site Description', 'rich_text'],
+  author: ['Author', 'rich_text'],
+  published: ['Published', 'date'],
+  added: ['Added', 'date'],
+}
+const ALL_COLUMNS = { ...COLUMNS, ...Object.fromEntries(Object.values(MORE)) }
 
 export class NotionError extends Error {
   constructor(status, code, message) {
@@ -110,21 +122,26 @@ export async function createDatabase(token, pageId, name, collections) {
     initial_data_source: {
       properties: {
         [TITLE_COLUMN]: { title: {} },
-        ...Object.fromEntries(Object.entries(COLUMNS).map(([c, type]) => [c, definition(type, collections)])),
+        ...Object.fromEntries(Object.entries(ALL_COLUMNS).map(([c, type]) => [c, definition(type, collections)])),
       },
     },
   })
   return { dataSourceId: db.data_sources[0].id, databaseId: db.id, name }
 }
 
+/** Up to 2.0.0 Link Order was called Order. Renamed, it keeps its numbers. */
+const oldOrder = (properties) => !properties['Link Order'] && properties.Order?.type === 'number' && { [properties.Order.id]: { name: 'Link Order' } }
+
 /** Uses a database that exists: adds the columns it lacks, refuses a column of another type. */
 export async function adoptDatabase(token, dataSourceId, collections) {
   const ds = await request(token, 'GET', `/data_sources/${dataSourceId}`)
-  const add = {}
-  for (const [column, type] of Object.entries(COLUMNS)) {
+  const renamed = oldOrder(ds.properties)
+  const add = { ...renamed }
+  for (const [column, type] of Object.entries(ALL_COLUMNS)) {
     const has = ds.properties[column]
+    if (!has && column === 'Link Order' && renamed) continue
     if (!has) add[column] = definition(type, collections)
-    else if (has.type !== type) throw new Error(`The column "${column}" of this database is of type ${has.type}, but Tabonize needs ${type}. Rename it or choose another database.`)
+    else if (column in COLUMNS && has.type !== type) throw new Error(`The column "${column}" of this database is of type ${has.type}, but Tabonize needs ${type}. Rename it or choose another database.`)
   }
   if (Object.keys(add).length) await request(token, 'PATCH', `/data_sources/${dataSourceId}`, { properties: add })
   return { dataSourceId, databaseId: ds.parent?.database_id ?? '', name: plain(ds.title) || '(untitled)' }
@@ -132,31 +149,53 @@ export async function adoptDatabase(token, dataSourceId, collections) {
 
 /* ── Rows ── */
 
-/** Everything the sync needs to know about the database. Throws when it cannot be used now. */
+/** Everything the sync needs to know about the database. Throws when it cannot be used now. lacks: the columns to add, for addColumns. */
 export async function readSource(token, dataSourceId) {
   const ds = await request(token, 'GET', `/data_sources/${dataSourceId}`)
   const db = ds.parent?.database_id && await request(token, 'GET', `/databases/${ds.parent.database_id}`)
   if (ds.in_trash || db?.in_trash) throw new Error('The Notion database is in the trash. Restore it there, or disconnect this board. Nothing was removed here.')
+  const renamed = oldOrder(ds.properties)
   for (const [column, type] of Object.entries(COLUMNS)) {
+    if (column === 'Link Order' && renamed) continue
     if (ds.properties[column]?.type !== type) throw new Error(`The Notion column "${column}" was renamed, deleted or changed. Change it back to type ${type}. Nothing was removed here.`)
   }
   return {
     name: plain(ds.title) || '(untitled)',
     descColumn: ds.properties.Description.id,
+    columns: Object.fromEntries(Object.entries(MORE).filter(([, [column, type]]) => ds.properties[column]?.type === type).map(([field, [column]]) => [field, ds.properties[column].id])),
+    lacks: { ...renamed, ...Object.fromEntries(Object.values(MORE).filter(([column]) => !ds.properties[column]).map(([column, type]) => [column, { [type]: {} }])) },
     title: Object.keys(ds.properties).find((p) => ds.properties[p].type === 'title'),
     options: (ds.properties.Collection.select?.options ?? []).map((o) => o.name),
   }
 }
 
+/** For a database that was connected before 2.1.0, or lost one of the columns. */
+export const addColumns = (token, dataSourceId, lacks) => request(token, 'PATCH', `/data_sources/${dataSourceId}`, { properties: lacks })
+
+const minute = (date) => { const time = Date.parse(date); return time ? new Date(Math.floor(time / 60_000) * 60_000).toISOString() : '' }
+const READ = {
+  number: (cell) => cell.number ?? null,
+  url: (cell) => cell.url ?? '',
+  rich_text: (cell) => plain(cell.rich_text),
+}
+
 function readPage(page, titleColumn) {
   const p = page.properties
+  const more = {}
+  for (const [field, [column, type]] of Object.entries(MORE)) {
+    if (p[column]?.type !== type) continue
+    const start = p[column].date?.start ?? ''
+    more[field] = field === 'added' ? minute(start) : field === 'published' ? start.slice(0, 10) : READ[type](p[column])
+  }
   return {
     page: page.id,
     name: plain(p[titleColumn]?.title),
     url: p.URL?.url ?? '',
     desc: plain(p.Description?.rich_text),
     coll: p.Collection?.select?.name ?? '',
-    order: p.Order?.number ?? null,
+    order: p['Link Order']?.number ?? null,
+    created: page.created_time,
+    ...more,
   }
 }
 
@@ -201,7 +240,12 @@ function cells(row, titleColumn) {
   if ('url' in row) out.URL = { url: row.url || null }
   if ('desc' in row) out.Description = { rich_text: texts(row.desc) }
   if ('coll' in row) out.Collection = { select: { name: row.coll } }
-  if ('order' in row) out.Order = { number: row.order }
+  if ('order' in row) out['Link Order'] = { number: row.order }
+  for (const [field, [column, type]] of Object.entries(MORE)) {
+    if (!(field in row)) continue
+    const value = row[field]
+    out[column] = { [type]: type === 'rich_text' ? texts(value) : type === 'date' ? (value ? { start: value } : null) : type === 'url' ? value || null : value }
+  }
   return out
 }
 

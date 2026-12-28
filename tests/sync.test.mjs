@@ -5,7 +5,7 @@ import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/mer
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
 import { deleteBoard, loadBase, loadBoards, loadCollapsed, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateCollapsed, updateLists } from '../src/utils/storage'
-import { addCard, addList, colorList, editCard, moveCard, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
+import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
 let disk = {}
@@ -44,7 +44,8 @@ async function setup(lists = board()) {
   if (lists.length) await updateLists('main', () => lists)
   await saveConnection('main', { conn: 'one', keyId: 'k', ...db })
   const row = (title) => notion.rows().find((p) => plain(cellsOf(notion.show(p)).Name) === title)
-  const values = (title) => { const p = cellsOf(notion.show(row(title))); return { url: p.URL.url, coll: p.Collection.select?.name, desc: plain(p.Description), order: p.Order.number } }
+  const values = (title) => { const p = cellsOf(notion.show(row(title))); return { url: p.URL.url, coll: p.Collection.select?.name, desc: plain(p.Description), order: p['Link Order'].number } }
+  const more = (title) => { const p = cellsOf(notion.show(row(title))); return { image: p.Image.url, site: plain(p.Site), desc: plain(p['Site Description']), author: plain(p.Author), published: p.Published.date?.start, added: p.Added.date?.start, place: p['Collection Order'].number } }
   const second = async (work) => { // another computer with the same database
     const first = disk
     disk = second.disk ?? {}
@@ -55,9 +56,238 @@ async function setup(lists = board()) {
   }
   const ok = async () => assert.equal((await loadStatus('main')).error, undefined)
   const writes = () => notion.calls.filter((c) => c.method === 'PATCH' || (c.method === 'POST' && c.path === '/pages')).length
-  return { notion, db, row, values, second, ok, writes }
+  return { notion, db, row, values, more, second, ok, writes }
 }
+/** A database as 2.0.0 left it: Order, and none of the later columns. What the board remembers is from then too. */
+async function from200(t) {
+  const s = t.notion.sources.get(t.db.dataSourceId)
+  for (const c of ['Collection Order', 'Image', 'Site', 'Site Description', 'Author', 'Published', 'Added']) t.notion.deleteColumn(s, c)
+  t.notion.renameColumn(s, 'Link Order', 'Order')
+  const key = 'organized_notion_base:main'
+  const { columns, colls, ...base } = disk[key]
+  for (const [id, { page, name, url, desc, coll, order }] of Object.entries(base.rows)) base.rows[id] = { page, name, url, desc, coll, order }
+  disk[key] = base
+  return s
+}
+const SITE = { name: 'Sample', description: 'About it', image: 'https://a.com/p.png', author: 'Ann', published: '2024-03-05' }
+const titles = async () => (await loadLists('main')).filter((l) => l.cards.length).map((l) => l.title).join(' ')
+const three = () => ['One', 'Two', 'Three'].map((title, i) => ({ id: 'l' + i, title, cards: [card('x' + i, 'X' + i), card('y' + i, 'Y' + i)] }))
+
 const tests = {
+  async 'a database of 2.0.0: Order is renamed with its numbers, the new columns are added and filled'() {
+    const t = await setup()
+    await edit(editCard('a', { site: SITE, added: '2026-05-06T07:08:09.000Z' }))
+    await sync()
+    await from200(t)
+    const before = await loadLists('main')
+    await sync(); await t.ok()
+    const names = t.notion.sources.get(t.db.dataSourceId).columns.map((c) => c.name)
+    assert.ok(names.includes('Link Order') && !names.includes('Order'))
+    assert.equal(t.values('C').order, 3)
+    assert.deepEqual(t.more('A'), { image: SITE.image, site: 'Sample', desc: 'About it', author: 'Ann', published: '2024-03-05', added: '2026-05-06T07:08:00.000Z', place: 1 })
+    assert.equal(t.more('D').place, 2)
+    assert.deepEqual(await loadLists('main'), before)
+    const n = t.writes()
+    await sync(); await t.ok()
+    assert.equal(t.writes(), n)
+  },
+  async 'after the update, the computer that syncs second takes the order of the first'() {
+    const t = await setup(three())
+    await sync()
+    await t.second(async () => { await sync(); const l = await loadLists('main'); await edit(moveListToEdge(l[2].id, 'top')); await sync(); await from200(t); assert.equal(await titles(), 'Three One Two') })
+    // Only the database is old once; the first computer remembers what 2.0.0 did.
+    const key = 'organized_notion_base:main'
+    delete disk[key].columns; delete disk[key].colls
+    for (const b of Object.values(disk[key].rows)) for (const f of ['collOrder', 'image', 'site', 'siteDesc', 'author', 'published', 'added']) delete b[f]
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'One Two Three')
+    await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'One Two Three') })
+  },
+  async 'moving a collection changes only its rows, and arrives on the other computer'() {
+    const t = await setup(three())
+    await sync()
+    await t.second(async () => { await sync(); assert.equal(await titles(), 'One Two Three') })
+    const n = t.writes()
+    await edit(moveList('l2', 'l1'))
+    await sync(); await t.ok()
+    assert.equal(t.writes(), n + 2)
+    assert.ok(t.more('X0').place < t.more('X2').place && t.more('X2').place < t.more('X1').place)
+    await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'One Three Two') })
+    const m = t.writes()
+    await sync()
+    assert.equal(t.writes(), m)
+  },
+  async 'a move that is cut off halfway is not taken back by the other computer'() {
+    for (const [listId, edge, order] of [['l2', 'top', 'Three One Two'], ['l0', 'bottom', 'Two Three One']]) {
+      for (let cut = 1; cut < 12; cut++) {
+        const lists = three()
+        lists[2].cards = Array.from({ length: 9 }, (_, i) => card('z' + i, 'Z' + i))
+        lists[0].cards = Array.from({ length: 6 }, (_, i) => card('w' + i, 'W' + i))
+        const t = await setup(lists)
+        await sync()
+        await t.second(async () => { await sync() })
+        let n = 0
+        t.notion.before = (m, path) => { if (m === 'PATCH' && path.startsWith('/pages/') && ++n > cut) t.notion.offline = true }
+        await edit(moveListToEdge(listId, edge))
+        await sync()
+        t.notion.before = undefined; t.notion.offline = false
+        await t.second(async () => { await sync(); await t.ok() })
+        await sync(); await t.ok()
+        assert.equal(await titles(), order, 'cut after ' + cut)
+        await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), order, 'cut after ' + cut) })
+      }
+    }
+  },
+  async 'a link moved to another collection in Notion takes its old number along: the collections stay'() {
+    const t = await setup(three())
+    await sync()
+    t.notion.edit(t.row('X0').id, { Collection: cell.select('Three') })
+    t.notion.edit(t.row('Y0').id, { Collection: cell.select('Three') })
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'Two Three')
+    assert.equal(t.more('X0').place, t.more('X2').place)
+  },
+  async 'a collection moved or made in Notion by hand'() {
+    const t = await setup(three())
+    await sync()
+    for (const x of ['X0', 'Y0']) t.notion.edit(t.row(x).id, { 'Collection Order': cell.number(9) })
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('N'), URL: cell.url('https://n.com'), Collection: cell.select('Between'), 'Collection Order': cell.number(2.5) })
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('M'), URL: cell.url('https://m.com'), Collection: cell.select('No number') })
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'Two Between Three One No number')
+    assert.ok(t.more('M').place > 9)
+    for (const p of t.notion.rows()) t.notion.edit(p.id, { 'Collection Order': cell.number(null) })
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'Two Between Three One No number')
+    assert.ok(t.more('M').place > t.more('X0').place)
+  },
+  async 'the order of the options in Notion can be taken over'() {
+    const t = await setup(three())
+    await sync()
+    await edit(orderByNames(['three', 'One', 'Gone']))
+    assert.equal(await titles(), 'Three One Two')
+    await sync(); await t.ok()
+    await t.second(async () => { await sync(); assert.equal(await titles(), 'Three One Two') })
+  },
+  async 'details arrive on the other computer, also when they are changed or emptied in Notion'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync() })
+    await edit(addSite('a', 'https://a.com/', SITE))
+    await sync()
+    const there = async () => (await loadLists('main')).flatMap((l) => l.cards).find((c) => c.customTitle === 'A')
+    await t.second(async () => { await sync(); await t.ok(); assert.deepEqual((await there()).site, SITE) })
+    t.notion.edit(t.row('A').id, { Author: cell.text('Bo'), Image: cell.url(null) })
+    await sync()
+    const { image: _, ...rest } = SITE
+    assert.deepEqual((await there()).site, { ...rest, author: 'Bo' })
+    await t.second(async () => { await sync(); assert.deepEqual((await there()).site, { ...rest, author: 'Bo' }) })
+  },
+  async 'a new address with new details arrives as one, with nothing of the old website'() {
+    const t = await setup()
+    await edit(editCard('a', { site: SITE }))
+    await sync()
+    await t.second(async () => { await sync() })
+    await edit(editCard('a', { url: 'https://b.org/' }), addSite('a', 'https://b.org/', { name: 'Sample', description: 'Other' }))
+    await sync()
+    await t.second(async () => {
+      await sync(); await t.ok()
+      const a = (await loadLists('main')).flatMap((l) => l.cards).find((c) => c.customTitle === 'A')
+      assert.deepEqual([a.url, a.site], ['https://b.org/', { name: 'Sample', description: 'Other' }])
+    })
+    await sync()
+    assert.deepEqual([t.more('A').site, t.more('A').desc, t.more('A').image], ['Sample', 'Other', null])
+  },
+  async 'details on both sides at the first sync: those in Notion stay, empty cells are filled'() {
+    const t = await setup()
+    await edit(editCard('a', { site: { name: 'Here', author: 'Ann' } }))
+    await sync()
+    await t.second(async () => {
+      await updateLists('main', () => { const b = board(); b[0].cards[0].site = { name: 'There', description: 'More' }; return b })
+      await sync(); await t.ok()
+      assert.deepEqual((await loadLists('main'))[0].cards[0].site, { name: 'Here', description: 'More', author: 'Ann' })
+    })
+    assert.deepEqual([t.more('A').site, t.more('A').desc], ['Here', 'More'])
+  },
+  async 'a column of the user with the same name but another type is left alone'() {
+    const t = await setup()
+    await edit(editCard('a', { site: SITE }))
+    await sync()
+    const s = await from200(t)
+    t.notion.setColumns(s, { Author: { multi_select: {} }, 'Collection Order': { rich_text: {} } })
+    t.notion.edit(t.row('A').id, { Author: cell.tags('mine'), 'Collection Order': cell.text('mine') })
+    await sync(); await t.ok()
+    const p = cellsOf(t.notion.show(t.row('A')))
+    assert.deepEqual([p.Author.multi_select[0].name, plain(p['Collection Order']), plain(p.Site)], ['mine', 'mine', 'Sample'])
+    const n = t.writes()
+    await sync(); await t.ok()
+    assert.equal(t.writes(), n)
+  },
+  async 'a details column that was deleted is made again and filled, and empties nothing here'() {
+    const t = await setup()
+    await edit(editCard('a', { site: SITE }))
+    await sync()
+    const s = t.notion.sources.get(t.db.dataSourceId)
+    for (const c of ['Image', 'Author', 'Collection Order']) t.notion.deleteColumn(s, c)
+    await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards[0].site, SITE)
+    assert.deepEqual([t.more('A').image, t.more('A').author, t.more('D').place], [SITE.image, 'Ann', 2])
+  },
+  async 'junk in the new cells: no script, no http picture, and it is not fought over'() {
+    const t = await setup()
+    await sync()
+    t.notion.edit(t.row('A').id, { Image: cell.url('javascript:alert(1)'), 'Site Description': cell.text(' padded  ') })
+    t.notion.edit(t.row('B').id, { Image: cell.url('http://a.com/p.png'), Published: { date: { start: '2024-03-05T10:00:00.000+07:00' } } })
+    await sync(); await t.ok()
+    const [a, b] = (await loadLists('main'))[0].cards
+    assert.deepEqual([a.site, b.site], [{ description: 'padded' }, { published: '2024-03-05' }])
+    const n = t.writes()
+    await sync()
+    assert.equal(t.writes(), n)
+  },
+  async 'a link made in Notion gets the date of its row'() {
+    const t = await setup()
+    await sync()
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('N'), URL: cell.url('https://n.com'), Collection: cell.select('Work') })
+    await sync(); await sync(); await t.ok()
+    const n = (await loadLists('main'))[0].cards.find((c) => c.customTitle === 'N')
+    assert.ok(Math.abs(Date.parse(n.added) - Date.now()) < 120_000)
+    assert.equal(t.more('N').added, n.added)
+  },
+  async 'filling in details does not bring back a link that was deleted elsewhere'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync() })
+    await edit(removeCard('b'))
+    await t.second(async () => { const b = (await loadLists('main')).flatMap((l) => l.cards).find((c) => c.customTitle === 'B'); await edit(addSite(b.id, b.url, SITE)); await sync() })
+    await sync(); await t.ok()
+    assert.equal(t.row('B'), undefined)
+    await t.second(async () => { await sync(); assert.ok(!(await show()).join().includes('B')) })
+  },
+  async 'two computers and Notion move things at random: all end up the same, and it comes to rest'() {
+    let seed = 7
+    const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n }
+    for (let round = 0; round < 25; round++) {
+      const t = await setup(['A', 'B', 'C', 'D', 'E'].map((title, l) => ({ id: 'l' + l, title, cards: Array.from({ length: 1 + random(4) }, (_, i) => card(`${title}${i}`.toLowerCase(), title + i)) })))
+      await sync()
+      await t.second(sync)
+      const step = async () => {
+        const ls = await loadLists('main')
+        const [a, b] = [ls[random(ls.length)], ls[random(ls.length)]]
+        if (random(3)) await edit(moveList(a.id, b.id))
+        else if (a.cards.length > 1) await edit(moveCard(a.cards[0].id, b.id, null))
+        if (random(2)) await sync()
+      }
+      for (let i = 0; i < 4; i++) { await step(); await t.second(step) }
+      for (let i = 0; i < 3; i++) { await sync(); await t.ok(); await t.second(sync) }
+      const n = t.writes()
+      await sync()
+      const here = (await show()).filter((l) => !l.endsWith(': '))
+      await t.second(async () => { await sync(); assert.deepEqual((await show()).filter((l) => !l.endsWith(': ')), here, 'round ' + round) })
+      assert.equal(t.writes(), n, 'round ' + round)
+      assert.equal(t.notion.rows().length, (await loadLists('main')).flatMap((l) => l.cards).length)
+    }
+  },
   async 'first sync sends every link, the second one nothing'() {
     const t = await setup()
     await sync(); await t.ok()
@@ -73,8 +303,8 @@ const tests = {
     await sync()
     const id = (n) => t.row(n).id
     t.notion.edit(id('A'), { Name: cell.title('A2'), Description: cell.text('hello') })
-    t.notion.edit(id('D'), { Collection: cell.select('Work'), Order: cell.number(1.5) })
-    t.notion.edit(id('C'), { Order: cell.number(0) })
+    t.notion.edit(id('D'), { Collection: cell.select('Work'), 'Link Order': cell.number(1.5) })
+    t.notion.edit(id('C'), { 'Link Order': cell.number(0) })
     t.notion.addRow(t.db.dataSourceId, { Name: cell.title('New'), URL: cell.url('new.com'), Collection: cell.select('Fresh') })
     t.notion.addRow(t.db.dataSourceId, { Name: cell.title('half typed') })
     t.notion.addRow(t.db.dataSourceId, { Name: cell.title('bad'), URL: cell.url('javascript:alert(1)') })
@@ -393,11 +623,11 @@ const tests = {
     assert.deepEqual((await loadBoards()).map((b) => b.id), ['b2'])
     assert.deepEqual(Object.keys(disk).sort(), ['organized_boards', 'organized_lists:b2', 'organized_notion_keys'])
   },
-  async 'website details stay on this computer, and go when Notion gives the link another address'() {
+  async 'website details go to Notion, and go away when Notion gives the link another address'() {
     const t = await setup()
     await edit(editCard('a', { site: { name: 'A site' } }), editCard('b', { site: { name: 'B site' } }))
     await sync()
-    assert.ok(!JSON.stringify(t.notion.rows()).includes('A site'))
+    assert.equal(t.more('A').site, 'A site')
     t.notion.edit(t.row('A').id, { URL: cell.url('https://other.com/') })
     t.notion.edit(t.row('B').id, { Name: cell.title('B2') })
     await sync()
@@ -405,6 +635,7 @@ const tests = {
     const [a, b] = ['a', 'b'].map((id) => cards.find((c) => c.id === id))
     assert.deepEqual([a.url, a.site], ['https://other.com/', undefined])
     assert.deepEqual([b.customTitle, b.site], ['B2', { name: 'B site' }])
+    assert.deepEqual([t.more('A').site, t.more('B2').site], ['', 'B site'])
   },
   async 'colours and collapsed collections stay on this computer, and a sync leaves them alone'() {
     const t = await setup()
@@ -437,7 +668,7 @@ const tests = {
     await saveConnection('main', { conn: 'x', keyId: 'k', ...(await adoptDatabase(t.notion.token, s.id, ['Work'])) })
     await sync(); await t.ok()
     assert.equal(t.notion.rows(s.id).length, 5)
-    const wrong = t.notion.addSource({ Name: { title: {} }, Order: { rich_text: {} } })
+    const wrong = t.notion.addSource({ Name: { title: {} }, 'Link Order': { rich_text: {} } })
     await assert.rejects(adoptDatabase(t.notion.token, wrong.id, []), /Order/)
   },
   async 'a Description column that was deleted and made again does not empty the notes here'() {
@@ -709,7 +940,7 @@ const tests = {
     await sync()
     await t.second(async () => { await sync(); await edit(() => [{ id: 'n', title: 'New', cards: [card('n1', 'N1'), card('n2', 'N2')] }]); await sync(); await t.ok() })
     await sync(); await t.ok()
-    assert.deepEqual(await show(), ['Empty: ', 'New: N1 N2'])
+    assert.deepEqual(await show(), ['New: N1 N2', 'Empty: '])
   },
   async 'an import that is cut off does not empty Notion first'() {
     const t = await setup()

@@ -52,9 +52,9 @@ Notion's column is **Description**.
 
 ## Website details
 
-The name, description and picture that a website gives about itself, kept with
-a Card. **Not a Note**: the user did not write it, and it is not in Notion. In
-code: `site`.
+The name, description, picture, author and date that a website gives about
+itself, kept with a Card. **Not a Note**: the user did not write it. In Notion
+it has columns of its own. In code: `site`.
 
 ## Tab
 
