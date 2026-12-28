@@ -13,7 +13,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import Icon from './components/Icon'
 import Navbar from './components/Navbar'
 import Board from './components/Board'
-import Sidebar from './components/Sidebar'
+import Sidebar, { CANCEL } from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
 import Palette from './components/Palette'
@@ -55,6 +55,12 @@ function reveal(listId, block = 'nearest', cardId) {
     element?.scrollIntoView({ block })
     element?.animate([{ borderColor: 'var(--accent)' }, { borderColor: 'var(--accent)', offset: 0.5 }], 1600)
   })
+}
+
+/** The collections can be scrolled behind the top bar, where nobody means to drop on them. */
+function isOverBoard(at) {
+  const { left, right, top, bottom } = document.querySelector('.board').getBoundingClientRect()
+  return Boolean(at) && at.x >= left && at.x <= right && at.y >= top && at.y <= bottom
 }
 
 /** The first collection of which more than the header can be seen. */
@@ -539,7 +545,8 @@ export default function App() {
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   )
 
-  // A collection goes where the pointer is. Otherwise prefer an exact hit, and fall back to the closest corners.
+  // A collection goes where the pointer is. A tab is saved only where it is dropped on a collection you can see.
+  // Otherwise prefer an exact hit, and fall back to the closest corners.
   function collisionDetection(args) {
     if (args.active.data.current?.type === 'list') {
       const y = args.pointerCoordinates?.y ?? 0
@@ -552,6 +559,7 @@ export default function App() {
         .sort((a, b) => a.data.value - b.data.value)
     }
     const withinCollisions = pointerWithin(args)
+    if (args.active.data.current?.type === 'tab') return isOverBoard(args.pointerCoordinates) ? withinCollisions : withinCollisions.filter((c) => c.id === CANCEL)
     if (withinCollisions.length > 0) return withinCollisions
     return closestCorners(args)
   }
@@ -602,6 +610,7 @@ export default function App() {
 
     const activeData = active.data.current
     if (activeData?.type === 'list') reveal(active.id) // all collections are back to their full height
+    if (activeData?.type === 'tab' && (!over || over.id === CANCEL)) return setUndoAction({ message: 'Cancelled. Nothing was saved.' })
     if (!over) return
 
     const overData = over.data.current
@@ -679,6 +688,7 @@ export default function App() {
           notion={{ connection, status: syncStatus, progress: progress[boardId] }}
           onSync={() => sync(boardId, { force: true })}
           onOpenSettings={() => setSettings({ topic: 'boards' })}
+          onSearch={() => setIsSearching(true)}
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}
           onSaveWindow={handleSaveWindow}
