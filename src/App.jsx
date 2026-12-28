@@ -28,7 +28,7 @@ import {
 } from './utils/storage'
 import {
   addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
-  restoreCard,
+  restoreCard, starCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
@@ -383,8 +383,8 @@ export default function App() {
       ? { title: 'Sync now', icon: 'sync', run: () => sync(boardId, { force: true }) }
       : { title: 'Connect this board to Notion', icon: 'sync', run: () => showSettingsOf(boardId) },
     ...[['light', 'sun'], ['dark', 'moon'], ['system', 'system']].map(([name, icon]) => ({ title: `Theme: ${name}`, icon, run: () => handleSetting('theme', name) })),
-    ...Object.entries(SORTS).map(([how, name]) => ({ title: `Sort collections: ${name}`, icon: 'sort', run: () => handleSort('lists', how) })),
-    ...Object.entries(SORTS).map(([how, name]) => ({ title: `Sort links: ${name}`, icon: 'sort', run: () => handleSort('cards', how) })),
+    ...Object.entries(SORTS.lists).map(([how, name]) => ({ title: `Sort collections: ${name}`, icon: 'sort', run: () => handleSort('lists', how) })),
+    ...Object.entries(SORTS.cards).map(([how, name]) => ({ title: `Sort links: ${name}`, icon: 'sort', run: () => handleSort('cards', how) })),
     ...LAYOUTS.map((name) => ({ title: `Layout: ${name}`, icon: 'look', run: () => handleSetting('layout', name) })),
     ...SIZES.map((name) => ({ title: `Card size: ${name}`, icon: 'look', run: () => handleSetting('size', name) })),
     ...boards.filter((b) => b.id !== boardId).map((b) => ({ title: `Go to board: ${b.name}`, icon: 'board', run: () => openBoard(b.id) })),
@@ -428,7 +428,7 @@ export default function App() {
   /** While something is sorted, its manual order is not what you see, so it cannot be changed by hand. */
   function offerManual(part) {
     setUndoAction({
-      message: `${part === 'lists' ? 'Collections' : 'Links'} are sorted: ${SORTS[sort[part]]}`,
+      message: `${part === 'lists' ? 'Collections' : 'Links'} are sorted: ${SORTS[part][sort[part]]}`,
       label: 'Use manual order',
       run: () => handleSort(part, 'manual'),
     })
@@ -521,8 +521,11 @@ export default function App() {
     }
   }
 
+  const handleCardStar = (card) => commit(starCard(card.id, !card.starred))
+
   const cardMenu = (card, listId) => [
     { label: 'Edit', icon: 'edit', onSelect: () => setLink({ listId, card, focus: 'title' }) },
+    { label: card.starred ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => handleCardStar(card) },
     { label: 'Copy link', icon: 'copy', onSelect: () => handleCopy(card.url) },
     ...(lists.length > 1 ? [{
       label: 'Move to', icon: 'move',
@@ -766,6 +769,7 @@ export default function App() {
             onListDelete={handleListDelete}
             onCardAdd={(id, card) => handleCardAdd(id, card)}
             onCardOpen={handleOpenLink}
+            onCardStar={handleCardStar}
             cardMenu={cardMenu}
           />
           {preferences.showTabs && <Sidebar tabs={activeTabs} />}

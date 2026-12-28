@@ -30,7 +30,7 @@ In `public/manifest.json`; the reason for each is in [README.md](README.md#permi
 
 `tabonize.json` is the export format (`organized.json` in the repo root, ignored by git, is the old seed in the same format). Structure: `{ version: 3, lists: [{ title, cards: [{ title, url, customTitle, customDescription }] }] }`.
 
-In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards made from a tab also carry `favIconUrl`. Optional since 2.0.0: `color` on a list, and `site` (`name`, `description`, `image`, since 2.1.0 `author` and `published`) on a card. Since 2.1.0 also `added` (ISO date) on both; without it, `addedAt` reads the time from the id. A new field must be kept by `normalizeImportedData`, otherwise Import drops it. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
+In memory, `normalizeImportedData` adds a generated `id` to every list and card. Cards made from a tab also carry `favIconUrl`. Optional since 2.0.0: `color` on a list, and `site` (`name`, `description`, `image`, since 2.1.0 `author` and `published`) on a card. Since 2.1.0 also `starred: true` on a favourite card, and `added` (ISO date) on both; without it, `addedAt` reads the time from the id. A new field must be kept by `normalizeImportedData`, otherwise Import drops it. Export writes the in-memory shape as-is, so exported files include those extra fields — `normalizeImportedData` regenerates ids on the way back in, so they round-trip fine.
 
 ## Export / Import
 

@@ -2,7 +2,7 @@
 import { addedAt, getHost } from './helpers.js'
 
 /** list: the id of a collection. from and to: days as 2026-12-28, both included. */
-export const NO_FILTERS = { list: '', site: '', from: '', to: '' }
+export const NO_FILTERS = { list: '', site: '', from: '', to: '', starred: false }
 export const isFiltering = (filters) => Object.values(filters).some(Boolean)
 
 /** When a day starts on this computer. */
@@ -12,12 +12,13 @@ function startOf(day, later = 0) {
 }
 
 /** Makes the test for a link: (listId, card) => boolean. A link without a date is in no period. */
-export function makeFilter({ list, site, from, to }) {
+export function makeFilter({ list, site, from, to, starred }) {
   const first = from ? startOf(from) : -Infinity
   const end = to ? startOf(to, 1) : Infinity
   return (listId, card) => {
     if (list && listId !== list) return false
     if (site && getHost(card.url) !== site) return false
+    if (starred && !card.starred) return false
     if (!from && !to) return true
     const added = addedAt(card)
     return added > 0 && added >= first && added < end

@@ -148,6 +148,7 @@ export function normalizeImportedData(data) {
       customDescription: text(card.customDescription),
       ...icon(card.favIconUrl),
       ...site(card.site),
+      ...(card.starred === true && { starred: true }),
       ...keepAdded({ id: text(card.id), added: text(card.added) }),
     })),
   }))

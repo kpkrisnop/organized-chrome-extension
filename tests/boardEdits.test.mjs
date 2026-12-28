@@ -1,6 +1,6 @@
 /* The order of the collections: adding, moving, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, addSite, colorList, editCard, insertList, moveListToEdge, orderLists, removeList } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveListToEdge, orderLists, removeList, starCard } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -36,6 +36,16 @@ check('a colour can be set and taken away', () => {
   const [a, b] = colorList('a', 'blue')(board('a', 'b'))
   assert.deepEqual([a.color, b.color], ['blue', undefined])
   assert.deepEqual(colorList('a', null)([a, b]), board('a', 'b'))
+})
+
+check('a star can be given and taken away, and stays when the link changes', () => {
+  const lists = [{ id: 'l', title: 'L', cards: [{ id: 'a', url: 'x' }, { id: 'b', url: 'y' }] }]
+  const starred = starCard('b', true)(lists)
+  assert.deepEqual(starred[0].cards, [{ id: 'a', url: 'x' }, { id: 'b', url: 'y', starred: true }])
+  assert.equal(starred[0].cards[0], lists[0].cards[0])
+  assert.equal(editCard('b', { url: 'z' })(starred)[0].cards[1].starred, true)
+  assert.deepEqual(starCard('b', false)(starred), lists)
+  assert.deepEqual(starCard('gone', true)(lists), lists)
 })
 
 check('another link drops the icon and the website details, and late details do not come back', () => {

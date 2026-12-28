@@ -8,7 +8,7 @@ const at = (...local) => new Date(...local).toISOString() // a moment on this co
 const cards = [
   { listId: 'a', name: 'late', url: 'https://www.example.com/1', added: at(2026, 2, 9, 23, 59) },
   { listId: 'a', name: 'early', url: 'https://example.com/2', added: at(2026, 2, 10, 0, 0) },
-  { listId: 'b', name: 'end', url: 'https://docs.example.com/', added: at(2026, 2, 11, 23, 59, 59) },
+  { listId: 'b', name: 'end', starred: true, url: 'https://docs.example.com/', added: at(2026, 2, 11, 23, 59, 59) },
   { listId: 'b', name: 'after', url: 'https://example.org/', added: at(2026, 2, 12) },
   { listId: 'b', name: 'by id', url: 'not a link', id: 'abcdefg' + new Date(2026, 2, 11).getTime().toString(36) },
   { listId: 'a', name: 'no date', url: 'https://example.org/', id: 'x' },
@@ -26,6 +26,12 @@ check('collection and site, alone and together', () => {
   assert.deepEqual(find({ site: 'example.com' }), ['late', 'early'])
   assert.deepEqual(find({ list: 'a', site: 'example.org' }), ['no date'])
   assert.deepEqual(find({ list: 'b', site: 'example.com' }), [])
+})
+
+check('only favourites', () => {
+  assert.equal(isFiltering({ ...NO_FILTERS, starred: true }), true)
+  assert.deepEqual(find({ starred: true }), ['end'])
+  assert.deepEqual(find({ starred: true, list: 'a' }), [])
 })
 
 check('from and to are whole days here, and a link without a date is in neither', () => {

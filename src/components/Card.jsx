@@ -7,7 +7,7 @@ import Menu, { MenuList } from './Menu'
 import { SitePicture, SiteTile } from './SitePreview'
 
 /** show: { note, picture, tile }: what this layout has room for. A tile is there also when pictures are off. menu: the items of the ⋯ menu, also with a right-click. */
-export default function Card({ card, listId, show, showsDate, menu, onOpen }) {
+export default function Card({ card, listId, show, showsDate, menu, onOpen, onStar }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', card, listId },
@@ -62,6 +62,15 @@ export default function Card({ card, listId, show, showsDate, menu, onOpen }) {
         <span className="card-host">{showsDate && addedAt(card) ? `Added ${showDay(addedAt(card))}` : getHost(card.url)}</span>
       </div>
       {(show.picture || show.tile) && <SitePicture src={show.picture ? card.site?.image : null} className="card-picture" instead={<SiteTile url={card.url} />} />}
+      <button
+        className={`card-star${card.starred ? ' card-star--on' : ''}`}
+        title={card.starred ? 'Remove from favourites' : 'Add to favourites'}
+        aria-label={`Favourite: ${name}`}
+        aria-pressed={Boolean(card.starred)}
+        onClick={() => onStar(card)}
+      >
+        <Icon name="star" size={14} />
+      </button>
       <Menu className="card-action" title="Link menu" label={<Icon name="dots" size={14} />} items={menu} />
       {menuAt && <MenuList items={menu} at={menuAt} onClose={() => setMenuAt(null)} />}
     </div>

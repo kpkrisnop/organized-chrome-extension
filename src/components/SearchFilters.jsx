@@ -3,7 +3,7 @@ import { isFiltering, NO_FILTERS } from '../utils/filters'
 
 /** The row of filters in the search. boards: [{ board, lists }]. onChange gets what changed. */
 export default function SearchFilters({ filters, isRegex, boards, sites, onChange, onRegex }) {
-  const { list, site, from, to } = filters
+  const { list, site, from, to, starred } = filters
   const options = (lists) => lists.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)
   const look = (isOn) => `filter${isOn ? ' filter--on' : ''}`
   return (
@@ -36,6 +36,10 @@ export default function SearchFilters({ filters, isRegex, boards, sites, onChang
         <label>Added from <input type="date" className={from && 'filter-day'} value={from} max={to || undefined} onChange={(e) => onChange({ from: e.target.value })} /></label>
         <label>to <input type="date" className={to && 'filter-day'} aria-label="Added to" value={to} min={from || undefined} onChange={(e) => onChange({ to: e.target.value })} /></label>
       </div>
+      <button className={look(starred)} aria-pressed={starred} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange({ starred: !starred })}>
+        <Icon name="star" size={12} />
+        Favourites
+      </button>
     </div>
   )
 }
