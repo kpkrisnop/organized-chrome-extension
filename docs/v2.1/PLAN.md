@@ -11,8 +11,10 @@ KP approved the mock on 2026-12-28. Build it in the order below, one pull reques
 - [x] 2. Sort
 - [x] 3. Website details: author, date, a picture for every card, fill in old links
 - [x] 4. Notion: collection order and the new columns
-- [ ] 5. Search filters (**a proposal, waits for KP's answer**)
-- [ ] 6. Release 2.1.0
+- [ ] 5. Search filters
+- [ ] 6. Polish: wording and look, without a new design
+- [ ] 7. Code check of everything since 2.0.0
+- [ ] 8. Release 2.1.0
 
 ## What KP decided
 
@@ -55,10 +57,22 @@ A tab that was dropped outside every collection was saved in the nearest one. No
 - Details on both sides at the first sync: Notion's are kept, an empty cell is filled in.
 - A column that was deleted and made again is empty. That is not a wish to empty anything here.
 
-## 5. Search filters (proposal)
+## 5. Search filters
+
+KP approved this on 2026-12-28, and wants it to look better than the mock.
+
+First fix the known bug of step 4: in 1 of 1500 random runs a collection move is taken back by another computer. Then review that fix.
 
 A filter button in the search: collection, site, added from and to, and a switch for regex. No range of letters: sorting A to Z does that, and the regex `^[a-c]` too.
 
-## 6. Release
+## 6. Polish
+
+Agents go over the text (no AI-sounding wording) and the look (spacing, alignment, contrast, focus, both themes, narrow windows). **This does not overhaul the design:** same layout, colours and components. Proof with screenshots before and after.
+
+## 7. Code check
+
+A fresh review of everything since 2.0.0. Fix what it finds, with a test for each bug.
+
+## 8. Release
 
 Version 2.1.0, the upgrade test of the v2 plan (2.0.0 to 2.1.0 in the same folder, with a test database), `README.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/notion.md`. KP exports every board first, updates every computer, and publishes the release.
