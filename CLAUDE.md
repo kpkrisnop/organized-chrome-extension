@@ -76,7 +76,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Import check + order of collections + settings + search + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + order of collections + settings + search + filters + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from **`dist/` of KP's own clone** of this repo, in the browser ego. So `npm run build` there changes KP's live copy at the next Reload: build only what is ready to use, and do other work in a git worktree elsewhere. An unpacked extension's id, and so its data, follows its folder path. **Never rename or move that clone, Remove the extension, or load it from another path**; the boards would be gone.
@@ -88,9 +88,11 @@ To test: build in a worktree, then load its `dist/` in a separate Chrome profile
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `popup.html` + `src/popup.jsx` — the window of the toolbar button (`SavePopup`). It writes through `updateLists` and never syncs, see [docs/adr/0004-save-popup.md](docs/adr/0004-save-popup.md). `index.html#board=…&card=…` opens the board at a card
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands), `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands) with `SearchFilters`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
+- `src/utils/filters.js` — the filters of ⌘K and its regex, pure. Only links are filtered. `^` and `$` are the start and end of the title or the address
+- `src/utils/regexWorker.js` + `src/components/useRegex.js` — a regex typed by the user can take forever, so it runs in a worker that is stopped after a second. Never run one in the page
 - `src/utils/site.js` — name, description, picture, author and date of a website (`card.site`), from an open tab or by download. Off until the user allows it: `siteDetails` is `null` before the question, and `App.jsx` shows it as off when the permission is gone. `cleanSite` in `helpers.js` decides what is kept. It is added after the save as its own edit (`addSite`), only when the card still has that address, and goes when the address changes (`editCard`, `merge.js`)
 - `src/utils/settings.js` — the settings of this computer and their defaults
 - `src/utils/duplicates.js` — `findDuplicates`: the same page saved twice, on all boards. Pure. What counts as the same page is `pageKey` in `helpers.js`, also used for “Already saved in”

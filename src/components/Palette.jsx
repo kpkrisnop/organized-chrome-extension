@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getFaviconUrl, getHost } from '../utils/helpers'
 import { prepare, search } from '../utils/fuzzy'
+import { isFiltering, makeFilter, NO_FILTERS, sitesOf } from '../utils/filters'
 import Dialog from './Dialog'
 import Icon from './Icon'
+import SearchFilters from './SearchFilters'
 import useAllBoards from './useAllBoards'
+import useRegex from './useRegex'
+
+const MOST_FILTERED = 100 // links on screen with a filter or a regex
 
 /** What can be found: { title, note, detail, url or icon, icons, run }. `other` is searched but not shown. */
 const entry = (item, other = '') => ({ ...item, search: { title: prepare(item.title), other: prepare(other) } })
@@ -12,19 +17,33 @@ const entry = (item, other = '') => ({ ...item, search: { title: prepare(item.ti
 export default function Palette({ boards, boardId, lists, tabs, commands, onOpenLink, onShowTab, onShowList, onSearchWeb, onClose }) {
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState(0)
+  const [hasFilters, setHasFilters] = useState(false) // the row is open. Closed, it keeps what was chosen but does nothing
+  const [chosenFilters, setChosenFilters] = useState(NO_FILTERS)
+  const [isRegex, setIsRegex] = useState(false)
   const listRef = useRef(null)
   const loaded = useAllBoards(boards, boardId, lists)
+
+  const sites = useMemo(() => sitesOf(loaded.flatMap(({ lists }) => lists.flatMap((list) => list.cards))), [loaded])
+  // Another tab or a sync can delete what was chosen while this is open.
+  const filters = useMemo(() => ({
+    ...chosenFilters,
+    list: loaded.some(({ lists }) => lists.some((l) => l.id === chosenFilters.list)) ? chosenFilters.list : '',
+    site: sites.includes(chosenFilters.site) ? chosenFilters.site : '',
+  }), [chosenFilters, loaded, sites])
 
   const groups = useMemo(() => {
     const place = (board, list) => (board.id === boardId ? list.title : `${board.name} › ${list.title}`)
     return [
-      { name: 'Links', most: 8, items: loaded.flatMap(({ board, lists }) => lists.flatMap((list) => list.cards.map((card) => entry({
-        title: card.customTitle || card.title || card.url,
-        detail: place(board, list),
-        url: card.url,
-        image: card.favIconUrl,
-        run: () => onOpenLink(card.url),
-      }, [card.customDescription, card.site?.name, card.site?.description, card.site?.author, card.url, list.title].filter(Boolean).join(' '))))) },
+      { name: 'Links', most: 8, items: loaded.flatMap(({ board, lists }) => lists.flatMap((list) => list.cards.map((card) => {
+        const title = card.customTitle || card.title || card.url
+        const other = [card.customDescription, card.site?.name, card.site?.description, card.site?.author].filter(Boolean)
+        return {
+          ...entry({ title, detail: place(board, list), url: card.url, image: card.favIconUrl, run: () => onOpenLink(card.url) }, [...other, card.url, list.title].join(' ')),
+          texts: { title, url: card.url, other: [...other, list.title].join('\n') },
+          listId: list.id,
+          card,
+        }
+      }))) },
       { name: 'Open tabs', most: 4, first: 3, items: tabs.map((tab) => entry({
         title: tab.title || tab.url, detail: getHost(tab.url), url: tab.url, image: tab.favIconUrl, run: () => onShowTab(tab),
       }, tab.url)) },
@@ -40,20 +59,35 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
   }, [loaded, tabs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const typed = query.trim()
+  const usesRegex = hasFilters && isRegex && Boolean(typed)
+  const isFiltered = hasFilters && isFiltering(filters)
+  const links = useMemo(() => {
+    const all = groups[0].items
+    if (!isFiltered) return all
+    const isWanted = makeFilter(filters)
+    return all.filter((item) => isWanted(item.listId, item.card))
+  }, [groups, filters, isFiltered])
+  const regex = useRegex(usesRegex ? query : '', links) // a space at the end counts in a regex
+
   const shown = useMemo(() => {
+    const find = (items, most) => search(typed, items.map((item) => ({ ...item.search, item })), most).map((r) => ({ ...r, item: r.item.item }))
+    const web = typed && { name: 'Web', found: [{ item: { title: `Search the web for “${typed}”`, icon: 'open', run: () => onSearchWeb(typed) }, hits: [] }] }
+    if (usesRegex || isFiltered) {
+      const found = usesRegex ? regex.found : typed ? find(links) : links.map((item) => ({ item, hits: [] }))
+      const count = `${found.length} ${found.length === 1 ? 'link' : 'links'}`
+      const name = found.length > MOST_FILTERED ? `The first ${MOST_FILTERED} of ${count}` : count
+      return [{ name, found: found.slice(0, MOST_FILTERED) }, ...(web && !usesRegex ? [web] : [])]
+    }
     if (!typed) {
       return groups.filter((g) => g.first).map((g) => ({ name: g.name, found: g.items.slice(0, g.first).map((item) => ({ item, hits: [] })) }))
     }
     const results = groups
-      .map((g) => ({
-        name: g.name,
-        found: search(typed, g.items.map((item) => ({ ...item.search, item })), g.most).map((r) => ({ ...r, item: r.item.item })),
-      }))
+      .map((g) => ({ name: g.name, found: find(g.items, g.most) }))
       .filter((g) => g.found.length)
       .sort((a, b) => b.found[0].score - a.found[0].score)
-    const web = { title: `Search the web for “${typed}”`, icon: 'open', run: () => onSearchWeb(typed) }
-    return [...results, { name: 'Web', found: [{ item: web, hits: [] }] }]
-  }, [groups, typed]) // eslint-disable-line react-hooks/exhaustive-deps
+    return [...results, web]
+  }, [groups, links, typed, usesRegex, isFiltered, regex.found]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hint = regex.error || ((usesRegex || isFiltered) && !regex.isBusy && !shown[0].found.length ? 'No links found' : '')
 
   const all = shown.flatMap((g) => g.found)
   const current = Math.min(chosen, all.length - 1)
@@ -63,7 +97,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
   }, [current, shown])
 
   function pick(found) {
-    if (!found) return
+    if (!found || regex.isBusy) return // what is on screen is not yet what was asked
     onClose()
     found.item.run()
   }
@@ -84,20 +118,44 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
   let index = -1
   return (
     <Dialog className="palette" label="Search" onClose={onClose}>
-      <input
-        className="palette-input"
-        type="text"
-        role="combobox"
-        aria-label="Search links, tabs and commands"
-        aria-expanded="true"
-        aria-controls="palette-results"
-        aria-activedescendant={all.length ? `palette-${current}` : undefined}
-        placeholder="Search links, tabs and commands"
-        spellCheck={false}
-        value={query}
-        onChange={(e) => { setQuery(e.target.value); setChosen(0) }}
-        onKeyDown={handleKeyDown}
-      />
+      <div className="palette-search">
+        <input
+          className="palette-input"
+          type="text"
+          role="combobox"
+          aria-label="Search links, tabs and commands"
+          aria-expanded="true"
+          aria-controls="palette-results"
+          aria-activedescendant={all.length ? `palette-${current}` : undefined}
+          placeholder="Search links, tabs and commands"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setChosen(0) }}
+          onKeyDown={handleKeyDown}
+        />
+        <button
+          className={`icon-btn${hasFilters ? ' icon-btn--on' : ''}`}
+          title={hasFilters ? 'Turn filters off' : 'Filter links'}
+          aria-label="Filter links"
+          aria-expanded={hasFilters}
+          aria-controls={hasFilters ? 'palette-filters' : undefined}
+          onMouseDown={(e) => e.preventDefault()} // the cursor stays in the search field
+          onClick={() => { setHasFilters(!hasFilters); setChosen(0) }}
+        >
+          <Icon name="filter" />
+        </button>
+      </div>
+      {hasFilters && (
+        <SearchFilters
+          filters={filters}
+          isRegex={isRegex}
+          boards={loaded}
+          sites={sites}
+          onChange={(change) => { setChosenFilters({ ...filters, ...change }); setChosen(0) }}
+          onRegex={(on) => { setIsRegex(on); setChosen(0) }}
+        />
+      )}
+      <p className="palette-hint" role="status">{hint}</p>
       <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={listRef}>
         {shown.map((group) => group.found.length > 0 && (
           <div key={group.name} role="group" aria-label={group.name}>

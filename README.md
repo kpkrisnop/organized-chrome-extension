@@ -84,6 +84,8 @@ If you save a page with the toolbar button or **New link** and already have it, 
 
 Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes, your open tabs and your collections. It copes with typing mistakes, and it can also run commands or search the web.
 
+The filter button in the search narrows the links down by collection, website and the day they were added, with or without words. With **Regex** on, what you type is a regular expression: `^[a-c]` finds every title from A to C.
+
 In a fresh tab, click the page once before you press the keys. Until then, Chrome sends them to its address bar.
 
 | Keys | What they do |
