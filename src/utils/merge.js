@@ -150,11 +150,13 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
   }
 
   /* 2. A whole collection that got one new name in Notion was renamed there. */
+  const made = new Set() // names that are new here, or on another collection than before
   for (const l of board) {
     const now = l.cards.map((c) => old[c.id] && collKey(old[c.id].coll) === collKey(l.title) && byPage.get(old[c.id].page)?.coll)
     if (!now.length || !now[0] || collKey(now[0]) === collKey(l.title)) continue
     if (now.some((n) => n !== now[0]) || board.some((x) => collKey(x.title) === collKey(now[0]))) continue
     l.title = now[0]
+    made.add(collKey(now[0])) // the name can be one that stood elsewhere
     for (const c of l.cards) old[c.id] = { ...old[c.id], coll: now[0] }
   }
 
@@ -233,7 +235,6 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
   const find = (title) => board.find((l) => collKey(l.title) === collKey(title))
   const rank = (title) => { const i = options.findIndex((o) => collKey(o) === collKey(title)); return i < 0 ? Infinity : i }
   const missing = place.filter((p) => !p.list && !find(titleOf(p))).map(titleOf)
-  const made = new Set()
   for (const title of missing.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)))) {
     if (find(title)) continue
     made.add(collKey(title))
@@ -255,16 +256,23 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
   return { lists: JSON.stringify(result) === JSON.stringify(lists) ? lists : result, rows: next, colls: numbers }
 }
 
-/** made: the collections that are new here, by collKey. */
+/** made: the collections that are new here or got their name in Notion, by collKey. */
 function orderCollections(lists, base, rows, colls, made) {
   const before = new Map(Object.values(base).map((b) => [b.page, b]))
   const told = new Map() // collection → the numbers that are news, with how often they are there
-  for (const r of rows) {
-    if (typeof r.collOrder !== 'number' || !r.coll) continue
+  const numbered = rows.filter((r) => typeof r.collOrder === 'number' && r.coll)
+  const stayed = (r) => { const b = before.get(r.page); return !!b?.coll && collKey(b.coll) === collKey(r.coll) }
+  // Collections that had rows at the last sync, and now have only others. Without rows then, Notion never held the number we remember.
+  const replaced = new Set(Object.values(base).filter((b) => b.coll && typeof b.collOrder === 'number').map((b) => collKey(b.coll)))
+  for (const r of rows) if (r.coll && stayed(r)) replaced.delete(collKey(r.coll))
+  for (const r of numbered) {
     const key = collKey(r.coll)
     const b = before.get(r.page)
-    // A row that came from another collection still has the number of that one, so it tells nothing.
-    const isNews = !Object.hasOwn(colls, key) || (typeof b?.collOrder === 'number' && collKey(b.coll) === key && r.collOrder !== b.collOrder)
+    const changed = typeof b?.collOrder === 'number' && r.collOrder !== b.collOrder
+    // A row moved by hand in Notion still has the number of its old collection, so a row that came tells nothing
+    // by itself. When no other rows are left it does, if its number was written since and is on no other collection.
+    const isNews = !Object.hasOwn(colls, key) || (stayed(r) ? changed
+      : replaced.has(key) && (!b || changed) && !numbered.some((x) => x.collOrder === r.collOrder && collKey(x.coll) !== key))
     if (!isNews) continue
     const numbers = told.get(key) ?? new Map()
     told.set(key, numbers.set(r.collOrder, (numbers.get(r.collOrder) ?? 0) + 1))
