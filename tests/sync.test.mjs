@@ -179,6 +179,46 @@ const tests = {
       assert.equal(await titles(), 'Two One Three')
     }
   },
+  async 'a move arrives when none of the old links of that collection are left in it'() {
+    const swaps = {
+      'links of another collection': [moveCard('x0', 'l2', null), moveCard('y0', 'l2', null), moveCard('x1', 'l0', null)],
+      'a new link': [removeCard('x0'), removeCard('y0'), addCard('l0', card('n', 'N'))],
+    }
+    for (const [name, edits] of Object.entries(swaps)) {
+      const t = await setup(three())
+      await sync()
+      await t.second(async () => { await sync() })
+      await edit(moveList('l0', 'l1'), ...edits)
+      await sync(); await t.ok()
+      assert.equal(await titles(), 'Two One Three', name)
+      await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'Two One Three', name) })
+      await sync(); await t.ok()
+      assert.equal(await titles(), 'Two One Three', name)
+    }
+  },
+  async 'a name that went to another collection here is put where the other computer has it'() {
+    const t = await setup(['One', 'Two', 'Three'].map((title, i) => ({ id: 'l' + i, title, cards: [card('x' + i, 'X' + i)] })))
+    await sync()
+    await t.second(async () => { await sync() })
+    // Looks like two renames: One is Four now, and Three is One.
+    await edit(addList({ id: 'l3', title: 'Four', cards: [] }), moveCard('x0', 'l3', null), moveCard('x2', 'l0', null))
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'One Two Four')
+    await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'One Two Four') })
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'One Two Four')
+  },
+  async 'the place of an empty collection stays when another computer puts the first link in it'() {
+    const t = await setup([...three(), { id: 'e', title: 'Empty', cards: [] }])
+    await sync()
+    await t.second(async () => { await sync() })
+    await edit(moveListToEdge('e', 'top'))
+    await sync()
+    await t.second(async () => { await edit(addList({ id: 'f', title: 'Empty', cards: [card('n', 'N')] })); await sync() })
+    await sync(); await t.ok()
+    assert.equal(await titles(), 'Empty One Two Three')
+    await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'Empty One Two Three') })
+  },
   async 'an import restores the website details in the file, and Notion fills in the others'() {
     const t = await setup()
     await edit(editCard('a', { site: SITE, added: '2026-05-06T07:08:00.000Z' }))
