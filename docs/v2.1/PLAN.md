@@ -65,6 +65,12 @@ First fix the known bug of step 4: in 1 of 1500 random runs a collection move is
 
 A filter button in the search: collection, site, added from and to, and a switch for regex. No range of letters: sorting A to Z does that, and the regex `^[a-c]` too.
 
+## Who does what
+
+- **KP's father's Claude** (`ysaimuey`): step 5, then the check of step 7 for everything KP's Claude wrote.
+- **KP's Claude:** the known bug of step 4, step 6 after step 5 is merged, the check of step 5, and step 8 with KP.
+- Nobody checks their own code in step 7. Until step 5 is merged, KP's Claude stays out of `Palette.jsx` and `fuzzy.js`.
+
 ## 6. Polish
 
 Agents go over the text (no AI-sounding wording) and the look (spacing, alignment, contrast, focus, both themes, narrow windows). **This does not overhaul the design:** same layout, colours and components. Proof with screenshots before and after.
