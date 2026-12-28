@@ -11,7 +11,7 @@ KP approved the mock on 2026-12-28. Build it in the order below, one pull reques
 - [x] 2. Sort
 - [x] 3. Website details: author, date, a picture for every card, fill in old links
 - [x] 4. Notion: collection order and the new columns
-- [ ] 5. Search filters
+- [x] 5. Search filters
 - [ ] 6. Polish: wording and look, without a new design
 - [ ] 7. Code check of everything since 2.0.0
 - [ ] 8. Release 2.1.0
