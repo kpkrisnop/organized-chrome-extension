@@ -14,8 +14,9 @@ const MAX_NAME = 2000
 const MAX_URL = 2000
 const MAX_DESC = 50_000
 const FIELDS = ['name', 'url', 'desc']
-/** What a link knows about its website, and when it was added. A row has only those its database has a usable column for. */
-export const DETAILS = ['image', 'site', 'siteDesc', 'author', 'published', 'added']
+const SITE_FIELDS = ['image', 'site', 'siteDesc', 'author', 'published']
+/** What a link knows about its website, when it was added, and its star. A row has only those its database has a usable column for. */
+export const DETAILS = [...SITE_FIELDS, 'added', 'starred']
 const UNSORTED = 'Unsorted'
 /** Never ends in half an emoji, which is not valid text. */
 const cut = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '').toWellFormed()
@@ -39,18 +40,19 @@ export function toRow(card, title) {
 
 /** To the minute: Notion does not promise more. */
 const minute = (date) => { const time = Date.parse(date); return time ? new Date(Math.floor(time / 60_000) * 60_000).toISOString() : '' }
-const details = (site, added) => ({
+const details = (site, added, starred) => ({
   image: site?.image?.length <= MAX_URL ? site.image : '',
   site: cut(site?.name ?? '', MAX_NAME),
   siteDesc: cut(site?.description ?? '', MAX_NAME),
   author: cut(site?.author ?? '', MAX_NAME),
   published: site?.published ?? '',
   added: minute(added),
+  starred: starred === true,
 })
 const siteOfRow = (row) => cleanSite({ image: row.image, name: row.site, description: row.siteDesc, author: row.author, published: row.published })
 /** Both sides through the same cleaning, so that what does not count on a card is not a difference either. */
-const detailsOfRow = (row) => details(siteOfRow(row), row.added)
-const detailsOfCard = (card) => details(cleanSite(card.site), keepAdded(card).added)
+const detailsOfRow = (row) => details(siteOfRow(row), row.added, row.starred)
+const detailsOfCard = (card) => details(cleanSite(card.site), keepAdded(card).added, card.starred)
 const withoutDetails = (row) => Object.fromEntries(Object.entries(row).filter(([f]) => !DETAILS.includes(f)))
 
 /** A link typed in Notion: "example.com" is accepted, anything that could run code is not. '' if unusable. */
@@ -202,14 +204,18 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
     const news = DETAILS.filter((f) => f in row && now[f] !== here[f] && (b[f] === undefined ? now[f] : now[f] !== then[f] && here[f] === then[f]))
     if (news.includes('added') && now.added) changes.added = now.added
     const updated = Object.keys(changes).length || news.length ? { ...card, ...changes } : card
+    if (news.includes('starred')) {
+      if (now.starred) updated.starred = true
+      else delete updated.starred
+    }
     if (changes.url) {
       delete updated.favIconUrl
       delete updated.site
     }
     // Another link is another website: its details come along, or they are still on their way.
     const site = changes.url
-      ? DETAILS.some((f) => f !== 'added' && f in row && now[f] !== then[f]) && siteOfRow(row)
-      : news.some((f) => f !== 'added') && siteOfRow({ ...here, ...Object.fromEntries(news.map((f) => [f, now[f]])) })
+      ? SITE_FIELDS.some((f) => f in row && now[f] !== then[f]) && siteOfRow(row)
+      : news.some((f) => SITE_FIELDS.includes(f)) && siteOfRow({ ...here, ...Object.fromEntries(news.map((f) => [f, now[f]])) })
     if (site) updated.site = site
     else if (site === undefined) delete updated.site
     if (updated !== card) list.cards = list.cards.map((c) => (c.id === id ? updated : c))
@@ -312,6 +318,7 @@ const newCard = (id, row, url) => {
     customDescription: row.desc,
     ...(site && { site }),
     ...(added && { added }),
+    ...(row.starred === true && { starred: true }),
   }
 }
 

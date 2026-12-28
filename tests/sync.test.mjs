@@ -5,7 +5,7 @@ import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/mer
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
 import { deleteBoard, loadBase, loadBoards, loadCollapsed, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateCollapsed, updateLists } from '../src/utils/storage'
-import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, restoreCard } from '../src/utils/boardEdits'
+import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, restoreCard, starCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
 let disk = {}
@@ -61,7 +61,7 @@ async function setup(lists = board()) {
 /** A database as 2.0.0 left it: Order, and none of the later columns. What the board remembers is from then too. */
 async function from200(t) {
   const s = t.notion.sources.get(t.db.dataSourceId)
-  for (const c of ['Collection Order', 'Image', 'Site', 'Site Description', 'Author', 'Published', 'Added']) t.notion.deleteColumn(s, c)
+  for (const c of ['Collection Order', 'Image', 'Site', 'Site Description', 'Author', 'Published', 'Added', 'Favourite']) t.notion.deleteColumn(s, c)
   t.notion.renameColumn(s, 'Link Order', 'Order')
   const key = 'organized_notion_base:main'
   const { columns, colls, ...base } = disk[key]
@@ -98,7 +98,7 @@ const tests = {
     // Only the database is old once; the first computer remembers what 2.0.0 did.
     const key = 'organized_notion_base:main'
     delete disk[key].columns; delete disk[key].colls
-    for (const b of Object.values(disk[key].rows)) for (const f of ['collOrder', 'image', 'site', 'siteDesc', 'author', 'published', 'added']) delete b[f]
+    for (const b of Object.values(disk[key].rows)) for (const f of ['collOrder', 'image', 'site', 'siteDesc', 'author', 'published', 'added', 'starred']) delete b[f]
     await sync(); await t.ok()
     assert.equal(await titles(), 'One Two Three')
     await t.second(async () => { await sync(); await t.ok(); assert.equal(await titles(), 'One Two Three') })
@@ -316,6 +316,65 @@ const tests = {
     const n = t.writes()
     await sync()
     assert.equal(t.writes(), n)
+  },
+  async 'a star goes both ways, on and off, and does not touch the website details'() {
+    const t = await setup()
+    const star = (title) => cellsOf(t.notion.show(t.row(title))).Favourite.checkbox
+    const starred = async () => (await loadLists('main')).flatMap((l) => l.cards).filter((c) => c.starred).map((c) => c.customTitle).join('')
+    await edit(editCard('a', { site: SITE }), starCard('a', true))
+    await sync(); await t.ok()
+    assert.deepEqual([star('A'), star('B')], [true, false])
+    await t.second(async () => {
+      await sync(); await t.ok()
+      assert.equal(await starred(), 'A')
+      const cards = (await loadLists('main')).flatMap((l) => l.cards)
+      await edit(starCard(cards.find((c) => c.customTitle === 'A').id, false), starCard(cards.find((c) => c.customTitle === 'B').id, true))
+      await sync(); await t.ok()
+    })
+    await sync(); await t.ok()
+    assert.equal(await starred(), 'B')
+    const a = (await loadLists('main'))[0].cards[0]
+    assert.ok(!('starred' in a))
+    assert.deepEqual(a.site, SITE)
+    t.notion.edit(t.row('B').id, { Favourite: { checkbox: false }, URL: cell.url('https://other.com/') })
+    t.notion.edit(t.row('C').id, { Favourite: { checkbox: true } })
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('N'), URL: cell.url('https://n.com'), Collection: cell.select('Work'), Favourite: { checkbox: true } })
+    await sync(); await sync(); await t.ok()
+    assert.equal(await starred(), 'CN')
+    const n = t.writes()
+    await sync()
+    assert.equal(t.writes(), n)
+  },
+  async 'stars survive the update, a first sync and a Favourite column made again'() {
+    const t = await setup()
+    await sync()
+    await edit(starCard('a', true))
+    await from200(t)
+    await sync(); await t.ok()
+    const star = (title) => cellsOf(t.notion.show(t.row(title))).Favourite.checkbox
+    assert.equal(star('A'), true)
+    await t.second(async () => { // has the same links already, with another star
+      await updateLists('main', () => board())
+      await edit(starCard('b', true))
+      await sync(); await t.ok()
+      assert.deepEqual((await loadLists('main'))[0].cards.map((c) => !!c.starred), [true, true, false])
+    })
+    await sync()
+    t.notion.deleteColumn(t.notion.sources.get(t.db.dataSourceId), 'Favourite')
+    await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards.map((c) => !!c.starred), [true, true, false])
+    assert.deepEqual([star('A'), star('B'), star('C')], [true, true, false])
+  },
+  async 'a column Favourite of another type stays the user\'s own'() {
+    const t = await setup()
+    const s = t.notion.sources.get(t.db.dataSourceId)
+    t.notion.deleteColumn(s, 'Favourite')
+    t.notion.setColumns(s, { Favourite: { rich_text: {} } })
+    t.notion.edit(t.row('A')?.id ?? t.notion.addRow(t.db.dataSourceId, { Name: cell.title('A'), URL: cell.url('https://a.com/'), Collection: cell.select('Work') }).id, { Favourite: cell.text('mine') })
+    await edit(starCard('a', true))
+    await sync(); await t.ok()
+    assert.equal(plain(cellsOf(t.notion.show(t.row('A'))).Favourite), 'mine')
+    assert.equal((await loadLists('main'))[0].cards[0].starred, true)
   },
   async 'a link made in Notion gets the date of its row'() {
     const t = await setup()
