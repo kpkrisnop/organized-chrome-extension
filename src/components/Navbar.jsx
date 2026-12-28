@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import Menu from './Menu'
+import { isMac } from '../utils/helpers'
 
 function syncHint({ connection, status, progress }) {
   if (!connection) return 'Only on this computer. To sync with Notion, connect this board in Settings > Boards'
@@ -18,7 +19,7 @@ const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'system' }
 
 export default function Navbar({
   theme, onTheme, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
-  onNewLink, onNewList, onSaveWindow,
+  onSearch, onNewLink, onNewList, onSaveWindow,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
@@ -47,6 +48,9 @@ export default function Navbar({
         />
       </div>
       <div className="navbar-actions">
+        <button className="icon-btn" onClick={onSearch} title={`Search (${isMac ? '⌘K' : 'Ctrl+K'})`} aria-label="Search">
+          <Icon name="search" />
+        </button>
         <Menu
           className="icon-btn"
           title="Add a link, collection or board"

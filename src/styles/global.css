@@ -605,6 +605,7 @@ input { font-family: inherit; }
 
 /* ─── Sidebar ─────────────────────────────────────────────────────────────── */
 .sidebar {
+  position: relative;
   width: 260px;
   flex-shrink: 0;
   border-left: 1px solid var(--border);
@@ -654,6 +655,27 @@ input { font-family: inherit; }
   color: var(--text-placeholder);
   text-align: center;
 }
+
+/* While a tab is dragged: a place to change your mind */
+.sidebar-cancel {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1.5px dashed var(--border-focus);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  animation: fade-in 0.15s;
+}
+
+.sidebar-cancel small { font-size: 12px; font-weight: 400; }
+.sidebar-cancel--over { border-color: var(--accent); background: var(--accent-light); color: var(--text); }
 
 /* ─── Tab Item ────────────────────────────────────────────────────────────── */
 .tab-item {

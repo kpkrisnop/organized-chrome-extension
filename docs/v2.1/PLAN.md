@@ -7,7 +7,7 @@ KP approved the mock on 2026-12-28. Build it in the order below, one pull reques
 
 ## Progress
 
-- [ ] 1. Cancel a drag, search button
+- [x] 1. Cancel a drag, search button
 - [ ] 2. Sort
 - [ ] 3. Website details: author, date, a picture for every card, fill in old links
 - [ ] 4. Notion: collection order and the new columns
