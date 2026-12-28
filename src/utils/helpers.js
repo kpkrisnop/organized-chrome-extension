@@ -74,12 +74,15 @@ export const isSamePage = (a, b) => pageKey(a) === pageKey(b)
 
 export const usesHttp = (url) => /^https?:\/\//i.test(url)
 
-const short = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '')
+const short = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most).replace(/[\uD800-\uDBFF]$/, '').trim() : '')
 /** The day of a date in any notation, as 2026-12-28, or ''. */
 export function toDay(value) {
   const typed = short(value, 60)
   const day = /^\d{4}-\d{2}-\d{2}/.exec(typed)?.[0]
-  if (day) return Number.isNaN(Date.parse(day)) ? '' : day
+  if (day) { // Date.parse takes 31 February, Notion does not
+    const parsed = new Date(day)
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day) ? day : ''
+  }
   const time = new Date(/\d{4}/.test(typed) ? typed : NaN) // "March 5, 2024" is that day here, not in Greenwich
   return Number.isNaN(time.getTime()) ? '' : new Date(Date.UTC(time.getFullYear(), time.getMonth(), time.getDate())).toISOString().slice(0, 10)
 }

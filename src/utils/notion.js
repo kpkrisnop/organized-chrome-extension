@@ -130,7 +130,7 @@ export async function createDatabase(token, pageId, name, collections) {
 }
 
 /** Up to 2.0.0 Link Order was called Order. Renamed, it keeps its numbers. */
-const oldOrder = (properties) => !properties['Link Order'] && properties.Order?.type === 'number' && { [properties.Order.id]: { name: 'Link Order' } }
+const oldOrder = (properties) => !properties['Link Order'] && properties.Order?.type === 'number' && { Order: { name: 'Link Order' } }
 
 /** Uses a database that exists: adds the columns it lacks, refuses a column of another type. */
 export async function adoptDatabase(token, dataSourceId, collections) {
