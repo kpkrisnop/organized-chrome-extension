@@ -6,6 +6,7 @@ import DuplicatesPane from './DuplicatesPane'
 import Dialog from './Dialog'
 import KeysPane from './KeysPane'
 import SettingControl from './SettingControl'
+import FillIn from './FillIn'
 import Icon from './Icon'
 
 const COMMAND = isMac ? '⌘' : 'Ctrl'
@@ -43,7 +44,8 @@ const ENTRIES = [
   { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
   { topic: 'links', name: 'Open links in', about: 'Where a click on a link opens it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
   { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },
-  { topic: 'links', name: 'Website details', about: 'Read the description and picture of a website when you save it. Chrome asks for permission', setting: 'siteDetails' },
+  { topic: 'links', name: 'Website details', about: 'Read the description, picture, author and date of a website when you save it. Chrome asks for permission', setting: 'siteDetails' },
+  { topic: 'links', name: 'Fill in links already saved', about: 'Read the website details of older links', isFillIn: true },
   { topic: 'shortcuts', name: 'Search', about: 'Links on all boards, open tabs, collections and commands', keys: [COMMAND, 'K'] },
   { topic: 'shortcuts', name: 'Search with one key', about: 'When you are not typing', keys: ['/'] },
   { topic: 'shortcuts', name: 'Settings', about: 'Opens this window', keys: [COMMAND, ','] },
@@ -73,7 +75,7 @@ function useOverview(boards) {
 }
 
 /** view: { topic, boardId, keyId, isNew, pane }: the topic, and what is unfolded in it. pane: 'duplicates' takes the place of the topic. values: the settings by name, with the theme. */
-export default function Settings({ view, onView, onClose, values, onChange, boards, progress, onBoardChanged, ...actions }) {
+export default function Settings({ view, onView, onClose, values, onChange, boards, progress, fillIn, onBoardChanged, ...actions }) {
   const [query, setQuery] = useState('')
   const overview = useOverview(boards)
   const topic = TOPICS[view.topic]
@@ -149,8 +151,9 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               <p className="settings-about">{topic.about}</p>
               {view.topic === 'boards' && overview && <BoardsPane overview={overview} progress={progress} view={view} onView={onView} {...actions} />}
               {view.topic === 'keys' && overview && <KeysPane overview={overview} view={view} onView={onView} onSync={actions.onSync} />}
-              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane)).map((entry) => (
-                <Row key={entry.name} entry={entry}>{control(entry)}</Row>
+              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane || entry.isFillIn)).map((entry) => (entry.isFillIn
+                ? <FillIn key={entry.name} {...fillIn} />
+                : <Row key={entry.name} entry={entry}>{control(entry)}</Row>
               ))}
             </>
           )}

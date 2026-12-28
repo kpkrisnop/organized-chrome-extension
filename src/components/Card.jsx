@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { addedAt, getFaviconUrl, getHost, showDay } from '../utils/helpers'
+import { addedAt, byline, getFaviconUrl, getHost, showDay } from '../utils/helpers'
 import Icon from './Icon'
 import Menu, { MenuList } from './Menu'
-import { SitePicture } from './SitePreview'
+import { SitePicture, SiteTile } from './SitePreview'
 
 /** show: { note, picture }: what this layout has room for. menu: the items of the ⋯ menu, also with a right-click. */
 export default function Card({ card, listId, show, showsDate, menu, onOpen }) {
@@ -58,9 +58,10 @@ export default function Card({ card, listId, show, showsDate, menu, onOpen }) {
           {name}
         </a>
         {show.note && about && <span className="card-note">{about}</span>}
+        {show.note && byline(card.site) && <span className="card-by">{byline(card.site)}</span>}
         <span className="card-host">{showsDate && addedAt(card) ? `Added ${showDay(addedAt(card))}` : getHost(card.url)}</span>
       </div>
-      {show.picture && <SitePicture src={card.site?.image} className="card-picture" />}
+      {show.picture && <SitePicture src={card.site?.image} className="card-picture" instead={<SiteTile url={card.url} />} />}
       <Menu className="card-action" title="Link menu" label={<Icon name="dots" size={14} />} items={menu} />
       {menuAt && <MenuList items={menu} at={menuAt} onClose={() => setMenuAt(null)} />}
     </div>

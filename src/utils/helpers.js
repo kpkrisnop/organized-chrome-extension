@@ -12,13 +12,15 @@ function timeOfId(id) {
 export const addedAt = (item) => Date.parse(item.added) || timeOfId(item.id)
 /** The same as it is stored: { added }, or nothing. */
 export const keepAdded = (item) => { const time = addedAt(item); return time ? { added: new Date(time).toISOString() } : {} }
-export const showDay = (time) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+export const showDay = (time, timeZone) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone })
+/** Who made a page and when, as far as the page says so. */
+export const byline = (site) => [site?.author, site?.published && showDay(site.published, 'UTC')].filter(Boolean).join(' · ')
 
-export function getFaviconUrl(url) {
+export function getFaviconUrl(url, size = 32) {
   if (!url) return ''
   try {
     const { hostname } = new URL(url)
-    return `https://www.google.com/s2/favicons?domain=${hostname}&sz=32`
+    return `https://www.google.com/s2/favicons?domain=${hostname}&sz=${size}`
   } catch {
     return ''
   }
@@ -73,13 +75,25 @@ export const isSamePage = (a, b) => pageKey(a) === pageKey(b)
 export const usesHttp = (url) => /^https?:\/\//i.test(url)
 
 const short = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '')
-/** What is kept of a website's details: text, and only an https picture. Undefined when nothing is left. */
+/** The day of a date in any notation, as 2026-12-28, or ''. */
+export function toDay(value) {
+  const typed = short(value, 60)
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(typed)?.[0]
+  if (day) return Number.isNaN(Date.parse(day)) ? '' : day
+  const time = new Date(/\d{4}/.test(typed) ? typed : NaN) // "March 5, 2024" is that day here, not in Greenwich
+  return Number.isNaN(time.getTime()) ? '' : new Date(Date.UTC(time.getFullYear(), time.getMonth(), time.getDate())).toISOString().slice(0, 10)
+}
+/** What is kept of a website's details: text, a day, and only an https picture. Undefined when nothing is left. */
 export function cleanSite(raw, pageUrl) {
   const site = {}
   const name = short(raw?.name, 100)
   const description = short(raw?.description, 500)
   if (name) site.name = name
   if (description) site.description = description
+  const author = short(raw?.author, 100)
+  const published = toDay(raw?.published)
+  if (author && !usesHttp(author)) site.author = author // some pages give the address of a profile
+  if (published) site.published = published
   try {
     const image = new URL(short(raw?.image, 2000), pageUrl)
     if (image.protocol === 'https:' && raw.image) site.image = image.href

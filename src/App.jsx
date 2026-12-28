@@ -33,6 +33,7 @@ import {
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
 import { syncBoard } from './utils/sync'
+import { fillIn } from './utils/fillIn'
 import { askToReadSites, canReadSites, loadSite, onSitePermission, siteOfTab, stopReadingSites } from './utils/site'
 import { askToNameGroups, isBrowserPage, openGroup, openLink, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
@@ -321,6 +322,24 @@ export default function App() {
       await updateSettings({ siteDetails: given })
     } catch (e) {
       alert(`This setting was not changed. Chrome says: ${e.message}`)
+    }
+  }
+
+  /* Details for links that were saved without them. It goes on when Settings is closed. */
+  const [fill, setFill] = useState(null) // { done, total, pictures, isRunning, error }
+  const stopFill = useRef(null)
+  async function handleFillIn() {
+    if (!shownSettings.siteDetails) await handleSiteDetails(true) // right after the click, so Chrome may ask
+    if (!(await canReadSites())) return
+    const stop = new AbortController()
+    stopFill.current = stop
+    try {
+      const changed = await fillIn({ signal: stop.signal, onProgress: (now) => setFill({ ...now, isRunning: true }) })
+      for (const id of changed) if (id !== boardRef.current) syncSoon(id) // the open board notices by itself
+      setFill((last) => ({ ...last, isRunning: false }))
+    } catch (e) {
+      stop.abort()
+      setFill((last) => ({ ...last, isRunning: false, error: e.message }))
     }
   }
 
@@ -828,6 +847,7 @@ export default function App() {
         onClose={closeSettings}
         boards={boards}
         progress={progress}
+        fillIn={{ fill, onStart: handleFillIn, onStop: () => stopFill.current?.abort() }}
         onAddBoard={handleAddBoard}
         onRenameBoard={handleRenameBoard}
         onDeleteBoard={handleDeleteBoard}

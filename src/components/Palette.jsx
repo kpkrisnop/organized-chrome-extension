@@ -24,7 +24,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
         url: card.url,
         image: card.favIconUrl,
         run: () => onOpenLink(card.url),
-      }, [card.customDescription, card.site?.name, card.site?.description, card.url, list.title].filter(Boolean).join(' '))))) },
+      }, [card.customDescription, card.site?.name, card.site?.description, card.site?.author, card.url, list.title].filter(Boolean).join(' '))))) },
       { name: 'Open tabs', most: 4, first: 3, items: tabs.map((tab) => entry({
         title: tab.title || tab.url, detail: getHost(tab.url), url: tab.url, image: tab.favIconUrl, run: () => onShowTab(tab),
       }, tab.url)) },
