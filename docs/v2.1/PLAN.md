@@ -1,0 +1,64 @@
+# Tabonize v2.1.0: build plan
+
+KP approved the mock on 2026-12-28. Build it in the order below, one pull request per step, on branches `v2.1/<step>-<word>`.
+
+- **The mock:** open `docs/v2.1/mock.html` in Chrome and press **Show** on each step. Its code is a throwaway: do not copy it into `src/`. When they differ, this file wins.
+- **The rules of [the v2 plan](../v2/PLAN.md) still hold**: "Working together" and "Rules that protect people's links".
+
+## Progress
+
+- [ ] 1. Cancel a drag, search button
+- [ ] 2. Sort
+- [ ] 3. Website details: author, date, a picture for every card, fill in old links
+- [ ] 4. Notion: collection order and the new columns
+- [ ] 5. Search filters (**a proposal, waits for KP's answer**)
+- [ ] 6. Release 2.1.0
+
+## What KP decided
+
+- The manual order is the default. Another sort only changes the view, and is kept on each computer. (A to Z was removed from 2.0.0 because one click replaced the manual order. This one cannot.)
+- The column `Order` becomes `Link Order`.
+- For KP's board, the order of the options in the Collection column in Notion is the right one to start with.
+- A magnifier in the top bar opens the same search as ⌘K. Search looks in the name, address, collection, note, site name, site description and author.
+
+## 1. Cancel a drag, search button
+
+A tab that was dropped outside every collection was saved in the nearest one. Now only the collection under the pointer counts. The panel says **Drop here to cancel** while a tab is dragged. Esc cancels too.
+
+## 2. Sort
+
+- A button in the top bar. Collections and links are sorted apart: Manual order, A to Z, Z to A, Newest first, Oldest first.
+- The choice is part of the view: `organized_view:<board>` gets `sort: { lists, cards }`. It never changes the board and never starts a sync.
+- `card.added` and `list.added` hold when it was made, as an ISO date. Older ones have none; their id ends in the time it was made, and that is used.
+- Dragging or moving a collection while collections are sorted changes nothing and offers **Use manual order**. The same for a link inside its collection. A link can still go to another collection.
+
+## 3. Website details
+
+- `card.site` also gets `author` and `published` (a date), when the page gives them.
+- In Cards with pictures on, a card without a picture, or with a broken one, shows its icon on a tile.
+- **Settings > Links and tabs > Fill in links already saved**: reads each website once, a few at a time, with progress and Stop. Only with the permission for website details. A link that gave nothing is not asked again in the same run.
+
+## 4. Notion
+
+| Column | Type | Holds |
+|---|---|---|
+| Link Order | number | was `Order`; renamed in place, so nothing in it is lost |
+| Collection Order | number | the place of the collection, the same on all its rows |
+| Image | url | `card.site.image` |
+| Site, Site Description, Author | text | `card.site` |
+| Published, Added | date | `card.site.published`, `card.added` |
+
+- A connected database gets the new columns at its next sync. A column of the same name but another type belongs to the user: leave it alone and do without.
+- **2.0.0 stops syncing with a database after the rename**, with an error and without removing anything. Update every computer.
+- Moving one collection changes only the rows of that collection. Both sides moved: Notion wins, as with links.
+- The first computer that syncs with 2.1.0 gives its order to Notion. **Settings > Boards > Use the order in Notion** puts the collections in the order of the options of the Collection column. It is a button and not automatic, because on another board that order can be wrong.
+- Details on both sides at the first sync: Notion's are kept, an empty cell is filled in.
+- A column that was deleted and made again is empty. That is not a wish to empty anything here.
+
+## 5. Search filters (proposal)
+
+A filter button in the search: collection, site, added from and to, and a switch for regex. No range of letters: sorting A to Z does that, and the regex `^[a-c]` too.
+
+## 6. Release
+
+Version 2.1.0, the upgrade test of the v2 plan (2.0.0 to 2.1.0 in the same folder, with a test database), `README.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/notion.md`. KP exports every board first, updates every computer, and publishes the release.
