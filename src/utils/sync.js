@@ -75,7 +75,7 @@ export async function syncBoard(boardId, { force = false, mayTrash = 0, mayRemov
 async function run(boardId, connection, may, onProgress, again = 0, fresh = new Map(), firstCount) {
   const { conn, dataSourceId } = connection
   const token = (await loadKeys()).find((k) => k.id === connection.keyId)?.token
-  if (!token) throw new Error('The key of this board is gone. Disconnect the board and connect it again.')
+  if (!token) throw new Error('The Notion key of this board is missing. Disconnect the board and connect it again.')
   const checkConnected = async () => {
     if ((await loadConnection(boardId))?.conn !== conn) throw new Stopped()
   }
@@ -272,7 +272,7 @@ async function run(boardId, connection, may, onProgress, again = 0, fresh = new 
   return {
     name: source.name,
     ...(ask && { ask, error: `${ask} links were removed here. Should they go to the trash in Notion too?` }),
-    ...(errors.length && { error: `${errors.length} link${errors.length === 1 ? '' : 's'} could not be sent. ${explain(errors[0])}${held ? ' The rows of the removed links were kept: make room in Notion first.' : ''}` }),
+    ...(errors.length && { error: `${errors.length} link${errors.length === 1 ? '' : 's'} could not be sent. ${explain(errors[0])}${held ? ' The rows of the removed links were kept. Make room in Notion first.' : ''}` }),
   }
 }
 

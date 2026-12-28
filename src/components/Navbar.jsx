@@ -6,8 +6,8 @@ import { LAYOUTS, nameOf, SIZES } from '../utils/settings'
 import { SORTS } from '../utils/sort'
 
 function syncHint({ connection, status, progress }) {
-  if (!connection) return 'Only on this computer. To sync with Notion, connect this board in Settings > Boards'
-  if (progress) return `Syncing ${progress.total ? `${progress.done}/${progress.total}.` : '…'} Keep this tab open until it is done. If you close it, the sync goes on next time.`
+  if (!connection) return 'Only in this browser. To sync with Notion, connect this board in Settings > Boards'
+  if (progress) return `Syncing${progress.total ? ` ${progress.done} of ${progress.total}.` : '…'} Keep this tab open until it is done. If you close it, the sync continues the next time you open this board.`
   if (status.ask || status.askRemove) return `${status.error} Answer in Settings > Boards.`
   if (status.error) return status.error
   return status.at

@@ -279,7 +279,7 @@ export default function App() {
       await updateLists(id, () => importedLists)
       sync(id)
     } catch (e) {
-      alert(`The import was not saved. Chrome says: ${e.message}`)
+      alert(`Nothing was imported, and the board is unchanged. Chrome says: ${e.message}`)
     }
   }
 
@@ -392,7 +392,7 @@ export default function App() {
     ...[['light', 'sun'], ['dark', 'moon'], ['system', 'system']].map(([name, icon]) => ({ title: `Theme: ${name}`, icon, run: () => handleSetting('theme', name) })),
     ...Object.entries(SORTS.lists).map(([how, name]) => ({ title: `Sort collections: ${name}`, icon: 'sort', run: () => handleSort('lists', how) })),
     ...Object.entries(SORTS.cards).map(([how, name]) => ({ title: `Sort links: ${name}`, icon: 'sort', run: () => handleSort('cards', how) })),
-    ...LAYOUTS.map((name) => ({ title: `Layout: ${name}`, icon: 'look', run: () => handleSetting('layout', name) })),
+    ...LAYOUTS.map((name) => ({ title: `Card layout: ${name}`, icon: 'look', run: () => handleSetting('layout', name) })),
     ...SIZES.map((name) => ({ title: `Card size: ${name}`, icon: 'look', run: () => handleSetting('size', name) })),
     ...boards.filter((b) => b.id !== boardId).map((b) => ({ title: `Go to board: ${b.name}`, icon: 'board', run: () => openBoard(b.id) })),
   ]
@@ -435,7 +435,7 @@ export default function App() {
   /** While something is sorted, its manual order is not what you see, so it cannot be changed by hand. */
   function offerManual(part) {
     setUndoAction({
-      message: `${part === 'lists' ? 'Collections' : 'Links'} are sorted: ${SORTS[part][sort[part]]}`,
+      message: `Not moved. ${part === 'lists' ? 'Collections' : 'Links'} are sorted: ${SORTS[part][sort[part]]}`,
       label: 'Use manual order',
       run: () => handleSort(part, 'manual'),
     })

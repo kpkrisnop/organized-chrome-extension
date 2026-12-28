@@ -58,7 +58,7 @@ export default function Card({ card, listId, show, showsDate, menu, isSelecting,
         type="checkbox"
         className="card-check"
         aria-label={`Select ${name}`}
-        title="Select. Shift-click selects up to here"
+        title="Select. Shift-click also selects the links in between"
         checked={isSelected}
         onChange={(e) => onSelect(card.id, e.nativeEvent.shiftKey)}
       />

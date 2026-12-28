@@ -16,7 +16,7 @@ Your boards are stored in your browser, and you don't need an account. If you li
 
 Choose a place where the folder can stay for good. Moving it later loses your boards.
 
-1. Download `tabonize-2.0.0.zip` from [Releases](https://github.com/kpkrisnop/tabonize/releases) and unzip it there. You get a folder called `tabonize`.
+1. Download the zip of the newest version from [Releases](https://github.com/kpkrisnop/tabonize/releases) and unzip it there. You get a folder called `tabonize`.
 
    Or build it yourself, with [Node.js](https://nodejs.org) 20 or newer and Git:
 
@@ -63,6 +63,10 @@ To export, open **Settings > Boards**, press the pencil next to a board and clic
 
 3. On `chrome://extensions`, press the reload icon on Tabonize. Then reload any New Tab pages that are still open.
 
+### From version 2.0.0, if you sync with Notion
+
+Update Tabonize on every computer. The first sync with 2.1.0 renames a column in your Notion database, and 2.0.0 then stops syncing with it. It shows an error and removes nothing. [The Notion guide](docs/notion.md#update-from-200) has the details.
+
 ### From version 1.x
 
 Do the same, and make sure the new version ends up in the folder Chrome already uses. If you loaded a copy of `dist` from somewhere else, replace the files inside that copy and keep the folder where it is. Then press the reload icon.
@@ -74,7 +78,7 @@ Your boards, Notion connections and theme stay as they were. The online backup f
 ### Save links
 
 - The toolbar button saves the page you are on. You can change the title, add a note, and pick the board and collection.
-- The panel on the right lists your open tabs. Drag one into a collection to save it.
+- The panel on the right lists your open tabs. Drag one into a collection to save it. To cancel, press Esc or drop it back on the panel.
 - **Save window as collection**, in the **+** menu, saves all tabs of a window at once.
 - **Add link** under a collection takes a link you paste.
 
@@ -88,7 +92,7 @@ The star on a link makes it a favourite. The sort button can put favourites firs
 
 ### Find them again
 
-Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes, your open tabs and your collections. It copes with typing mistakes, and it can also run commands or search the web.
+Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes and website details, your open tabs and your collections. It copes with typing mistakes, and it can also run commands or search the web.
 
 The filter button in the search narrows the links down by collection, website, favourites and the day they were added, with or without words. With **Regex** on, what you type is a regular expression: `^[a-c]` finds every title from A to C.
 
@@ -102,11 +106,13 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 
 ### Arrange your boards
 
-- Drag links and collections to reorder them. They stay where you put them.
-- Click a collection's title to fold it. Option-click or Alt-click folds all of them.
+- Drag links and collections to reorder them.
+- The sort button in the top bar shows collections and links from A to Z, from Z to A, or by the day they were added. This only changes the view in this browser. **Manual order** brings your own order back.
+- Click a collection's title to collapse it. Option-click or Alt-click collapses all of them.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - You can have several boards, and switch between them in the top bar.
-- **Settings > Appearance** has five card layouts, three sizes, and a light, a dark and a system theme. The appearance button at the top of the board changes the layout and the size too.
+- **Settings > Appearance** has five card layouts, three sizes, and a light, a dark and a system theme. The appearance button in the top bar changes the layout and the size too.
+- **Website details** show the description, picture, author and date of a website. Turn them on in **Settings > Links and tabs**. **Fill in details of saved links** adds them to links you already have.
 
 ## Notion sync
 
@@ -122,7 +128,7 @@ Your boards stay in this browser, and in your own Notion database if you connect
 
 - **Icons.** Many come from Google's icon service, which then sees the names of those websites. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
 - **Font.** The New Tab page loads the Inter font from Google Fonts.
-- **Website details.** The toolbar button reads the name, description and picture address from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it.
+- **Website details.** The toolbar button reads the name, description, picture address, author and date from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it. **Fill in details of saved links** does the same for older links, when you start it.
 - **Pictures.** They load from the websites themselves, in the Cards and Gallery layouts and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
 - **Notion.** Your Notion key is stored unencrypted in this browser profile, and is sent only to `api.notion.com`.
 
@@ -136,7 +142,7 @@ If you search the web from ⌘K, your words go to the search engine you chose in
 | `storage` | To keep your boards and settings in this browser |
 | `unlimitedStorage` | To store more than Chrome's usual 10 MB |
 | `activeTab` | To read the page you are on when you press the toolbar button |
-| `scripting` | To read a page's name, description and picture address, from the toolbar button or from an open tab if you turned on Website details |
+| `scripting` | To read a page's name, description, picture address, author and date, from the toolbar button or from an open tab if you turned on Website details |
 | `search` | To search the web from ⌘K with the search engine you chose in Chrome |
 | `https://api.notion.com/*` | To sync the boards you connect to Notion |
 
@@ -169,16 +175,21 @@ Try your changes in a separate Chrome profile, away from your own boards. [CONTE
     {
       "title": "Collection name",
       "color": "blue",
+      "added": "2026-12-28T09:30:00.000Z",
       "cards": [
         {
           "title": "Page title",
           "url": "https://example.com",
           "customTitle": "My label",
           "customDescription": "My note",
+          "starred": true,
+          "added": "2026-12-28T09:30:00.000Z",
           "site": {
             "name": "Example",
             "description": "What the website says about itself",
-            "image": "https://example.com/picture.png"
+            "image": "https://example.com/picture.png",
+            "author": "Ann Example",
+            "published": "2026-12-01"
           }
         }
       ]
@@ -187,7 +198,7 @@ Try your changes in a separate Chrome profile, away from your own boards. [CONTE
 }
 ```
 
-`color` and `site` are optional. A colour is `red`, `orange`, `yellow`, `green`, `blue`, `purple` or `pink`. Exported files also contain an `id` for each collection and link, and sometimes the address of an icon in `favIconUrl`. Import makes new ids.
+`color`, `added`, `starred` and `site` are optional. A colour is `red`, `orange`, `yellow`, `green`, `blue`, `purple` or `pink`. Exported files also contain an `id` for each collection and link, and sometimes the address of an icon in `favIconUrl`. Import makes new ids.
 
 ## License
 

@@ -71,7 +71,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
 
   const shown = useMemo(() => {
     const find = (items, most) => search(typed, items.map((item) => ({ ...item.search, item })), most).map((r) => ({ ...r, item: r.item.item }))
-    const web = typed && { name: 'Web', found: [{ item: { title: `Search the web for “${typed}”`, icon: 'open', run: () => onSearchWeb(typed) }, hits: [] }] }
+    const web = typed && { name: 'Web', found: [{ item: { title: `Search the web for "${typed}"`, icon: 'open', run: () => onSearchWeb(typed) }, hits: [] }] }
     if (usesRegex || isFiltered) {
       const found = usesRegex ? regex.found : typed ? find(links) : links.map((item) => ({ item, hits: [] }))
       const count = `${found.length} ${found.length === 1 ? 'link' : 'links'}`

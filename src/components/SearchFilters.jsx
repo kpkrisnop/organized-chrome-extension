@@ -18,8 +18,8 @@ export default function SearchFilters({ filters, isRegex, boards, sites, onChang
         <Icon name="down" size={12} />
       </div>
       <div className={look(site)}>
-        <select aria-label="Site" value={site} onChange={(e) => onChange({ site: e.target.value })}>
-          <option value="">Any site</option>
+        <select aria-label="Website" value={site} onChange={(e) => onChange({ site: e.target.value })}>
+          <option value="">Any website</option>
           {sites.map((name) => <option key={name}>{name}</option>)}
         </select>
         <Icon name="down" size={12} />

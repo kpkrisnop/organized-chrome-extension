@@ -107,17 +107,17 @@ export function cleanSite(raw, pageUrl) {
 // Rejects with a user-facing message string.
 export function parseTabonizeFile(file) {
   return new Promise((resolve, reject) => {
-    if (!file) return reject('No file selected.')
-    if (!file.name.endsWith('.json')) return reject('Please upload a .json file.')
+    if (!file) return reject('No file was chosen. Choose a file that Tabonize exported.')
+    if (!file.name.endsWith('.json')) return reject('This is not a .json file. Choose a file that Tabonize exported.')
     const reader = new FileReader()
-    reader.onerror = () => reject('Could not read the file.')
+    reader.onerror = () => reject('The file could not be read. Try again, or choose another copy.')
     reader.onload = (e) => {
       try {
         const lists = normalizeImportedData(JSON.parse(e.target.result))
-        if (lists.length === 0) return reject('No collections found in the file.')
+        if (lists.length === 0) return reject('This file has no collections, so nothing was imported. Choose a file that Tabonize exported.')
         resolve(lists)
       } catch {
-        reject('Could not parse the file. Make sure it is a valid tabonize.json.')
+        reject('This file is damaged or was not exported by Tabonize. Nothing was imported. Choose another file.')
       }
     }
     reader.readAsText(file)

@@ -5,17 +5,17 @@ Each board can have its own Notion database. Every link is one row. Edit, add, m
 ## Connect
 
 1. In Notion's [developer portal](https://app.notion.com/developers/connections), make a new connection with an **API token**. Allow it to read, update and insert content.
-2. In Notion, open an empty database, or a page in which Tabonize may make one. Under **••• > Connections**, add your connection. The key then sees this and nothing else.
+2. In Notion, open an empty database, or a page in which Tabonize may make one. Under **••• > Connections**, add your connection. The key then has access to this and nothing else.
 3. In Tabonize, open **Settings > Notion keys**, click **Add a key**, paste the token and click **Add key**.
 4. In **Settings > Boards**, press the pencil of a board. Choose the key and the database, or **New database in the page …**, and click **Connect**. If both sides already have links, Tabonize shows the numbers first and joins them after **Join them**.
 
-The first sync sends about 2 to 3 links per second. Keep the tab open; if you close it, the sync goes on next time.
+The first sync sends about 2 to 3 links per second. Keep the tab open. If you close it, the sync continues the next time you open the board.
 
-Another computer or Chrome profile: do steps 3 and 4 there with the same database. Its board then shares the links.
+To use the same links on another computer or in another Chrome profile, do steps 3 and 4 there with the same database.
 
 **Change connection** connects a board to another database, or to the same one with another key. It counts as disconnecting and connecting again: nothing changes in the old database, and Tabonize asks before it joins links on both sides.
 
-**Replace a key** in **Settings > Notion keys**. The new one must open every database that uses it.
+To replace a key, open it in **Settings > Notion keys**, paste the new token and click **Replace key**. The new token must have access to every database that used the old one.
 
 ## Columns
 
@@ -31,7 +31,7 @@ Another computer or Chrome profile: do steps 3 and 4 there with the same databas
 | Added | When the link was saved |
 | Favourite | Ticked for a link with a star |
 
-The first five are needed for syncing. Tabonize adds the others by itself. If you have a column with one of those names but another type, it stays yours, and Tabonize does without.
+The first five are needed for syncing. Tabonize adds the others by itself. If you have a column with one of those names but another type, Tabonize leaves it alone and does not sync that detail.
 
 Other columns are yours. Do not rename or retype these; the title column may have any name. In Notion, group a view by Collection and sort by Link Order to see the board as it is here.
 

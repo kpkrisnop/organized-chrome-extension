@@ -9,7 +9,7 @@ import { COLORS, addedAt, getFaviconUrl, isMac, knownColor, makeCard, showDay } 
 
 const PEEK = 10 // icons on a line
 const OPEN_AFTER_MS = 600
-const TOGGLE_HINT = `Collapse or expand (${isMac ? 'Option' : 'Alt'}-click: all)`
+const TOGGLE_HINT = `Collapse or expand. ${isMac ? 'Option' : 'Alt'}-click for all collections`
 
 /** isLine: only the header, while a collection is dragged. showsDate: { list, cards }, when they are sorted by it. */
 export default function List({
@@ -137,7 +137,7 @@ export default function List({
           >
             {list.title}
             <span className="list-count">{list.cards.length}</span>
-            {showsDate.list && addedAt(list) > 0 && <span className="list-date">made {showDay(addedAt(list))}</span>}
+            {showsDate.list && addedAt(list) > 0 && <span className="list-date">added {showDay(addedAt(list))}</span>}
             {isShort && (
               <span className="list-peek">
                 {list.cards.slice(0, PEEK).map((card) => (
@@ -188,7 +188,7 @@ export default function List({
               <input
                 ref={urlInputRef}
                 className="card-input"
-                placeholder="Paste a URL…"
+                placeholder="Paste a link"
                 value={newCardUrl}
                 autoFocus
                 onChange={(e) => setNewCardUrl(e.target.value)}
