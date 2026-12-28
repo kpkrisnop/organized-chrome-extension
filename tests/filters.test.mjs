@@ -66,6 +66,14 @@ check('regex: ^ and $ are about the title or the address, not the note or the co
   assert.deepEqual(regex('kitchen$'), [])
 })
 
+check('regex: ^ does not find the h of https, and a space is not found where there is none', () => {
+  assert.deepEqual(regex('^[f-j]'), [])
+  assert.deepEqual(regex('^[^a-c]'), ['Zebra', 'Doughnuts'])
+  assert.deepEqual(regex('\\s'), ['Banana bread', 'apple pie', 'Zebra'])
+  assert.deepEqual(regex('^zeb|kitchen'), ['Zebra', 'Banana bread', 'apple pie'])
+  assert.deepEqual(regex('^x|[$^]|\\^'), [])
+})
+
 check('regex: what is marked, also when nothing or an empty text matches', () => {
   assert.deepEqual(searchRegex('nan', texts)[0], { index: 1, hits: [2, 3, 4] })
   assert.deepEqual(searchRegex('x*', texts).map((r) => r.hits), [[], [], [], []])

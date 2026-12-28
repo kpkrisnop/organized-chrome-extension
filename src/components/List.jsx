@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useSortable, SortableContext, rectSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -56,6 +56,14 @@ export default function List({
     return () => clearTimeout(timer)
   }, [isWaiting]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // While a link is dragged no collection gets shorter: the ones below would move up under the pointer.
+  const element = useRef(null)
+  const isCardDrag = active?.data.current?.type === 'card'
+  useLayoutEffect(() => {
+    const { style } = element.current
+    style.minHeight = isCardDrag && !isLine ? `${element.current.offsetHeight}px` : ''
+  })
+
   const show = {
     note: settings.showNotes && ['cards', 'list'].includes(settings.layout),
     picture: settings.showPictures && ['cards', 'gallery'].includes(settings.layout),
@@ -103,7 +111,7 @@ export default function List({
 
   return (
     <div
-      ref={setSortableRef}
+      ref={(node) => { element.current = node; setSortableRef(node) }}
       id={`list-${list.id}`}
       style={style}
       data-color={knownColor(list.color)}

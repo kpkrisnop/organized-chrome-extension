@@ -40,19 +40,26 @@ export function regexError(pattern) {
   }
 }
 
+/** The same regex, but these anchors match nowhere. A \^ or a [^a] is not an anchor. */
+const without = (pattern, anchors) =>
+  toRegex(pattern.replace(/\\.|\[(?:\\.|[^\]\\])*\]|[\^$]/gs, (part) => (anchors.includes(part) ? '(?!)' : part)))
+
 /**
  * texts: [{ title, url, other }]. Returns [{ index, hits }] like the fuzzy search, those found by their title first.
- * ^ and $ are the start and the end of the title or the address, so ^[a-c] is every title from A to C.
+ * ^ and $ are the start and the end of the title, so ^[f-j] is every title from F to J. $ is also the end of the address.
+ * ^ is its start only in a regex with http in it: nearly every address starts with an h.
  * A regex can take forever: only regexWorker.js calls this, because it can be stopped.
  */
 export function searchRegex(pattern, texts) {
   const regex = toRegex(pattern)
+  const inUrl = /http/i.test(pattern) ? regex : without(pattern, '^')
+  const inOther = without(pattern, '^$')
   const byTitle = []
   const byOther = []
   texts.forEach(({ title, url, other }, index) => {
     const found = regex.exec(title)
     if (found) byTitle.push({ index, hits: Array.from({ length: found[0].length }, (_, i) => found.index + i) })
-    else if (regex.test(url) || regex.test(`\n${other}\n`)) byOther.push({ index, hits: [] })
+    else if (inUrl.test(url) || other.split('\n').some((line) => line && inOther.test(line))) byOther.push({ index, hits: [] })
   })
   return [...byTitle, ...byOther]
 }

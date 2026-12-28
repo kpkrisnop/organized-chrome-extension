@@ -187,7 +187,8 @@ function readPage(page, titleColumn) {
   for (const [field, [column, type]] of Object.entries(MORE)) {
     if (p[column]?.type !== type) continue
     const start = p[column].date?.start ?? ''
-    more[field] = field === 'added' ? minute(start) : field === 'published' ? start.slice(0, 10) : READ[type](p[column])
+    more[field] = field === 'added' ? minute(start.length === 10 ? `${start}T00:00` : start) : // a day without a time starts here, not in Greenwich
+       field === 'published' ? start.slice(0, 10) : READ[type](p[column])
   }
   return {
     page: page.id,
