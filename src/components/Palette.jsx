@@ -21,6 +21,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
   const [chosenFilters, setChosenFilters] = useState(NO_FILTERS)
   const [isRegex, setIsRegex] = useState(false)
   const listRef = useRef(null)
+  const inputRef = useRef(null)
   const loaded = useAllBoards(boards, boardId, lists)
 
   const sites = useMemo(() => sitesOf(loaded.flatMap(({ lists }) => lists.flatMap((list) => list.cards))), [loaded])
@@ -120,6 +121,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
     <Dialog className="palette" label="Search" onClose={onClose}>
       <div className="palette-search">
         <input
+          ref={inputRef}
           className="palette-input"
           type="text"
           role="combobox"
@@ -153,6 +155,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
           sites={sites}
           onChange={(change) => { setChosenFilters({ ...filters, ...change }); setChosen(0) }}
           onRegex={(on) => { setIsRegex(on); setChosen(0) }}
+          onDone={() => inputRef.current.focus()}
         />
       )}
       <p className="palette-hint" role="status">{hint}</p>
