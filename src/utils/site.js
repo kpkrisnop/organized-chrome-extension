@@ -1,4 +1,4 @@
-/* The name, description and picture of a website, from its meta tags. All of it is text from strangers. */
+/* The name, description, picture, author and date of a website, from its meta tags. All of it is text from strangers. */
 import { cleanSite, usesHttp } from './helpers'
 import { findOpenTab } from './tabs'
 
@@ -33,7 +33,18 @@ export function readMeta(page = document) {
     }
     return ''
   }
+  const item = (selector) => { const found = page.querySelector(selector); return (found?.getAttribute('content') ?? found?.textContent ?? '').trim() }
+  // What search engines read: one object, several, or a graph of them.
+  const facts = []
+  for (const script of page.querySelectorAll('script[type="application/ld+json"]')) {
+    try { facts.push(...[JSON.parse(script.textContent)].flat().flatMap((fact) => [fact, ...[fact?.['@graph'] ?? []].flat()])) } catch { /* not valid */ }
+  }
+  const dated = facts.find((fact) => fact?.datePublished)
+  const writer = [(dated ?? facts.find((fact) => fact?.author))?.author].flat()[0]
+  const isName = (text) => typeof text === 'string' && text && !/^https?:/i.test(text)
   return {
+    author: [content('author', 'article:author', 'parsely-author'), item('[itemprop="author"] [itemprop="name"]'), writer?.name ?? writer].find(isName) ?? '',
+    published: content('article:published_time', 'datePublished', 'parsely-pub-date') || item('meta[itemprop="datePublished"]') || dated?.datePublished || '',
     name: content('og:site_name', 'application-name'),
     description: content('og:description', 'description', 'twitter:description'),
     image: content('og:image', 'og:image:url', 'twitter:image'),

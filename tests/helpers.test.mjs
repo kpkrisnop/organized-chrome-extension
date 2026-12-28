@@ -27,6 +27,14 @@ check('website details: only text, and only an https picture', () => {
   assert.equal(cleanSite(null, page), undefined)
 })
 
+check('website details: an author who is a name, and a day', () => {
+  assert.deepEqual(cleanSite({ author: ' Ann ', published: '2024-03-05T23:30:00-08:00' }), { author: 'Ann', published: '2024-03-05' })
+  assert.deepEqual(cleanSite({ published: 'March 5, 2024' }), { published: '2024-03-05' })
+  assert.deepEqual(cleanSite({ published: '2024-03-05T08:00:00Z' }), { published: '2024-03-05' })
+  for (const published of ['yesterday', '5', '2024-99-99', '', null, {}]) assert.equal(cleanSite({ published }), undefined)
+  assert.equal(cleanSite({ author: 'https://example.com/ann' }), undefined)
+})
+
 check('import keeps website details and drops bad ones', () => {
   const cards = [{ url: 'https://a.com', site: { name: 'A', image: 'https://a.com/p.png', more: 1 } }, { url: 'https://b.com', site: 'text' }, { url: 'https://c.com', site: { image: 'http://c.com/p.png' } }]
   const [list] = normalizeImportedData({ lists: [{ title: 'L', cards }] })
