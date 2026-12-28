@@ -2,6 +2,18 @@ export function generateId() {
   return Math.random().toString(36).slice(2, 9) + Date.now().toString(36)
 }
 
+const FIRST = Date.UTC(2020, 0) // nothing was saved before that
+/** When an id was made: generateId ends with it. 0 for any other id. */
+function timeOfId(id) {
+  const time = parseInt(String(id ?? '').slice(-8), 36)
+  return String(id).length > 8 && time > FIRST && time < Date.now() + 86_400_000 ? time : 0
+}
+/** When a link or a collection was added, in milliseconds. Those from before 2.1.0 have no date, but their id tells. 0 when unknown. */
+export const addedAt = (item) => Date.parse(item.added) || timeOfId(item.id)
+/** The same as it is stored: { added }, or nothing. */
+export const keepAdded = (item) => { const time = addedAt(item); return time ? { added: new Date(time).toISOString() } : {} }
+export const showDay = (time) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
 export function getFaviconUrl(url) {
   if (!url) return ''
   try {
@@ -29,7 +41,7 @@ export function makeCard(link, { title = '', note = '' } = {}) {
   const url = toUrl(link)
   let name = url
   try { name = new URL(url).hostname || url } catch { /* kept as it was typed */ }
-  return { id: generateId(), title: name, url, customTitle: title.trim() || name, customDescription: note.trim() }
+  return { id: generateId(), title: name, url, customTitle: title.trim() || name, customDescription: note.trim(), added: new Date().toISOString() }
 }
 
 /** An open tab as a card. */
@@ -40,6 +52,7 @@ export const cardOfTab = (tab) => ({
   customTitle: tab.title || tab.url,
   customDescription: '',
   favIconUrl: tab.favIconUrl || '',
+  added: new Date().toISOString(),
 })
 
 /** All tabs of a window as a collection, named after this moment: in Notion two collections with one name are one. */
@@ -109,6 +122,7 @@ export function normalizeImportedData(data) {
     id: generateId(),
     title: text(list.title) || 'Untitled',
     ...(knownColor(list.color) && { color: list.color }),
+    ...keepAdded({ id: text(list.id), added: text(list.added) }),
     cards: (list.cards || []).map((card) => ({
       id: generateId(),
       title: text(card.title),
@@ -117,6 +131,7 @@ export function normalizeImportedData(data) {
       customDescription: text(card.customDescription),
       ...icon(card.favIconUrl),
       ...site(card.site),
+      ...keepAdded({ id: text(card.id), added: text(card.added) }),
     })),
   }))
 }

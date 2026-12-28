@@ -114,6 +114,22 @@ input { font-family: inherit; }
   gap: 6px;
 }
 
+.sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sort-btn:hover { background: var(--bg-hover); color: var(--text); }
+.sort-btn--on { background: var(--accent-light); color: var(--accent); }
+
 /* Icon buttons of the top bar and of the settings window */
 .icon-btn {
   position: relative;
@@ -326,6 +342,8 @@ input { font-family: inherit; }
   color: var(--text-secondary);
   margin-left: 6px;
 }
+
+.list-date { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 
 .list-menu-btn {
   width: 24px;
@@ -892,6 +910,8 @@ input { font-family: inherit; }
 
 .menu-item:hover,
 .menu-item:focus { background: var(--bg-hover); outline: none; }
+
+.menu-heading { padding: 6px 9px 3px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
 
 .menu-colors { display: flex; gap: 6px; padding: 7px 9px; }
 

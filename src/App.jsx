@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -23,14 +23,15 @@ import Settings from './components/Settings'
 import { cardOfTab, getFaviconUrl, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
 import {
   connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
-  loadSettings, loadCollapsed, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
-  updateBoards, updateCollapsed, updateLists, updateSettings, viewKey,
+  loadSettings, loadCollapsed, loadSort, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
+  updateBoards, updateCollapsed, updateLists, updateSettings, updateSort, viewKey,
 } from './utils/storage'
 import {
   addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveList, moveListToEdge, orderLists, removeCard, removeList, renameList,
   restoreCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
+import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
 import { syncBoard } from './utils/sync'
 import { askToReadSites, canReadSites, loadSite, onSitePermission, siteOfTab, stopReadingSites } from './utils/site'
 import { askToNameGroups, isBrowserPage, openGroup, openLink, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
@@ -74,6 +75,7 @@ export default function App() {
   const [boardId, setBoardId] = useState(null)
   const [lists, setLists] = useState(null) // null while a board is loading
   const [collapsed, setCollapsed] = useState([]) // ids of collections, kept on this computer only
+  const [sort, setSort] = useState(MANUAL) // how it is shown on this computer; `lists` is always in the manual order
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [activeTabs, setActiveTabs] = useState([])
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'light') // light, dark or system
@@ -89,6 +91,8 @@ export default function App() {
   const [connection, setConnection] = useState(null)
   const [syncStatus, setSyncStatus] = useState({})
   const [progress, setProgress] = useState({}) // by board id: { done, total } while this tab syncs it
+
+  const shownLists = useMemo(() => lists && sortBoard(preview ?? lists, sort), [preview, lists, sort])
 
   const boardRef = useRef(null)
   const unsaved = useRef({ edits: 0 }) // edits of this tab on their way to storage; a new object per opened board
@@ -129,11 +133,12 @@ export default function App() {
     setLink(null)
     setNewListId(null) // coming back to a board does not ask for the name again
     saveActiveBoard(id)
-    const [savedLists, savedCollapsed, savedConnection, savedStatus] =
-      await Promise.all([loadLists(id), loadCollapsed(id), loadConnection(id), loadStatus(id)])
+    const [savedLists, savedCollapsed, savedSort, savedConnection, savedStatus] =
+      await Promise.all([loadLists(id), loadCollapsed(id), loadSort(id), loadConnection(id), loadStatus(id)])
     if (boardRef.current !== id) return
     setLists(savedLists ?? [])
     setCollapsed(savedCollapsed)
+    setSort(savedSort)
     setConnection(savedConnection)
     setSyncStatus(savedStatus)
   }
@@ -149,7 +154,10 @@ export default function App() {
       setBoards(all)
       if (!all.some((b) => b.id === id)) return openBoard(all[0].id, { leavesDeleted: true })
     }
-    if (changes[viewKey(id)]) setCollapsed(changes[viewKey(id)].newValue?.collapsed ?? [])
+    if (changes[viewKey(id)]) {
+      setCollapsed(changes[viewKey(id)].newValue?.collapsed ?? [])
+      setSort(withSort(changes[viewKey(id)].newValue?.sort))
+    }
     if (changes[connectionKey(id)]) setConnection(changes[connectionKey(id)].newValue ?? null)
     if (changes[statusKey(id)]) setSyncStatus(changes[statusKey(id)].newValue ?? {})
     if (changes[listsKey(id)] && !unsaved.current.edits) setLists(changes[listsKey(id)].newValue ?? [])
@@ -356,6 +364,8 @@ export default function App() {
       ? { title: 'Sync now', icon: 'sync', run: () => sync(boardId, { force: true }) }
       : { title: 'Connect this board to Notion', icon: 'sync', run: () => showSettingsOf(boardId) },
     ...[['light', 'sun'], ['dark', 'moon'], ['system', 'system']].map(([name, icon]) => ({ title: `Theme: ${name}`, icon, run: () => handleSetting('theme', name) })),
+    ...Object.entries(SORTS).map(([how, name]) => ({ title: `Sort collections: ${name}`, icon: 'sort', run: () => handleSort('lists', how) })),
+    ...Object.entries(SORTS).map(([how, name]) => ({ title: `Sort links: ${name}`, icon: 'sort', run: () => handleSort('cards', how) })),
     ...LAYOUTS.map((name) => ({ title: `Layout: ${name}`, icon: 'look', run: () => handleSetting('layout', name) })),
     ...SIZES.map((name) => ({ title: `Card size: ${name}`, icon: 'look', run: () => handleSetting('size', name) })),
     ...boards.filter((b) => b.id !== boardId).map((b) => ({ title: `Go to board: ${b.name}`, icon: 'board', run: () => openBoard(b.id) })),
@@ -370,7 +380,7 @@ export default function App() {
   }
 
   function handleNewLink() {
-    if (lists.length) setLink({ listId: topmostList(lists).id })
+    if (lists.length) setLink({ listId: topmostList(shownLists).id })
     else handleNewList(null)
   }
 
@@ -390,10 +400,26 @@ export default function App() {
     })
   }
 
+  /** part: 'lists' or 'cards' */
+  function handleSort(part, how) {
+    setSort((old) => ({ ...old, [part]: how }))
+    updateSort(boardId, { [part]: how }).catch(() => {}) // it is only the look
+  }
+
+  /** While something is sorted, its manual order is not what you see, so it cannot be changed by hand. */
+  function offerManual(part) {
+    setUndoAction({
+      message: `${part === 'lists' ? 'Collections' : 'Links'} are sorted: ${SORTS[sort[part]]}`,
+      label: 'Use manual order',
+      run: () => handleSort(part, 'manual'),
+    })
+  }
+
   const handleListExpand = (listId) => changeCollapsed((old) => old.filter((id) => id !== listId))
 
   /** An edit that only changes the order of the collections. */
   function reorder(edit, message) {
+    if (sort.lists !== 'manual') return offerManual('lists')
     const before = lists.map((l) => l.id)
     if (edit(lists).every((l, i) => l.id === before[i])) return
     commit(edit)
@@ -644,6 +670,11 @@ export default function App() {
         commit(moveCard(active.id, overListId, null))
         return
       }
+      if (sort.cards !== 'manual') {
+        if (target.id !== findListIdByCardId(active.id)) commit(moveCard(active.id, target.id, null))
+        else if (over.id !== active.id) offerManual('cards')
+        return
+      }
       let cards = target.cards
       const from = cards.findIndex((c) => c.id === active.id)
       const to = cards.findIndex((c) => c.id === over.id)
@@ -688,6 +719,8 @@ export default function App() {
           notion={{ connection, status: syncStatus, progress: progress[boardId] }}
           onSync={() => sync(boardId, { force: true })}
           onOpenSettings={() => setSettings({ topic: 'boards' })}
+          sort={sort}
+          onSort={handleSort}
           onSearch={() => setIsSearching(true)}
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}
@@ -696,7 +729,8 @@ export default function App() {
         <div className="main-layout">
           <Board
             key={boardId}
-            lists={preview ?? lists}
+            lists={shownLists}
+            sort={sort}
             collapsed={collapsed}
             settings={preferences}
             sorting={activeItem?.type === 'list' ? activeItem : null}

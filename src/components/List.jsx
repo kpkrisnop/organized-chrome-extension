@@ -5,15 +5,15 @@ import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import Icon from './Icon'
 import Menu from './Menu'
-import { COLORS, getFaviconUrl, isMac, knownColor, makeCard } from '../utils/helpers'
+import { COLORS, addedAt, getFaviconUrl, isMac, knownColor, makeCard, showDay } from '../utils/helpers'
 
 const PEEK = 10 // icons on a line
 const OPEN_AFTER_MS = 600
 const TOGGLE_HINT = `Collapse or expand (${isMac ? 'Option' : 'Alt'}-click: all)`
 
-/** isLine: only the header, while a collection is dragged. */
+/** isLine: only the header, while a collection is dragged. showsDate: { list, cards }, when they are sorted by it. */
 export default function List({
-  list, settings, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onDelete,
+  list, settings, showsDate, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onDelete,
   onCardAdd, onCardOpen, cardMenu,
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -136,6 +136,7 @@ export default function List({
           >
             {list.title}
             <span className="list-count">{list.cards.length}</span>
+            {showsDate.list && addedAt(list) > 0 && <span className="list-date">made {showDay(addedAt(list))}</span>}
             {isShort && (
               <span className="list-peek">
                 {list.cards.slice(0, PEEK).map((card) => (
@@ -165,7 +166,7 @@ export default function List({
       {!isShort && <SortableContext items={cardIds} strategy={settings.layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
-            <Card key={card.id} card={card} listId={list.id} show={show} menu={cardMenu(card, list.id)} onOpen={onCardOpen} />
+            <Card key={card.id} card={card} listId={list.id} show={show} showsDate={showsDate.cards} menu={cardMenu(card, list.id)} onOpen={onCardOpen} />
           ))}
 
           {/* Inline new card input */}

@@ -4,7 +4,7 @@ import Icon from './Icon'
 
 const EDGE = 8
 
-/** A button that opens a list of actions. items: { label, icon, checked, onSelect }, { colors, value, onSelect }, { label, icon, items } for a second list, or null for a line. */
+/** A button that opens a list of actions. items: { label, icon, checked, onSelect }, { colors, value, onSelect }, { label, icon, items } for a second list, { heading }, or null for a line. */
 export default function Menu({ className, label, title, items }) {
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
@@ -79,6 +79,8 @@ export function MenuList({ items, at, button, onClose }) {
     <div ref={ref} className="menu" role="menu" onKeyDown={handleKeyDown} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation() }}>
       {shown.map((item, i) => (item?.colors ? (
         <Colors key={i} {...item} onSelect={(color) => { close(); item.onSelect(color) }} />
+      ) : item?.heading ? (
+        <p key={i} className="menu-heading">{item.heading}</p>
       ) : item ? (
         <button
           key={i}
@@ -88,7 +90,7 @@ export function MenuList({ items, at, button, onClose }) {
           tabIndex={-1}
           onClick={() => { if (item.items) setShown(item.items); else { close(); item.onSelect() } }}
         >
-          <Icon name={item.icon} size={14} />
+          {item.icon && <Icon name={item.icon} size={14} />}
           <span className="menu-label">{item.label}</span>
           {item.checked && <Icon name="check" size={14} />}
           {item.items && <Icon name="right" size={12} />}
