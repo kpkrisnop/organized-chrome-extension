@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import Menu from './Menu'
 import { isMac } from '../utils/helpers'
+import { LAYOUTS, nameOf, SIZES } from '../utils/settings'
 import { SORTS } from '../utils/sort'
 
 function syncHint({ connection, status, progress }) {
@@ -20,7 +21,7 @@ const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'system' }
 
 export default function Navbar({
   theme, onTheme, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
-  sort, onSort, onSearch, onNewLink, onNewList, onSaveWindow,
+  sort, onSort, settings, onSetting, onSearch, onNewLink, onNewList, onSaveWindow,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
@@ -29,6 +30,7 @@ export default function Navbar({
   const themeHint = `Theme: ${theme}${theme === 'system' ? ' (follows this computer)' : ''}. Click for ${nextTheme}`
 
   const sortItems = (part) => Object.entries(SORTS).map(([how, label]) => ({ label, checked: sort[part] === how, onSelect: () => onSort(part, how) }))
+  const lookItems = (setting, values) => values.map((value) => ({ label: nameOf(value), checked: settings[setting] === value, onSelect: () => onSetting(setting, value) }))
   const sortName = sort.lists !== 'manual' ? SORTS[sort.lists] : sort.cards !== 'manual' ? `Links: ${SORTS[sort.cards]}` : ''
 
   // The sync icon always finishes its turn, so it never jumps back when a sync ends halfway.
@@ -72,6 +74,12 @@ export default function Navbar({
           title={sortName ? `Sorted: ${sortName}. Your manual order is kept` : 'Sort collections and links'}
           label={<><Icon name="sort" />{sortName}</>}
           items={[{ heading: 'Collections' }, ...sortItems('lists'), null, { heading: 'Links in each collection' }, ...sortItems('cards')]}
+        />
+        <Menu
+          className="icon-btn"
+          title="Appearance: card layout and size"
+          label={<Icon name="look" />}
+          items={[{ heading: 'Card layout' }, ...lookItems('layout', LAYOUTS), null, { heading: 'Card size' }, ...lookItems('size', SIZES)]}
         />
         <button
           className={`icon-btn${progress || isTurning ? ' icon-btn--busy' : ''}`}

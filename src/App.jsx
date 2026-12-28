@@ -740,6 +740,8 @@ export default function App() {
           onOpenSettings={() => setSettings({ topic: 'boards' })}
           sort={sort}
           onSort={handleSort}
+          settings={preferences}
+          onSetting={handleSetting}
           onSearch={() => setIsSearching(true)}
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}

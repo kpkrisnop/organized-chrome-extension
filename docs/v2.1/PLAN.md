@@ -12,7 +12,7 @@ KP approved the mock on 2026-12-28. Build it in the order below, one pull reques
 - [x] 3. Website details: author, date, a picture for every card, fill in old links
 - [x] 4. Notion: collection order and the new columns
 - [x] 5. Search filters
-- [ ] 6. Appearance button (#20)
+- [x] 6. Appearance button (#20)
 - [ ] 7. Gallery (#18)
 - [ ] 8. Favourites (#19)
 - [ ] 9. Select several links (#21)

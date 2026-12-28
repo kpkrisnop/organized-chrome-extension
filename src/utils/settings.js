@@ -2,6 +2,8 @@
 
 export const LAYOUTS = ['compact', 'cards', 'list', 'icons']
 export const SIZES = ['small', 'medium', 'large']
+/** How a layout or a size is called on screen. */
+export const nameOf = (value) => value[0].toUpperCase() + value.slice(1)
 export const OPEN_IN = ['new', 'same']
 
 const VALUES = {

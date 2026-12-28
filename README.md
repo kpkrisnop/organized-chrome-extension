@@ -100,7 +100,7 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 - Click a collection's title to fold it. Option-click or Alt-click folds all of them.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - You can have several boards, and switch between them in the top bar.
-- **Settings > Appearance** has four card layouts, three sizes, and a light, a dark and a system theme.
+- **Settings > Appearance** has four card layouts, three sizes, and a light, a dark and a system theme. The appearance button at the top of the board changes the layout and the size too.
 
 ## Notion sync
 
