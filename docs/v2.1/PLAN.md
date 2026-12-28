@@ -89,7 +89,7 @@ KP put all four into 2.1.0 on 2026-12-28. Sorting by name, date and collection (
 - `card.starred` is `true`, or missing. `normalizeImportedData` keeps it, so it survives Export and Import. A test covers that.
 - A star on the card: shown when hovering, and always when it is a favourite. Also in the ⋯ menu.
 - Sort links: **Favourites first**, then the manual order. In the search filters: only favourites.
-- **Notion:** a checkbox column `Favourite`. KP's Claude adds it, after the rest of this step is merged. Leave `merge.js`, `sync.js` and `notion.js` alone.
+- **Notion:** a checkbox column `Favourite`. When a board and a database meet for the first time, a star on either side counts.
 
 ### 9. Select several links (#21)
 

@@ -2,7 +2,7 @@
 // edit times rounded to the minute, paging, queries that never return trashed rows, options without regard to case that get
 // a colour, unknown columns refused, 401/404/429/5xx. Used by the unit tests as fetch() and by the e2e tests behind a local server.
 
-const EMPTY: Record<string, unknown> = { title: [], rich_text: [], number: null, select: null, multi_select: [], url: null, files: [], date: null };
+const EMPTY: Record<string, unknown> = { title: [], rich_text: [], number: null, select: null, multi_select: [], url: null, files: [], date: null, checkbox: false };
 const COLORS = ['blue', 'green', 'pink', 'orange', 'purple', 'red', 'yellow', 'brown', 'gray', 'default'];
 
 interface Column { id: string; name: string; type: string; options: { id: string; name: string; color: string }[] }
@@ -112,6 +112,7 @@ export class NotionSim {
         : c.type === 'select' ? v && { ...this.option(c, v.name) }
         : c.type === 'multi_select' ? (() => { if (v.length > 100) throw bad('at most 100 options'); return [...new Set(v.map((o: any) => this.option(c, o.name)))].map((o: any) => ({ ...o })); })()
         : c.type === 'url' ? v && url(v)
+        : c.type === 'checkbox' ? (() => { if (typeof v !== 'boolean') throw bad(name + ' should be a boolean.'); return v; })()
         : c.type === 'files' ? v.map((f: any) => (f.type === 'file' ? f : { type: 'external', name: f.name, external: { url: url(f.external.url) } }))
         : c.type === 'date' ? v && { start: this.minuteDates ? minute(Date.parse(v.start)) : v.start, end: null, time_zone: null }
         : v;

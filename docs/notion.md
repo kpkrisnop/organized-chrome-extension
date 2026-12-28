@@ -29,6 +29,7 @@ Another computer or Chrome profile: do steps 3 and 4 there with the same databas
 | Collection Order | The position of the collection on the board, the same number on all its rows |
 | Image, Site, Site Description, Author, Published | What the website says about itself. Only `https` pictures. |
 | Added | When the link was saved |
+| Favourite | Ticked for a link with a star |
 
 The first five are needed for syncing. Tabonize adds the others by itself. If you have a column with one of those names but another type, it stays yours, and Tabonize does without.
 

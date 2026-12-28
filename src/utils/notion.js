@@ -20,6 +20,7 @@ const MORE = {
   author: ['Author', 'rich_text'],
   published: ['Published', 'date'],
   added: ['Added', 'date'],
+  starred: ['Favourite', 'checkbox'],
 }
 const ALL_COLUMNS = { ...COLUMNS, ...Object.fromEntries(Object.values(MORE)) }
 
@@ -177,6 +178,7 @@ const READ = {
   number: (cell) => cell.number ?? null,
   url: (cell) => cell.url ?? '',
   rich_text: (cell) => plain(cell.rich_text),
+  checkbox: (cell) => cell.checkbox === true,
 }
 
 function readPage(page, titleColumn) {
