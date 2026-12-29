@@ -23,7 +23,7 @@ import useSystemTheme from './components/useSystemTheme'
 import Settings from './components/Settings'
 import { cardOfTab, getFaviconUrl, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
 import {
-  connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
+  addBoards, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadSettings, loadCollapsed, loadSort, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
   updateBoards, updateCollapsed, updateLists, updateSettings, updateSort, viewKey,
 } from './utils/storage'
@@ -35,6 +35,7 @@ import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
 import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
+import { countLinks } from './utils/importPlan'
 import { askToReadSites, canReadSites, loadSite, onSitePermission, siteOfTab, stopReadingSites } from './utils/site'
 import { askToNameGroups, isBrowserPage, openGroup, openLink, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
@@ -270,17 +271,58 @@ export default function App() {
   }
 
   /* ── Handlers ────────────────────────────────────────────────────────────── */
-  const handleImport = (importedLists) => commit(() => importedLists)
-
-  /* Settings works on any board, not only on the open one. */
-  async function handleImportInto(id, importedLists) {
-    if (id === boardId) return handleImport(importedLists) // the board shows it, and the debounce sends it
+  /**
+   * boards: [{ name, lists, to }]. to: the id of the board it replaces, or null for a new one.
+   * Gives { done: [{ id, name, links, isNew }], error }. A new board is not sent anywhere, because it has no connection.
+   */
+  async function handleImport(imported) {
+    const done = []
+    const add = ({ id, name, lists }, isNew) => done.push({ id, name, links: countLinks(lists), isNew })
     try {
-      await updateLists(id, () => importedLists)
-      sync(id)
+      const fresh = imported.filter((b) => !b.to)
+      if (fresh.length) for (const board of await addBoards(fresh)) add(board, true)
+      for (const { to, lists } of imported.filter((b) => b.to)) {
+        const board = (await loadBoards()).find((b) => b.id === to)
+        if (!board) throw new Error('The board to replace was deleted meanwhile.')
+        await updateLists(to, () => lists)
+        add({ ...board, lists }, false)
+        if (to === boardRef.current) setUndoAction(null) // it belongs to the board as it was. The change shows, and that sends it
+        else sync(to)
+      }
+      return { done }
     } catch (e) {
-      alert(`Nothing was imported, and the board is unchanged. Chrome says: ${e.message}`)
+      const missed = imported.filter((b) => !done.some((d) => (b.to ? d.id === b.to : d.isNew))).map((b) => `“${b.name}”`).join(', ')
+      return { done, error: `Not saved: ${missed}. The reason: ${e.message}` }
     }
+  }
+
+  /** On the welcome page: the first board fills the empty one that is open, and the others are new. */
+  async function handleFirstImport(imported) {
+    const id = boardId
+    const [first, ...rest] = imported
+    let isEmpty
+    try {
+      await updateLists(id, (stored) => {
+        isEmpty = !stored?.length // another tab can have filled it meanwhile
+        return isEmpty ? first.lists : stored
+      })
+      if (isEmpty && !(await loadConnection(id))) await handleRenameBoard(id, first.name.trim() || 'Imported links')
+    } catch (e) {
+      if (!isEmpty || !(await loadLists(id))?.length) return { done: [], error: `Chrome says: ${e.message}` }
+      alert(`The links are imported, but the board did not get its name. Chrome says: ${e.message}`)
+    }
+    const others = isEmpty ? rest : imported
+    const { error } = others.length ? await handleImport(others) : {}
+    if (error) alert(`Not everything was imported. ${error}`)
+    else setUndoAction({ message: imported.length === 1 ? `Imported ${someLinks(countLinks(first.lists))}` : `Imported ${imported.length} boards. Switch between them at the top` })
+    return { done: [], error }
+  }
+
+  const handleStartEmpty = () => commit(() => [{ id: generateId(), title: 'My links', cards: [] }])
+
+  async function handleOpenBoard(id) {
+    closeSettings()
+    if (id !== boardRef.current) await openBoard(id)
   }
 
   async function handleAddBoard() {
@@ -792,7 +834,7 @@ export default function App() {
     {!isLoaded ? (
       <div className="loading">Loading…</div>
     ) : isFirstRun ? (
-      <ImportScreen onImport={handleImport} onConnect={() => showSettingsOf(boardId)} />
+      <ImportScreen onImport={handleFirstImport} onStartEmpty={handleStartEmpty} onConnect={() => showSettingsOf(boardId)} />
     ) : (
     <DndContext
       sensors={sensors}
@@ -948,7 +990,8 @@ export default function App() {
         onAddBoard={handleAddBoard}
         onRenameBoard={handleRenameBoard}
         onDeleteBoard={handleDeleteBoard}
-        onImport={handleImportInto}
+        onImport={handleImport}
+        onOpenBoard={handleOpenBoard}
         onSync={sync}
         onBoardChanged={syncSoon}
       />

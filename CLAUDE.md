@@ -37,11 +37,11 @@ In memory, `normalizeImportedData` adds a generated `id` to every list and card.
 A board lives in one `chrome.storage.local` key (`organized_lists` for the first board, `organized_lists:<id>` for the others) — uninstalling the extension or clearing site data destroys it. Terminology in [CONTEXT.md](CONTEXT.md).
 
 - **Export**: Settings > Boards → serializes `{version: 3, lists}` to a `tabonize.json` download.
-- **Import**: Settings > Boards → replaces the whole board (confirmation prompt first). Also reachable from the first-run [ImportScreen](src/components/ImportScreen.jsx) when the board is empty.
+- **Import and restore**: Settings > Boards, the page [ImportPane](src/components/ImportPane.jsx). It reads files from Tabonize, Toby and browsers, shows a preview and saves nothing before that is confirmed. **Import** adds new boards, **Restore** replaces one. The first-run [ImportScreen](src/components/ImportScreen.jsx) shows the same preview; there the first board fills the empty one.
 
-**Import must keep reading what Export writes**: it is the restore path. Don't change one without the other. Import is destructive: replace, not merge.
+**Import must keep reading what Export writes**: it is the restore path. Don't change one without the other. Restore is destructive: replace, not merge. New boards go through `addBoards`: links first, then the list of boards in one write, so no half board is ever seen.
 
-Both act on the board they are pressed in, open or not. Export is the only backup, because Notion sync copies deletions too. Up to 1.1.0 there was also an automatic online backup; see [docs/adr/0003-no-github-backup.md](docs/adr/0003-no-github-backup.md). On start, `removeOldBackup()` deletes its stored settings (`organized_backup`), which hold an access token. Do not use that key again.
+Both work on any board, open or not. Export is the only backup, because Notion sync copies deletions too. Up to 1.1.0 there was also an automatic online backup; see [docs/adr/0003-no-github-backup.md](docs/adr/0003-no-github-backup.md). On start, `removeOldBackup()` deletes its stored settings (`organized_backup`), which hold an access token. Do not use that key again.
 
 There is no background worker: see [docs/adr/0001-no-background-worker.md](docs/adr/0001-no-background-worker.md).
 
@@ -80,7 +80,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Import check + reading files + order of collections + settings + search + filters + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + reading files + preview of an import + order of collections + settings + search + filters + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from **`dist/` of KP's own clone** of this repo, in the browser ego. So `npm run build` there changes KP's live copy at the next Reload: build only what is ready to use, and do other work in a git worktree elsewhere. An unpacked extension's id, and so its data, follows its folder path. **Never rename or move that clone, Remove the extension, or load it from another path**; the boards would be gone.
@@ -92,9 +92,10 @@ To test: build in a worktree, then load its `dist/` in a separate Chrome profile
 - `index.html` + `src/main.jsx` — entry point (repo root, not `src/newtab/`)
 - `popup.html` + `src/popup.jsx` — the window of the toolbar button (`SavePopup`). It writes through `updateLists` and never syncs, see [docs/adr/0004-save-popup.md](docs/adr/0004-save-popup.md). `index.html#board=…&card=…` opens the board at a card
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
-- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `SelectionBar`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands) with `SearchFilters`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
+- `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `SelectionBar`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands) with `SearchFilters`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, export, deletion), `ImportPane` (files, preview, what was saved), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
 - `src/utils/importFile.js` — `readImportFile`: a file from Tabonize, Toby or a browser as boards, or a message for the user. Pure. It has a small HTML reader of its own, because the tests run without `DOMParser`
+- `src/utils/importPlan.js` — what the preview of an import counts, and what is saved from it. Pure. A link that is skipped must be on a board that stays: see `planImport`
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
 - `src/utils/filters.js` — the filters of ⌘K and its regex, pure. Only links are filtered. `^` and `$` are the start and end of the title or the address
 - `src/utils/regexWorker.js` + `src/components/useRegex.js` — a regex typed by the user can take forever, so it runs in a worker that is stopped after a second. Never run one in the page
@@ -102,7 +103,7 @@ To test: build in a worktree, then load its `dist/` in a separate Chrome profile
 - `src/utils/settings.js` — the settings of this computer and their defaults
 - `src/utils/duplicates.js` — `findDuplicates`: the same page saved twice, on all boards. Pure. What counts as the same page is `pageKey` in `helpers.js`, also used for “Already saved in”
 - `src/utils/tabs.js` — `openLink`: new tab, this tab, or the tab that already shows the page. `openGroup`: a whole collection as a tab group. `tabGroups` is an **optional** permission: as a normal one, Chrome turns the extension off at the update until the user accepts it
-- `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`, `parseTabonizeFile`
+- `src/utils/helpers.js` — `generateId`, `getFaviconUrl`, `normalizeImportedData`
 - `public/manifest.json` — MV3 manifest
 
 ### Drag and drop

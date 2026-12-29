@@ -10,7 +10,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [x] 1. Collapse or expand all: a button (#45)
 - [x] 2. Keyboard focus after deleting selected links
 - [x] 3. Read files from Tabonize, Toby and browsers (#46, #47)
-- [ ] 4. Import and restore: one page with a preview
+- [x] 4. Import and restore: one page with a preview
 - [ ] 5. Export all boards
 - [x] 6. Links that end up saved twice
 - [x] 7. Two collections with one name after Undo

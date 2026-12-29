@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { generateId, parseTabonizeFile } from '../utils/helpers'
+import { exportBoard } from '../utils/exportFile'
+import { generateId } from '../utils/helpers'
 import { orderByNames } from '../utils/boardEdits'
-import { MAIN, loadBoards, loadConnection, loadLists, saveConnection, updateLists } from '../utils/storage'
+import { loadBoards, loadConnection, loadLists, saveConnection, updateLists } from '../utils/storage'
 import { adoptDatabase, createDatabase, findTargets, readSource } from '../utils/notion'
 import { collectionName } from '../utils/merge'
 import { previewConnection } from '../utils/sync'
@@ -18,7 +19,7 @@ function summary({ connection, status }, keys, progress) {
   return `Notion: ${connection.name} · key ${key?.name ?? 'missing'} · ${synced}`
 }
 
-export default function BoardsPane({ overview, progress, view, onView, onAddBoard, onRenameBoard, onDeleteBoard, onImport, onSync }) {
+export default function BoardsPane({ overview, progress, view, onView, onAddBoard, onRenameBoard, onDeleteBoard, onSync }) {
   const { boards, keys } = overview
   return (
     <>
@@ -44,7 +45,7 @@ export default function BoardsPane({ overview, progress, view, onView, onAddBoar
                 onSync={onSync}
                 onAddKey={() => onView({ topic: 'keys', keyId: '+new' })}
               />
-              <BoardFile board={board} isLast={boards.length === 1} onImport={onImport} onDelete={onDeleteBoard} />
+              <BoardFile board={board} isLast={boards.length === 1} onRestore={() => onView({ topic: 'boards', pane: 'import', boardId: board.id })} onDelete={onDeleteBoard} />
             </Fold>
           )
         })}
@@ -248,42 +249,15 @@ function Connection({ board, boards, keys, progress, onSync, onAddKey }) {
   )
 }
 
-function BoardFile({ board, isLast, onImport, onDelete }) {
+function BoardFile({ board, isLast, onRestore, onDelete }) {
   const [asking, setAsking] = useState(false)
-  const fileInputRef = useRef(null)
   const { connection } = board
-
-  async function handleExport() {
-    const data = { version: 3, lists: (await loadLists(board.id)) ?? [] }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = board.id === MAIN ? 'tabonize.json' : `tabonize-${board.name}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  function handleFile(e) {
-    const file = e.target.files[0]
-    e.target.value = '' // so picking the same file twice still fires onChange
-    parseTabonizeFile(file).then(
-      (lists) => {
-        const n = lists.length
-        if (confirm(`Replace the board "${board.name}" with ${n} collection${n === 1 ? '' : 's'} from this file?\n\n${connection ? `Links that are not in the file are also moved to the trash in the Notion database "${connection.name}".\n\n` : ''}This cannot be undone. To keep a copy, cancel and export the board first.`)) {
-          onImport(board.id, lists)
-        }
-      },
-      (message) => alert(message)
-    )
-  }
 
   return (
     <div className="settings-part">
       <div className="settings-actions">
-        <button className="btn" onClick={handleExport}>Export</button>
-        <button className="btn" onClick={() => fileInputRef.current?.click()}>Import…</button>
-        <input ref={fileInputRef} type="file" accept=".json" hidden onChange={handleFile} />
+        <button className="btn" onClick={() => exportBoard(board)}>Export</button>
+        <button className="btn" onClick={onRestore}>Restore from a file…</button>
         <span className="settings-space" />
         <button className="btn btn--danger" disabled={isLast} title={isLast ? 'The last board cannot be deleted' : undefined} onClick={() => setAsking(true)}>
           Delete board

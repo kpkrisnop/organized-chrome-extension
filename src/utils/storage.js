@@ -1,3 +1,5 @@
+import { generateId } from './helpers'
+import { freeName } from './importPlan'
 import { withDefaults } from './settings'
 import { withSort } from './sort'
 
@@ -76,6 +78,26 @@ export async function updateBoards(change) {
     await store({ [BOARDS_KEY]: next })
     return next
   })
+}
+
+/**
+ * New boards with their links: [{ name, lists }]. The links are stored first and all boards enter the list in one
+ * write after that, so a board is never seen half. A name that exists gets a number. Gives them with their id and name.
+ */
+export async function addBoards(boards) {
+  const made = boards.map((board) => ({ ...board, id: generateId() }))
+  try {
+    for (const { id, lists } of made) await updateLists(id, () => lists)
+    await updateBoards((all) => {
+      const used = all.map((b) => b.name)
+      for (const board of made) used.push(board.name = freeName(board.name, used))
+      return [...all, ...made.map(({ id, name }) => ({ id, name }))]
+    })
+    return made
+  } catch (e) {
+    if (isChromeExtension()) await chrome.storage.local.remove(made.map(({ id }) => listsKey(id))).catch(() => {})
+    throw e
+  }
 }
 
 /** Deletes the board from this browser only. Its Notion database is not touched. */
