@@ -49,11 +49,22 @@ export const removeCard = (cardId) => (lists) =>
 
 export const removeList = (listId) => (lists) => lists.filter((l) => l.id !== listId)
 
-/** Also the undo of removeList. A card that a sync brought back meanwhile is not added a second time. */
+/** A card that is on the board already is not added a second time. */
 export const addList = (list, index = Infinity) => (lists) =>
   lists.some((l) => l.id === list.id)
     ? lists
     : insertAt(lists, index, { ...list, cards: list.cards.filter((c) => !hasCard(lists, c.id)) })
+
+/**
+ * Undo of removeList. ids: the collections there were before it. When a sync made the collection again meanwhile, under the
+ * same name, the links go in there: Notion sees two collections with one name as one. One that was there before stays apart.
+ */
+export const restoreList = (list, index, ids) => (lists) => {
+  const again = lists.find((l) => !ids.includes(l.id) && collectionName(l.title).toLowerCase() === collectionName(list.title).toLowerCase())
+  if (!again || lists.some((l) => l.id === list.id)) return addList(list, index)(lists)
+  const cards = list.cards.filter((c) => !hasCard(lists, c.id))
+  return mapList(lists, again.id, (l) => ({ ...list, ...l, cards: [...cards, ...l.cards] }))
+}
 
 /** Undo of removeCard: only the card comes back, everything else stays as it is now. */
 export const restoreCard = (list, card, index) => (lists) => {

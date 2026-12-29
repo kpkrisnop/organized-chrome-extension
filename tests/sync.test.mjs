@@ -5,7 +5,7 @@ import { assignOrders, collectionName, merge, usableUrl } from '../src/utils/mer
 import { adoptDatabase, createDatabase } from '../src/utils/notion'
 import { syncBoard } from '../src/utils/sync'
 import { deleteBoard, loadBase, loadBoards, loadCollapsed, loadLists, loadStatus, saveConnection, saveKeys, updateBoards, updateCollapsed, updateLists } from '../src/utils/storage'
-import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, placesOf, removeCards, restoreCard, restoreCards, starCard } from '../src/utils/boardEdits'
+import { addCard, addList, addSite, colorList, editCard, moveCard, moveList, moveListToEdge, orderByNames, removeCard, removeList, renameList, placesOf, removeCards, restoreCard, restoreCards, restoreList, starCard } from '../src/utils/boardEdits'
 
 /* ── A browser: storage and locks. use() switches between computers. ── */
 let disk = {}
@@ -1223,7 +1223,6 @@ const tests = {
     for (const [cells, line] of [
       [{ Name: cell.title('Renamed') }, 'Work: A B C Renamed'],
       [{ Description: cell.text('typed there') }, 'Work: A B C N'],
-      [{ URL: { url: 'https://other.com/' } }, 'Work: A B C N'],
       [{ Collection: { select: { name: 'Play fun' } } }, 'Work: A B C'],
     ]) {
       const t = await setup()
@@ -1254,6 +1253,36 @@ const tests = {
     assert.equal((await loadLists('main')).flatMap((l) => l.cards).filter((c) => c.customTitle === 'N').length, 2)
     assert.equal(t.notion.rows().length, 7)
   },
+  async 'a lost answer never puts the link of another computer in the place of a different one'() {
+    // Two pages of one website have one name when they are pasted, and were added in the same minute at the same place.
+    const added = '2026-05-06T07:08:09.000Z'
+    const page = (id) => ({ ...card(id, 'example.com'), url: `https://example.com/${id}`, added })
+    const t = await setup()
+    await sync()
+    await t.second(sync)
+    await edit(addCard('l1', page('mine')))
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502 })
+    await sync() // it never arrived
+    await t.second(async () => { await edit((lists) => addCard(lists[0].id, page('theirs'))(lists)); await sync(); await t.ok() })
+    await sync(); await t.ok()
+    await sync(); await t.ok()
+    const urls = (await loadLists('main'))[0].cards.map((c) => c.url)
+    assert.deepEqual(urls.filter((u) => u.includes('example')).sort(), ['https://example.com/mine', 'https://example.com/theirs'])
+    assert.equal(t.notion.rows().length, 7)
+  },
+  async 'undo of a deleted collection that a sync made again: one collection, with all links'() {
+    const t = await setup()
+    await sync()
+    const [list] = await loadLists('main')
+    await edit(removeList('l1')); await sync()
+    t.notion.addRow(t.db.dataSourceId, { Name: cell.title('Z'), URL: cell.url('https://z.com/'), Collection: cell.select('Work') })
+    await sync()
+    await edit(restoreList(list, 0, ['l1', 'l2', 'l3']))
+    await sync(); await t.ok()
+    const lists = await loadLists('main')
+    assert.equal(lists.filter((l) => l.title === 'Work').length, 1)
+    assert.deepEqual(lists.find((l) => l.title === 'Work').cards.map((c) => c.customTitle).sort(), ['A', 'B', 'C', 'Z'])
+  },
   /* Left on purpose: from here the two cannot be told from a link that somebody saved twice. Nothing is lost. See docs/notion.md. */
   async 'deleted here, edited on another computer, and brought back by an undo: both stay'() {
     const t = await setup()
@@ -1267,6 +1296,16 @@ const tests = {
     await edit(restoreCard(list, list.cards[0], 0))
     await sync(); await t.ok()
     assert.deepEqual((await loadLists('main'))[0].cards.map((c) => c.customTitle).sort(), ['A', 'A theirs', 'B', 'C'])
+  },
+  async 'a row whose answer got lost, and that got another address in Notion: both stay'() {
+    const t = await setup()
+    await sync()
+    await edit(addCard('l1', card('n', 'N')))
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502, after: true, times: 1 })
+    await sync()
+    t.notion.edit(t.row('N').id, { URL: { url: 'https://other.com/' } })
+    await sync(); await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards.map((c) => c.url).filter((u) => /other|n\.com/.test(u)).sort(), ['https://n.com/', 'https://other.com/'])
   },
   async 'a row trashed in Notion while two computers changed its name: both names stay'() {
     const t = await setup()

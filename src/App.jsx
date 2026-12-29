@@ -29,7 +29,7 @@ import {
 } from './utils/storage'
 import {
   addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, orderLists, placesOf,
-  removeCard, removeCards, removeList, renameList, restoreCard, restoreCards, starCard,
+  removeCard, removeCards, removeList, renameList, restoreCard, restoreCards, restoreList, starCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
@@ -598,7 +598,7 @@ export default function App() {
     const index = lists.findIndex((l) => l.id === listId)
     const list = lists[index]
     commit(removeList(listId))
-    setUndoAction({ message: `Deleted "${list.title || 'collection'}"`, undo: addList(list, index) })
+    setUndoAction({ message: `Deleted "${list.title || 'collection'}"`, undo: restoreList(list, index, lists.map((l) => l.id)) })
   }
 
   function handleCardDelete(listId, cardId) {
