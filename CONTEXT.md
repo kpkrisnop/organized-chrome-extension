@@ -77,8 +77,8 @@ Duplicates by itself.
 
 ## Export
 
-One Board written to a JSON file in Downloads, when the user clicks the
-button. It is the only backup there is, and nothing makes one automatically.
+One Board, or all of them, written to a JSON file in Downloads, when the user
+clicks the button. It is the only backup there is, and nothing makes one automatically.
 
 Import reads the same format, and those of Toby and browsers. That is load-bearing: changing what Export writes
 without changing what Import reads breaks restore silently.

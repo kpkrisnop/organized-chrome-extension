@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isMac } from '../utils/helpers'
+import { exportAllBoards } from '../utils/exportFile'
 import { LAYOUTS, nameOf, SIZES } from '../utils/settings'
 import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage'
 import BoardsPane from './BoardsPane'
@@ -26,8 +27,9 @@ const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This browser', ['lo
 const ENTRIES = [
   { topic: 'boards', name: 'Add, rename or delete a board', about: 'Boards are stored in this browser' },
   { topic: 'boards', name: 'Connect a board to Notion', about: 'Choose a key and a database, sync now, or disconnect' },
-  { topic: 'boards', name: 'Export a board', about: 'Save it as a JSON file. That is the only backup' },
+  { topic: 'boards', name: 'Export a board', about: 'Save one board as a JSON file' },
   { topic: 'boards', name: 'Import and restore', about: 'From Tabonize, Toby or browser bookmarks. You see what is inside first', pane: 'import', button: 'Import…' },
+  { topic: 'boards', name: 'Export all boards', about: 'One file with every board, as a backup', run: exportAllBoards, button: 'Export all' },
   { topic: 'boards', name: 'Find duplicate links', about: 'The same address saved more than once, on all boards', pane: 'duplicates', button: 'Find' },
   { topic: 'keys', name: 'Add, rename, replace or remove a Notion key', about: 'A key holds an API token and is stored in this browser' },
   {
@@ -95,6 +97,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
   }
 
   const control = (entry) => {
+    if (entry.run) return <button className="btn" onClick={() => entry.run().catch((e) => alert(`Nothing was exported. Chrome says: ${e.message}`))}>{entry.button}</button>
     if (entry.setting) return <SettingControl entry={entry} value={values[entry.setting]} onChange={onChange} />
     if (entry.pane) return <button className="btn" onClick={() => go({ topic: entry.topic, pane: entry.pane })}>{entry.button}</button>
   }
@@ -139,7 +142,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               {found.map((entry) => (
                 <Row key={entry.name} entry={entry}>
                   {control(entry)}
-                  {!entry.keys && !entry.setting && !entry.pane && <button className="btn" onClick={() => go({ topic: entry.topic })}>Open {TOPICS[entry.topic].title}</button>}
+                  {!entry.keys && !entry.setting && !entry.pane && !entry.run && <button className="btn" onClick={() => go({ topic: entry.topic })}>Open {TOPICS[entry.topic].title}</button>}
                 </Row>
               ))}
             </>
@@ -169,7 +172,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               <p className="settings-about">{topic.about}</p>
               {view.topic === 'boards' && overview && <BoardsPane overview={overview} progress={progress} view={view} onView={onView} {...actions} />}
               {view.topic === 'keys' && overview && <KeysPane overview={overview} view={view} onView={onView} onSync={actions.onSync} />}
-              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane || entry.isFillIn)).map((entry) => (entry.isFillIn
+              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane || entry.run || entry.isFillIn)).map((entry) => (entry.isFillIn
                 ? <FillIn key={entry.name} {...fillIn} />
                 : <Row key={entry.name} entry={entry}>{control(entry)}</Row>
               ))}
