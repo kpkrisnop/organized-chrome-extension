@@ -1,0 +1,1956 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tabonize v2.2.0 mock: import and restore</title><style>
+/* ─── Reset ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+
+/* ─── Themes ─────────────────────────────────────────────────────────────── */
+:root[data-theme="light"] {
+  color-scheme: light; /* the scrollbars and fields that Chrome draws */
+  --bg:            #ffffff;
+  --bg-secondary:  #f7f6f3;
+  --bg-list:       #f1f0ee;
+  --bg-card:       #ffffff;
+  --bg-hover:      #ebebea;
+  --bg-overlay:    rgba(255,255,255,0.9);
+  --border:        #e9e8e5;
+  --border-focus:  #b7b6b3;
+  --text:          #37352f;
+  --text-secondary:#61605c; /* readable (4.5:1) on every background, the coloured collections too */
+  --accent:        #2383e2; /* lines and switches */
+  --accent-text:   #186bc2;
+  --accent-fill:   #1d72cc; /* under white text */
+  --accent-toast:  #6cb1f0; /* on the toast, which has the colours the other way round */
+  --accent-light:  #e8f1fc;
+  --danger:        #e03e3e;
+  --danger-text:   #c92c2c;
+  --danger-fill:   #cc2f2f;
+  --shadow-sm:     0 1px 2px rgba(15,15,15,0.06);
+  --shadow-md:     0 4px 16px rgba(15,15,15,0.10);
+  --shadow-lg:     0 8px 32px rgba(15,15,15,0.14);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:            #191919;
+  --bg-secondary:  #252525;
+  --bg-list:       #2f2f2f;
+  --bg-card:       #373737;
+  --bg-hover:      #3f3f3f;
+  --bg-overlay:    rgba(25,25,25,0.9);
+  --border:        #424242;
+  --border-focus:  #5a5a5a;
+  --text:          #e6e6e3;
+  --text-secondary:#abaaa6;
+  --accent:        #529cca;
+  --accent-text:   #62abd8;
+  --accent-fill:   #397aa5;
+  --accent-toast:  #1661b0;
+  --accent-light:  #1e3045;
+  --danger:        #e05555;
+  --danger-text:   #ee7676;
+  --danger-fill:   #c94343;
+  --shadow-sm:     0 1px 2px rgba(0,0,0,0.25);
+  --shadow-md:     0 4px 16px rgba(0,0,0,0.40);
+  --shadow-lg:     0 8px 32px rgba(0,0,0,0.55);
+}
+
+/* ─── Base ─────────────────────────────────────────────────────────────── */
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.2s, color 0.2s;
+}
+
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; border: none; background: none; font-family: inherit; }
+input { font-family: inherit; }
+::placeholder { color: var(--text-secondary); opacity: 1; }
+:where(button, a, input, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ─── App Shell ─────────────────────────────────────────────────────────── */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.main-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ─── Loading ───────────────────────────────────────────────────────────── */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  color: var(--text-secondary);
+  font-size: 13px;
+  animation: fade-in 0.3s 0.5s backwards; /* most boards open sooner, and then this is never seen */
+}
+
+.app, .import-screen { animation: fade-in 0.2s ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* ─── Navbar ─────────────────────────────────────────────────────────────── */
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  height: 52px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.navbar-brand {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+
+.navbar-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sort-btn:hover { background: var(--bg-hover); color: var(--text); }
+.sort-btn--on { background: var(--accent-light); color: var(--accent-text); }
+@media (max-width: 480px) { .navbar { padding: 0 12px; } .navbar-brand { display: none; } }
+@media (max-width: 640px) { .sort-btn { gap: 0; font-size: 0; } } /* only the icon: the name would cover the other buttons */
+
+/* Icon buttons of the top bar and of the settings window */
+.icon-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.icon-btn--on,
+.icon-btn--on:hover:not(:disabled) { background: var(--accent-light); color: var(--accent-text); }
+
+.icon-btn:disabled { opacity: 0.45; cursor: default; }
+
+.icon-btn--busy .icon { animation: turn 1.6s ease-in-out infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn--busy .icon { animation-name: pulse; }
+}
+
+.icon-btn-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: 1.5px solid var(--bg);
+}
+
+.icon { flex-shrink: 0; }
+
+/* ─── Board ──────────────────────────────────────────────────────────────── */
+.board {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  --card-width: 220px;
+  --card-text: 13px;
+  --card-space: 8px;
+  --card-icon: 16px;
+}
+
+.board[data-size="small"] { --card-width: 170px; --card-text: 12px; --card-space: 5px; --card-icon: 14px; }
+.board[data-size="large"] { --card-width: 290px; --card-text: 15px; --card-space: 12px; --card-icon: 20px; }
+
+@media (max-width: 640px) { .board { padding: 12px; } }
+
+.board::-webkit-scrollbar { width: 6px; }
+.board::-webkit-scrollbar-track { background: transparent; }
+.board::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+/* ─── List ───────────────────────────────────────────────────────────────── */
+.list {
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+  background: var(--bg-list);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid transparent;
+  transition: border-color 0.15s;
+}
+
+.list--over { border-color: var(--accent); }
+.list--dragging { opacity: 0.4; }
+
+/* Collection colours: red, orange, and so on, in lists and in the menu */
+[data-color="red"] { --tint: #d44c47; }
+[data-color="orange"] { --tint: #d9730d; }
+[data-color="yellow"] { --tint: #cb912f; }
+[data-color="green"] { --tint: #448361; }
+[data-color="blue"] { --tint: #337ea9; }
+[data-color="purple"] { --tint: #9065b0; }
+[data-color="pink"] { --tint: #c14c8a; }
+
+.list[data-color] {
+  background: color-mix(in srgb, var(--tint) 11%, var(--bg-list));
+  box-shadow: inset 4px 0 0 var(--tint);
+}
+
+/* Between two collections: seen when the pointer is there */
+.list-gap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  height: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.12s 0.08s;
+}
+
+.list-gap::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.list-gap span {
+  position: relative;
+  padding: 1px 10px;
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.list-gap:hover,
+.list-gap:focus-visible { opacity: 1; }
+
+.board--sorting { gap: 6px; }
+.list--short .list-header { padding-bottom: 10px; padding-top: 10px; }
+.board--sorting .add-list-btn { visibility: hidden; }
+
+.list-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 14px 8px 10px;
+  flex-shrink: 0;
+  cursor: grab;
+}
+
+/* In the middle of the top edge. The whole header can be dragged; this only says so. */
+.list-grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  place-items: center;
+  height: 12px;
+  color: var(--text-secondary);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.list:hover .list-grip,
+.drag-overlay .list-grip { opacity: 1; }
+
+.list-toggle {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.list-toggle:hover { background: var(--bg-hover); color: var(--text); }
+
+.list-peek {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: 12px;
+  vertical-align: -2px;
+}
+
+.list-peek img { width: 14px; height: 14px; border-radius: 3px; opacity: 0.75; }
+
+.list-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.01em;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.list-title-input {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg-hover);
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  padding: 2px 4px;
+  width: 100%;
+  outline: none;
+}
+
+.list-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-left: 6px;
+}
+
+.list-date { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+
+.list-menu-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.list:hover .list-menu-btn,
+.list-menu-btn:focus-visible,
+.list-menu-btn[aria-expanded="true"] { opacity: 1; }
+.list-menu-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+.list-cards {
+  padding: 4px 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr));
+  gap: 6px;
+  min-height: 40px;
+}
+
+.list-cards:empty {
+  min-height: 60px;
+  border: 1.5px dashed var(--border-focus);
+  border-radius: 6px;
+  margin: 4px 10px;
+  padding: 0;
+}
+
+
+.list-add-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  border-radius: 0 0 8px 8px;
+  transition: background 0.15s, color 0.15s;
+  width: 100%;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.list-add-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+/* ─── Card ───────────────────────────────────────────────────────────────── */
+.card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--card-space) 10px;
+  min-width: 0;
+  background: var(--bg-card);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+  position: relative;
+  transition: box-shadow 0.15s, transform 0.15s, border-color 0.15s;
+  user-select: none;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-focus);
+  transform: translateY(-1px);
+}
+
+.card:active { cursor: grabbing; }
+
+.card--dragging {
+  opacity: 0.4;
+  box-shadow: none;
+  transform: none;
+}
+
+.card-favicon {
+  width: var(--card-icon);
+  height: var(--card-icon);
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.card-text { flex: 1; min-width: 0; }
+
+.card-link {
+  display: block;
+  font-size: var(--card-text);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+  transition: color 0.15s;
+}
+
+.card-link:hover { color: var(--accent-text); }
+
+/* The small buttons can be pressed a little outside of what is drawn: 24 px. */
+.card-action::before,
+.card-star::before,
+.list-toggle::before { content: ''; position: absolute; inset: -2px; }
+
+.card-action {
+  position: relative;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.card:hover .card-action,
+.card-action:focus-visible,
+.card-action[aria-expanded="true"] { opacity: 1; }
+.card-action:hover { background: var(--bg-hover); color: var(--text); }
+
+/* The star of a favourite is always there, the others appear when they can be used. */
+.card-star {
+  position: relative;
+  display: none;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.card:hover .card-star,
+.card:focus-within .card-star,
+.card-star--on { display: grid; }
+.card-star:hover { background: var(--bg-hover); color: var(--text); }
+.card-star--on,
+.card-star--on:hover { color: #cb912f; }
+.card-star--on svg { fill: currentColor; }
+
+/* Under the icon: on the right it would be on the edge of the picture. */
+[data-layout="cards"] .card-star { position: absolute; top: calc(var(--card-space) + var(--card-icon) + 8px); left: calc(2px + var(--card-icon) / 2); }
+[data-layout="icons"] .card-star { position: absolute; top: 24px; right: 3px; background: var(--bg-card); }
+[data-layout="gallery"] .card-star { position: absolute; top: 5px; right: 29px; background: var(--bg-card); }
+
+/* Selecting. The checkbox takes the place of the icon, except where the icon is part of the link. */
+.card-check {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: calc(2px + var(--card-icon) / 2);
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.card:hover .card-check,
+.card-check:focus-visible,
+.board--selecting .card-check { opacity: 1; }
+.card:hover .card-favicon,
+.card:has(.card-check:focus-visible) .card-favicon,
+.board--selecting .card-favicon { visibility: hidden; }
+
+[data-layout="cards"] .card-check { top: calc(var(--card-space) + var(--card-icon) / 2 - 4px); left: calc(4px + var(--card-icon) / 2); }
+[data-layout="icons"] .card-check { top: 5px; left: 5px; }
+[data-layout="gallery"] .card-check { top: 8px; left: 8px; }
+[data-layout="icons"] .card .card-favicon,
+[data-layout="gallery"] .card .card-favicon { visibility: visible; }
+
+.board--selecting .card { cursor: pointer; }
+.board--selecting .card-link { color: var(--text); }
+.board--selecting .card-action { visibility: hidden; }
+.board--selecting .card-star:not(.card-star--on) { display: none; }
+.board .card.card--selected { border-color: var(--accent); background: var(--accent-light); }
+
+.selection-bar {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  translate: -50%;
+  z-index: 140; /* under its own menu */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+
+.selection-bar .btn { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+.selection-count { padding: 0 8px; font-size: 13px; font-weight: 500; }
+.selection-bar ~ .undo-toast { bottom: 84px; }
+.board--selecting { padding-bottom: 90px; } /* the last links are not under the bar */
+/* Only the icons, but a screen reader still says the names. */
+@media (max-width: 480px) { .selection-bar .btn .icon + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* Layout: Cards */
+.card-note,
+.card-by,
+.card-host { display: none; font-size: calc(var(--card-text) - 1.5px); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+[data-layout="cards"] .list-cards:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--card-width) * 1.25)), 1fr)); }
+[data-layout="cards"] .card { align-items: flex-start; padding: calc(var(--card-space) + 4px) 12px; }
+[data-layout="cards"] .card-by { display: block; margin-top: 2px; }
+[data-layout="cards"] .card-host { display: block; margin-top: 2px; }
+
+[data-layout="cards"] .card-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin-top: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-layout="cards"] .card-action { position: absolute; top: 4px; right: 4px; background: var(--bg-card); }
+
+.card-picture {
+  flex-shrink: 0;
+  align-self: center;
+  width: calc(var(--card-width) * 0.38);
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--bg-hover);
+}
+
+[data-layout="cards"] .card-picture { max-width: 34%; } /* in a narrow window the title needs the room */
+
+/* A card without a picture shows the icon of its website */
+.card-tile { display: grid; place-items: center; }
+.card-tile img { width: 40%; max-width: 48px; aspect-ratio: 1; object-fit: contain; }
+
+[data-layout="cards"] .card-link,
+[data-layout="gallery"] .card-link,
+[data-layout="icons"] .card-link {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Layout: List */
+[data-layout="list"] .list-cards:not(:empty) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-layout="list"] .card { background: none; border-color: transparent; box-shadow: none; }
+[data-layout="list"] .card:hover { background: var(--bg-hover); }
+[data-layout="list"] .card-text { display: flex; align-items: baseline; gap: 14px; }
+[data-layout="list"] .card-link { flex: 1 1 0; min-width: 0; }
+[data-layout="list"] .card-note { display: block; flex: 1 1 0; min-width: 0; }
+/* Fixed, with the room of the star always kept: so the notes of all links start at the same place. */
+[data-layout="list"] .card-host { display: block; flex: none; width: min(12em, 26%); text-align: right; }
+[data-layout="list"] .card .card-star { display: grid; visibility: hidden; }
+[data-layout="list"] .card:hover .card-star,
+[data-layout="list"] .card:focus-within .card-star,
+[data-layout="list"] .card .card-star--on { visibility: visible; }
+[data-layout="list"].board--selecting .card .card-star:not(.card-star--on) { visibility: hidden; }
+@media (max-width: 640px) { [data-layout="list"] .card-note { display: none; } }
+
+/* Layout: Icons. The whole card is the link. */
+[data-layout="icons"] .list-cards:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(calc(var(--card-width) * 0.42), 1fr)); }
+[data-layout="icons"] .card { flex-direction: column; padding: calc(var(--card-space) + 6px) 6px calc(var(--card-space) + 2px); text-align: center; }
+[data-layout="icons"] .card-favicon { width: calc(var(--card-icon) * 1.75); height: calc(var(--card-icon) * 1.75); }
+[data-layout="icons"] .card-text { flex: none; width: 100%; }
+[data-layout="icons"] .card-link::after { content: ''; position: absolute; inset: 0; }
+[data-layout="icons"] .card-action { position: absolute; top: 3px; right: 3px; background: var(--bg-card); }
+[data-layout="icons"] .card-input-wrapper { grid-column: 1 / -1; }
+
+/* Layout: Gallery. The picture on top, and the whole card is the link. */
+[data-layout="gallery"] .list-cards:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr)); gap: 10px; }
+[data-layout="gallery"] .card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 0 8px; padding: 0; }
+[data-layout="gallery"] .card-picture { grid-area: 1 / 1 / 2 / 3; width: 100%; aspect-ratio: 1.75; border-radius: 5px 5px 0 0; }
+[data-layout="gallery"] .card-tile img { width: 26%; max-width: 64px; }
+[data-layout="gallery"] .card-favicon { grid-area: 2 / 1; margin: calc(var(--card-space) + 3px) 0 0 11px; }
+[data-layout="gallery"] .card-text { grid-area: 2 / 2; padding: calc(var(--card-space) + 2px) 11px calc(var(--card-space) + 3px) 0; }
+[data-layout="gallery"] .card-host { display: block; margin-top: 2px; }
+[data-layout="gallery"] .card-link::after { content: ''; position: absolute; inset: 0; }
+[data-layout="gallery"] .card-action { position: absolute; top: 5px; right: 5px; background: var(--bg-card); }
+
+/* ─── New Card Input ──────────────────────────────────────────────────────── */
+.card-input-wrapper {
+  grid-column: 1 / -1;
+  background: var(--bg-card);
+  border: 1.5px solid var(--accent);
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  color: var(--text);
+  width: 100%;
+}
+
+.card-input-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.card-input-save {
+  padding: 5px 10px;
+  background: var(--accent-fill);
+  color: #fff;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  transition: opacity 0.15s;
+}
+
+.card-input-save:hover { opacity: 0.85; }
+
+.card-input-cancel {
+  padding: 5px 10px;
+  color: var(--text-secondary);
+  border-radius: 4px;
+  font-size: 12px;
+  transition: background 0.15s;
+}
+
+.card-input-cancel:hover { background: var(--bg-hover); color: var(--text); }
+
+/* ─── Board Add-List Button ───────────────────────────────────────────────── */
+.add-list-btn {
+  width: 100%;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--bg-list);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+
+.add-list-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+/* ─── Drag Overlay ────────────────────────────────────────────────────────── */
+.drag-overlay {
+  background: var(--bg-card);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: grabbing;
+  font-size: 13px;
+  color: var(--text);
+  max-width: 260px;
+  transform: rotate(2deg);
+}
+
+.drag-overlay--list {
+  position: relative;
+  background: var(--bg-list);
+  border-radius: 10px;
+  padding: 10px 14px 10px 35px; /* the name stays where it was in the collection */
+  font-weight: 600;
+  max-width: none;
+  transform: none;
+}
+
+/* ─── Sidebar ─────────────────────────────────────────────────────────────── */
+.sidebar {
+  position: relative;
+  width: min(260px, 36vw);
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  padding: 14px 16px 10px;
+  flex-shrink: 0;
+}
+
+.sidebar-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.sidebar-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.sidebar-tabs {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-tabs::-webkit-scrollbar { width: 4px; }
+.sidebar-tabs::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.sidebar-empty {
+  padding: 16px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* While a tab is dragged: a place to change your mind */
+.sidebar-cancel {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1.5px dashed var(--border-focus);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  animation: fade-in 0.15s;
+}
+
+.sidebar-cancel small { font-size: 12px; font-weight: 400; }
+.sidebar-cancel--over { border-color: var(--accent); background: var(--accent-light); color: var(--text); }
+
+/* ─── Tab Item ────────────────────────────────────────────────────────────── */
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: grab;
+  transition: background 0.15s;
+  user-select: none;
+}
+
+.tab-item:hover { background: var(--bg-hover); }
+.tab-item:active { cursor: grabbing; }
+
+.tab-item--dragging { opacity: 0.4; }
+
+.tab-favicon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 2px;
+}
+
+.tab-title {
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+/* ─── Import Screen ───────────────────────────────────────────────────────── */
+.import-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.import-container {
+  width: min(420px, 100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 48px 0;
+}
+
+.import-logo {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+
+.import-subtitle {
+  font-size: 15px;
+  color: var(--text-secondary);
+  margin-top: -16px;
+}
+
+.import-dropzone {
+  width: 100%;
+  padding: 40px 32px;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  background: var(--bg-secondary);
+}
+
+.import-dropzone:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.import-dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.import-dropzone:hover,
+.import-dropzone--over {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.import-dropzone-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.import-dropzone-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.import-dropzone-label code {
+  background: var(--bg-hover);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+.import-dropzone-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.import-error {
+  font-size: 13px;
+  color: var(--danger-text);
+  text-align: center;
+}
+
+.import-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.import-divider::before,
+.import-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.import-btn-empty {
+  width: 100%;
+  padding: 11px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  background: var(--bg-card);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.import-btn-empty:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-focus);
+}
+
+/* ─── Edit Dialog ──────────────────────────────────────────────────────────── */
+/* ─── Board switcher and menus ──────────────────────────────────────────────── */
+.navbar-left {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.board-switch {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.board-switch:hover,
+.board-switch[aria-expanded="true"] { background: var(--bg-hover); }
+
+.board-switch-name {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu {
+  position: fixed;
+  z-index: 210; /* over a message: it would catch the click */
+  min-width: 200px;
+  max-width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+}
+
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 5px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.menu-item:hover,
+.menu-item:focus { background: var(--bg-hover); outline: none; }
+
+.menu-heading { padding: 6px 9px 3px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+
+.menu-colors { display: flex; gap: 6px; padding: 7px 9px; }
+
+.menu-colors button {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border-focus);
+  background: var(--tint, none);
+}
+
+.menu-colors button[data-color] { border-color: var(--tint); }
+.menu-colors button[aria-checked="true"],
+.menu-colors button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+
+.menu-item--danger { color: var(--danger-text); }
+.menu-item--danger:hover,
+.menu-item--danger:focus { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+.menu-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── Dialogs ───────────────────────────────────────────────────────────────── */
+.dialog {
+  margin: auto;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+
+.link-dialog { width: min(440px, 92vw); }
+.link-dialog-form { padding: 20px; max-height: 90vh; overflow-y: auto; }
+.link-dialog-form h2 { font-size: 15px; font-weight: 600; }
+.link-dialog-form textarea { display: block; resize: vertical; min-height: 60px; }
+.link-dialog-saved { margin-top: 6px; font-size: 12.5px; color: var(--danger-text); }
+
+.link-dialog-ask {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  font-size: 12.5px;
+}
+
+.link-dialog-ask p { margin-bottom: 8px; }
+.link-dialog-ask .btn { margin-right: 6px; }
+
+.site-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.site-preview:has(img) { min-height: 78px; }
+.site-preview img { position: absolute; width: 130px; height: 100%; object-fit: cover; } /* as high as the text */
+.site-preview div { min-width: 0; padding: 8px 10px; }
+.site-preview img + div { margin-left: 130px; }
+.site-preview b { display: block; font-size: 12.5px; font-weight: 500; }
+.site-preview small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; color: var(--text-secondary); }
+
+/* ─── Search (⌘K) ───────────────────────────────────────────────────────────── */
+.palette { width: min(640px, 92vw); margin-top: 13vh; }
+.palette[open] { display: flex; flex-direction: column; max-height: 84vh; }
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px 18px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.palette-results { min-height: 0; max-height: min(440px, 56vh); padding: 6px; overflow-y: auto; }
+.palette-group { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  cursor: pointer;
+  scroll-margin: 30px;
+}
+
+.palette-item[aria-selected="true"] { background: var(--bg-hover); }
+.palette-item img { width: 16px; height: 16px; flex-shrink: 0; border-radius: 3px; }
+.palette-item svg { flex-shrink: 0; color: var(--text-secondary); }
+.palette-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-title mark { background: none; color: var(--accent-text); font-weight: 600; }
+.palette-detail { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
+
+.palette-keys {
+  display: flex;
+  flex-shrink: 0;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.palette-hint { flex-shrink: 0; padding: 14px 18px 8px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.palette-hint:empty { display: none; }
+
+/* The filters of the search: two rows with the same edges. The days are as wide as the two lists above them. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, 172px) max-content 1fr;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.filter:hover { background: var(--bg-hover); }
+.filter:has(select:focus-visible, input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.filter--on,
+.filter--on:hover { background: var(--accent-light); border-color: var(--accent); }
+
+.filter select {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0 -27px 0 -9px; /* the whole box opens the list, the arrow too */
+  padding: 0 27px 0 9px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.filter option,
+.filter optgroup { background: var(--bg); color: var(--text); }
+.filter > svg { pointer-events: none; color: var(--text-secondary); }
+
+.filter input[type="date"] {
+  width: 104px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.filter input[type="date"]:not(.filter-day) { color: var(--text-secondary); }
+.filter input::-webkit-calendar-picker-indicator { margin-left: 2px; opacity: 0.5; cursor: pointer; }
+.filter input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+.filter .switch { width: 26px; height: 16px; outline: 0; }
+.filter .switch::after { width: 12px; height: 12px; }
+.filter .switch:checked::after { transform: translateX(10px); }
+label.filter { cursor: pointer; }
+button.filter { color: var(--text); }
+button.filter--on svg { color: #cb912f; fill: currentColor; }
+
+label.filter { justify-content: space-between; }
+.filter--days { grid-column: 1 / 3; justify-content: space-between; }
+
+.filters-clear { justify-self: end; padding: 5px 8px; border-radius: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.filters-clear:hover { background: var(--bg-hover); color: var(--text); }
+
+@media (max-width: 600px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)) max-content; }
+  .filter--days { grid-column: 1 / -1; }
+  .filters-clear { grid-area: 3 / 3; }
+}
+
+/* ─── Save window (toolbar button) ──────────────────────────────────────────── */
+.popup,
+.popup #root { height: auto; }
+.popup { width: 340px; }
+.popup-body { padding: 14px; }
+.popup-body h1 { font-size: 15px; font-weight: 600; }
+.popup-body textarea { display: block; resize: vertical; }
+.popup-body .site-preview { margin-top: 0; }
+.popup-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-secondary); }
+.popup-places { display: flex; gap: 8px; }
+.popup-places select { flex: 1; min-width: 0; }
+.popup-window { display: block; width: 100%; margin-top: 6px; padding: 5px 0; font-size: 12.5px; color: var(--accent-text); }
+.popup-window:hover { text-decoration: underline; }
+.popup-save { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ─── Settings window ───────────────────────────────────────────────────────── */
+.settings {
+  width: min(1040px, 92vw);
+  height: min(700px, 86vh);
+}
+
+.settings-window {
+  position: relative;
+  display: flex;
+  height: 100%;
+}
+
+.settings-nav {
+  width: 230px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg-secondary);
+}
+
+.settings-group {
+  margin: 16px 8px 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.settings-topic {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.settings-topic:hover,
+.settings-topic--on { background: var(--bg-hover); }
+
+.settings-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.settings-body {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 38px 56px 50px;
+}
+
+.settings-body h2 {
+  font-size: 21px;
+  font-weight: 600;
+}
+
+/* Narrow: the topics go above the settings */
+@media (max-width: 640px) {
+  .settings-window { flex-direction: column; }
+  .settings-nav { display: flex; flex-wrap: wrap; gap: 2px; width: auto; overflow: visible; }
+  .settings-nav > .settings-field { width: calc(100% - 42px); margin-bottom: 6px; } /* beside the close button */
+  .settings-nav > div { display: contents; }
+  .settings-group { display: none; }
+  .settings-topic { gap: 6px; width: auto; font-size: 13px; }
+  .settings-close { top: 10px; right: 10px; }
+  .settings-body { padding: 18px 18px 32px; }
+}
+
+.settings-about {
+  margin: 2px 0 14px;
+  color: var(--text-secondary);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.btn + .settings-row { margin-top: 20px; }
+
+.settings-row > div:first-child { flex: 1; }
+.settings-row b { display: block; font-size: 13.5px; font-weight: 500; }
+.settings-row small { font-size: 12.5px; color: var(--text-secondary); }
+
+.settings-row--tall { display: block; }
+@media (max-width: 640px) {
+  .settings-row:not(.settings-row--tall) { flex-wrap: wrap; gap: 8px 16px; }
+  .settings-row:not(.settings-row--tall) > div:first-child { flex-basis: 180px; }
+}
+
+/* Fill in links already saved */
+.fill-in { display: flex; align-items: center; gap: 24px; }
+.fill-in > div { flex: 1; }
+.fill-in-bar { display: block; width: 100%; height: 4px; margin-top: 10px; accent-color: var(--accent); }
+
+/* Find duplicate links */
+.settings-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 4px -4px;
+  padding: 4px 4px 4px 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.settings-back:hover { color: var(--text); }
+
+.duplicates { margin-top: 20px; }
+
+.duplicates h3 {
+  padding-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.duplicate {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.duplicate > div { flex: 1; min-width: 0; }
+
+.duplicate b,
+.duplicate small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duplicate b { font-size: 13.5px; font-weight: 500; }
+.duplicate small { font-size: 12.5px; color: var(--text-secondary); }
+.duplicate--gone > div { opacity: 0.55; text-decoration: line-through; }
+
+/* One of a few choices */
+.choice {
+  display: flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 7px;
+  background: var(--bg-list);
+}
+
+.choice label {
+  position: relative;
+  padding: 4px 12px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.choice input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.choice label:hover { color: var(--text); }
+.choice label:has(:checked) { background: var(--bg-card); color: var(--text); box-shadow: var(--shadow-sm); }
+.choice label:has(:focus-visible) { outline: 2px solid var(--accent); }
+
+.choice--pictures { padding: 0; gap: 10px; margin-top: 10px; background: none; }
+.choice--pictures label { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+.choice--pictures label:has(:checked) { background: var(--accent-light); border-color: var(--accent); }
+@media (max-width: 780px) { .choice--pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+.choice--pictures svg { display: block; width: 100%; margin-bottom: 8px; opacity: 0.5; }
+
+.switch {
+  appearance: none;
+  flex-shrink: 0;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--border-focus);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(14px); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.palette kbd,
+.settings kbd {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font: 500 12px inherit;
+}
+
+.settings-field {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.settings-field:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+.settings-label {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.settings-hint {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.settings-hint a { color: var(--accent-text); }
+.settings-hint a:hover { text-decoration: underline; }
+
+.settings-error,
+.fold-warning {
+  color: var(--danger-text);
+  font-size: 12.5px;
+}
+
+.settings-error { margin-top: 8px; }
+
+.settings-part {
+  margin: 16px -16px 0;
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.settings-pair > div { min-width: 0; }
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.settings-space { flex: 1; }
+.settings-add { margin-top: 12px; }
+
+.settings-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.settings-box--danger { border-color: var(--danger); }
+.settings-box > .settings-label:first-child { margin-top: 0; }
+
+.btn {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.btn:hover:not(:disabled) { background: var(--bg-hover); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn--danger { color: var(--danger-text); }
+.btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 8%, transparent); }
+
+.btn--main,
+.btn--main:hover:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #fff;
+}
+
+.btn--delete,
+.btn--delete:hover:not(:disabled) {
+  background: var(--danger-fill);
+  border-color: var(--danger-fill);
+  color: #fff;
+}
+
+.btn--main:hover:not(:disabled),
+.btn--delete:hover:not(:disabled) { opacity: 0.88; }
+
+.folds {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.fold + .fold { border-top: 1px solid var(--border); }
+
+.fold-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 12px 11px 16px;
+  color: var(--text);
+  text-align: left;
+}
+
+.fold-head:hover { background: var(--bg-secondary); }
+.fold-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fold-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fold-text b { display: block; font-size: 14px; font-weight: 600; }
+.fold-text small { display: block; font-size: 12.5px; }
+.fold-text small:not(.fold-warning),
+.fold-side { color: var(--text-secondary); }
+.fold-side { max-width: 40%; font-size: 12.5px; text-align: right; }
+.fold-head .icon { color: var(--text-secondary); }
+
+.fold-body {
+  padding: 4px 16px 16px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+}
+
+/* ─── Dialog buttons ────────────────────────────────────────────────────────── */
+.card-input-save:disabled,
+.card-input-cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ─── Undo Toast ───────────────────────────────────────────────────────────── */
+.undo-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 8px 14px;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  z-index: 200;
+  animation: toast-in 0.2s ease;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+.undo-toast-message {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.undo-toast-btn {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-toast);
+  padding: 4px 6px;
+  border-radius: 4px;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+
+.undo-toast-btn:hover,
+.undo-toast-close:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+.undo-toast :focus-visible { outline-color: var(--accent-toast); }
+
+.undo-toast-close {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--bg);
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+/* ─── Less motion ───────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .card:hover { transform: none; }
+  .undo-toast { animation-name: fade-in; }
+  .switch::after { transition: none; }
+}
+
+/* ── the mock: guide and window ── */
+.plan{position:fixed;left:0;top:0;bottom:0;width:320px;overflow:auto;z-index:90;background:var(--bg-secondary);border-right:2px solid var(--accent);padding:16px}
+.plan h4{font-size:14px;display:flex;justify-content:space-between;margin-bottom:8px}.plan .st{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.plan .st div{flex:1}.plan b{font-weight:500;font-size:13px;display:block}.plan small,.plan p{color:var(--text-secondary);font-size:12px;line-height:1.4}.plan p{margin-top:12px}
+.plan .n{width:20px;height:20px;border-radius:50%;background:var(--accent-fill);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center;flex:none}
+.pill{position:fixed;left:18px;bottom:18px;z-index:90;background:var(--accent-fill);color:#fff;border-radius:20px;padding:8px 16px;font-size:13px;font-weight:600;box-shadow:var(--shadow-lg)}
+body.docked #app{margin-left:320px}body.docked .veil{left:320px}
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:grid;place-items:center}
+.veil .dialog{position:relative;margin:0;width:min(1040px,94%)}
+.board-pick{margin-left:10px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:500 13px inherit}
+.card .im-dot{width:16px;height:16px;font-size:10px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:200;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:13px;box-shadow:var(--shadow-lg)}
+/* ── new in 2.2.0 ── */
+.im-wide{width:min(720px,100% - 32px)!important;align-items:stretch!important;gap:14px!important;padding:32px 0!important}
+.im-drop{padding:28px 20px;margin-top:14px;text-align:center}
+.im-from{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%;margin-top:6px}
+.im-from div{font-size:12.5px;color:var(--text-secondary);text-align:left}.im-where{width:100%;margin-top:14px;font-size:12px;font-weight:500;color:var(--text-secondary);text-align:left}.im-from b{display:block;font-size:13px;font-weight:500;color:var(--text)}
+.im-file{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--bg-secondary)}.im-file div{flex:1;min-width:0}.im-file b{display:block;font-size:13.5px;font-weight:500;overflow-wrap:anywhere}.im-file small{font-size:12.5px;color:var(--text-secondary)}
+.im-opts{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:12px;font-size:13px}.im-opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.im input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);flex:none;cursor:pointer}
+.im-seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}.im-seg button{padding:4px 10px;font-size:12.5px;color:var(--text-secondary)}.im-seg button+button{border-left:1px solid var(--border)}.im-seg .on{background:var(--accent-light);color:var(--accent-text);font-weight:500}
+.im-boards{margin-top:14px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.im-b+.im-b{border-top:1px solid var(--border)}
+.im-head{display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap}.im-head .grow{flex:1;min-width:150px}.im-head .grow b{font-size:14px;font-weight:600}
+.im-name{width:100%;padding:4px 8px;margin-left:-8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--text);font-size:14px;font-weight:600}.im-name:hover{border-color:var(--border)}.im-name:focus{border-color:var(--accent);outline:none;background:var(--bg)}
+.im-num{font-size:12.5px;color:var(--text-secondary);white-space:nowrap}
+.im select{padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;font-size:12.5px;max-width:190px}
+.im-off{opacity:.55}
+.im-lists{background:var(--bg-secondary);border-top:1px solid var(--border);padding:6px 12px 10px 37px}
+.im-l{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:13px}.im-l button{flex:1;display:flex;align-items:center;gap:6px;text-align:left;color:var(--text);font-size:13px;min-width:0}.im-l button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im-links{list-style:none;padding:0 0 6px 24px}.im-links li{display:flex;gap:8px;align-items:center;font-size:12.5px;padding:2px 0;min-width:0}.im-links span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.im-links em{font-style:normal;color:var(--text-secondary);flex:1;min-width:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.im-links .had span,.im-links .had em{text-decoration:line-through;opacity:.6}
+.im-dot{width:15px;height:15px;border-radius:4px;background:var(--bg-hover);color:var(--text-secondary);display:grid;place-items:center;font-size:9.5px;font-weight:600;flex:none}img.im-dot{background:none}
+.im-warn{margin:0 12px 12px 37px;padding:10px 12px;border:1px solid var(--danger);border-radius:8px;font-size:13px}.im-warn p+p{margin-top:4px}.im-warn .settings-actions{margin-top:8px}
+.im-skip{margin-top:12px;font-size:12.5px;color:var(--text-secondary)}.im-skip>button{color:var(--text-secondary);font-size:12.5px;display:flex;gap:6px;align-items:center}
+.im-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;margin-top:16px;padding:12px 0;background:var(--bg);border-top:1px solid var(--border);font-size:13px}.im-foot p{flex:1}
+.im-done{margin-top:14px;padding:16px;border:1px solid var(--border);border-radius:8px}.im-done h3{font-size:15px;font-weight:600;margin-bottom:6px}.im-done .im-l{border-top:1px solid var(--border);padding:8px 0}.im-done .im-l span{flex:1}
+@media(max-width:640px){.im-from{grid-template-columns:1fr}.im-foot{flex-wrap:wrap}.im-foot p{flex-basis:100%}.im-lists{padding-left:12px}.im-warn{margin-left:12px}}
+
+.settings-body .im-foot{bottom:-50px}@media(max-width:640px){.settings-body .im-foot{bottom:-32px}}
+</style></head><body><div id="app"></div><div id="over"></div><div id="toast"></div><div id="guide"></div><input id="file" type="file" accept=".json,.html,.htm" multiple hidden>
+<script>
+const PATHS={
+  search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',
+  filter: 'M4 7h16M7 12h10M10 17h4',
+  star: 'M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z',
+  sort: 'M4 7h8M4 12h6M4 17h4M17 5v14M14 16l3 3 3-3',
+  sync: 'M16 9h5V4M3 20v-5h5M4 10a8 8 0 0113.7-3.4L21 9M20 14a8 8 0 01-13.7 3.4L3 15',
+  sun: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M16 12a4 4 0 11-8 0 4 4 0 018 0z',
+  moon: 'M21 14A9 9 0 0110 3a9 9 0 1011 11z',
+  system: 'M3 4h18v12H3zM12 16v4M8 20h8',
+  settings: 'M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  down: 'M6 9l6 6 6-6',
+  check: 'M5 12l5 5 9-10',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16z',
+  link: 'M10 14a4 4 0 006 .4l3-3a4 4 0 00-5.7-5.7l-1.6 1.6M14 10a4 4 0 00-6-.4l-3 3a4 4 0 005.7 5.7l1.6-1.6',
+  list: 'M4 5h16v5H4zM4 14h16v5H4z',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  grip: 'M6 9h.01M12 9h.01M18 9h.01M6 15h.01M12 15h.01M18 15h.01',
+  top: 'M5 4h14M12 20V8M7 13l5-5 5 5',
+  bottom: 'M5 20h14M12 4v12M7 11l5 5 5-5',
+  trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
+  look: 'M4 5h16v14H4zM4 10h16M10 10v9',
+  open: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
+  right: 'M9 5l7 7-7 7',
+  left: 'M15 5l-7 7 7 7',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  move: 'M5 12h14M13 6l6 6-6 6',
+  window: 'M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01',
+  board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  key: 'M8 15a4 4 0 114-4M11 12l9 9M17 18l2-2',
+  keyboard: 'M3 7h18v10H3zM8 14h8M7 10h.01M11 10h.01M15 10h.01',
+};
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic=(n,s=16)=>'<svg class="icon" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="'+PATHS[n]+'"/></svg>';
+const num=(n,w)=>n+' '+w+(n===1?'':'s'), sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+let ids=0; const id=()=>'x'+(++ids);
+const L=(title,...c)=>({id:id(),title,cards:c.map(([title,url])=>({title,url}))});
+
+/* ── Reading a file: this part works on real files ── */
+const isLink=u=>/^(https?|ftp|file|chrome|edge|about|mailto):/i.test(u);
+const key=u=>u.trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/\/$/,'');
+const str=v=>v&&typeof v!=='object'?String(v):'';
+function cards(raw,skipped){return (Array.isArray(raw)?raw:[]).filter(Boolean).flatMap(c=>{const url=str(c.url),title=str(c.customTitle)||str(c.title)||url;if(!isLink(url)){skipped.push([title||'Without a name',url?'not a web address':'has no address']);return []}return [{title,url,note:str(c.customDescription),icon:/^data:image\//.test(str(c.favIconUrl))?c.favIconUrl:''}]})}
+function readJson(data,file){
+  const base=file.replace(/\.json$/i,'');
+  const board=(name,lists,from)=>{const skipped=[];const out=(Array.isArray(lists)?lists:[]).filter(Boolean).map(l=>({id:id(),title:str(l.title)||'Untitled',cards:cards(l.cards,skipped),on:true,open:true}));return {name:str(name)||base,lists:out,skipped,from}};
+  if(Array.isArray(data?.groups)){const tags=JSON.stringify(data.groups).match(/"labelIds":\["/);return {from:'Toby',boards:data.groups.map(g=>board(g.name,g.lists,'Toby')),notes:tags?['Tags from Toby are left out, because Tabonize has no tags.']:[]}}
+  if(Array.isArray(data?.boards))return {from:'Tabonize, all boards',boards:data.boards.map(b=>board(b.name,b.lists,'Tabonize')),notes:[]};
+  if(Array.isArray(data?.lists)){const toby=data.lists.some(l=>Array.isArray(l?.labels));const tags=data.lists.some(l=>l?.labels?.length);const nice=base.replace(/^(tabonize|organized)[- ]?/i,'').replace(/^\(\d+\)$/,'')||'Imported links';return {from:toby?'Toby, chosen collections':'Tabonize, one board',boards:[board(toby?'From Toby':nice,data.lists)],notes:tags?['Tags from Toby are left out, because Tabonize has no tags.']:[]}}
+  throw 'This JSON file was not made by Tabonize or Toby. Nothing was imported.';
+}
+function readBookmarks(text){
+  const doc=new DOMParser().parseFromString(text,'text/html'),root=doc.querySelector('dl'),folders=[],skipped=[];
+  if(!root)throw 'This file has no bookmarks. Nothing was imported.';
+  let empty=0;
+  (function walk(dl,path){const own=[];const me={path,cards:own,bar:dl!==root&&!path.length};folders.push(me);
+    for(const dt of dl.children){const a=dt.matches('a')?dt:dt.querySelector(':scope > a'),h=dt.querySelector(':scope > h3');
+      if(h){const sub=dt.querySelector(':scope > dl');const bar=h.hasAttribute('personal_toolbar_folder');if(sub)walk(sub,bar?[]:[...path,h.textContent.trim()||'Untitled']);else empty++}
+      else if(a){const url=a.getAttribute('href')||'',title=a.textContent.trim()||url;if(isLink(url))own.push({title,url,note:'',icon:/^data:image\//.test(a.getAttribute('icon')||'')?a.getAttribute('icon'):''});else skipped.push([title,/^javascript:/i.test(url)?'runs a script and does not open a page':'not a web address'])}}
+    if(!own.length)folders.splice(folders.indexOf(me),1);if(!dl.querySelector('a,h3'))empty++;
+  })(root,[]);
+  folders.sort((a,b)=>!!a.path.length-!!b.path.length||b.bar-a.bar); // links outside every folder are one collection, on top
+  const has=folders.some(f=>f.path.length>1);
+  return {from:'Browser bookmarks',boards:[{name:'Bookmarks',folders,lists:toLists(folders,'own'),skipped,from:'Browser'}],notes:empty?[num(empty,'empty folder')+' left out.']:[],nested:has}
+}
+function toLists(folders,how){const out=new Map();for(const f of folders){const t=!f.path.length?'Untitled':how==='own'?f.path.join(' / '):f.path[0];if(!out.has(t))out.set(t,{id:id(),title:t,cards:[],on:true,open:true});out.get(t).cards.push(...f.cards)}return [...out.values()]}
+function read(text,file){
+  if(/NETSCAPE-Bookmark/i.test(text.slice(0,400)))return readBookmarks(text);
+  if(/^\s*[\[{]/.test(text)){let data;try{data=JSON.parse(text)}catch{throw 'This file is damaged: it stops in the middle or was changed. Nothing was imported. Export it again, or choose another copy.'}return readJson(data,file)}
+  throw 'Tabonize cannot read this kind of file. From Toby, choose JSON. From a browser, export the bookmarks as HTML.';
+}
+
+/* ── Sample files, in the real formats, read by the code above ── */
+const tc=(title,url,customDescription='')=>({title,url,favIconUrl:'',customTitle:'',customDescription});
+const FILES={
+toby:['toby-export-2026-12-29.json',JSON.stringify({version:4,labels:{a:{title:'read later',color:'#f00'}},groups:[
+ {name:'Home',type:'private',lists:[{title:'Every day',labelIds:[],cards:[tc('Gmail','https://mail.google.com/'),tc('Google Calendar','https://calendar.google.com/'),tc('YouTube','https://www.youtube.com/')]},{title:'Shopping',labelIds:[],cards:[tc('IKEA','https://www.ikea.com/','Shelf for the workshop'),tc('AliExpress','https://www.aliexpress.com/')]}]},
+ {name:'School',type:'private',lists:[{title:'Physics',labelIds:['a'],cards:[tc('PhET simulations','https://phet.colorado.edu/'),tc('Wolfram Alpha','https://www.wolframalpha.com/')]},{title:'Maths',labelIds:[],cards:[tc('Desmos','https://www.desmos.com/calculator','Graphs for homework'),tc('Khan Academy','https://www.khanacademy.org/'),tc('GeoGebra','https://www.geogebra.org/')]}]},
+ {name:'3D printing',type:'public',lists:[{title:'Models',labelIds:[],cards:[tc('Printables','https://www.printables.com/'),tc('MakerWorld','https://makerworld.com/'),tc('Old draft','')]},{title:'Firmware',labelIds:[],cards:[tc('Klipper','https://www.klipper3d.org/'),tc('Voron Design','https://vorondesign.com/')]}]}]})],
+chrome:['bookmarks_29_12_2026.html','<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3>\n<DL><p>\n<DT><A HREF="https://mail.google.com/">Gmail</A>\n<DT><A HREF="https://drive.google.com/">Google Drive</A>\n<DT><A HREF="javascript:void(0)">Save to reader</A>\n<DT><H3>Recipes</H3>\n<DL><p>\n<DT><A HREF="https://www.seriouseats.com/">Serious Eats</A>\n<DT><H3>Bread</H3>\n<DL><p>\n<DT><A HREF="https://www.theperfectloaf.com/">The Perfect Loaf</A>\n<DT><A HREF="https://www.kingarthurbaking.com/">King Arthur Baking</A>\n</DL><p>\n</DL><p>\n<DT><H3>Code</H3>\n<DL><p>\n<DT><A HREF="https://github.com/">GitHub</A>\n<DT><A HREF="https://developer.mozilla.org/">MDN Web Docs</A>\n<DT><H3>React</H3>\n<DL><p>\n<DT><A HREF="https://react.dev/">React</A>\n</DL><p>\n</DL><p>\n</DL><p>\n<DT><A HREF="https://www.openstreetmap.org/">OpenStreetMap</A>\n<DT><A HREF="https://www.wikipedia.org/">Wikipedia</A>\n</DL><p>'],
+one:['tabonize-Links.json',JSON.stringify({version:3,lists:[{title:'Google',cards:[tc('Gmail','https://mail.google.com/'),tc('Google Drive','https://drive.google.com/'),tc('Google Maps','https://maps.google.com/')]},{title:'Read',cards:[tc('Hacker News','https://news.ycombinator.com/'),tc('BBC','https://www.bbc.com/')]}]})],
+work:['tabonize-Work.json',JSON.stringify({version:3,lists:[{title:'Tools',cards:[tc('GitHub','https://github.com/'),tc('Figma','https://www.figma.com/'),tc('Excalidraw','https://excalidraw.com/')]},{title:'Docs',cards:[tc('MDN Web Docs','https://developer.mozilla.org/')]}]})],
+bad:['tabonize.json','{"version":3,"lists":[{"title":"Goo'],
+};
+const start=()=>[{id:'main',name:'Links',lists:[L('Google',['Gmail','https://mail.google.com/'],['Google Drive','https://drive.google.com/'],['Google Calendar','https://calendar.google.com/']),L('Read',['Hacker News','https://news.ycombinator.com/'],['The Verge','https://www.theverge.com/'])]},
+ {id:'work',name:'Work',notion:'Work links',lists:[L('Tools',['GitHub','https://github.com/'],['Figma','https://www.figma.com/'],['Notion','https://www.notion.so/']),L('Docs',['MDN Web Docs','https://developer.mozilla.org/'],['React','https://react.dev/'])]}];
+FILES.all=()=>['tabonize-all-boards.json',backup(start())];
+const strip=lists=>lists.map(l=>({title:l.title,cards:l.cards.map(c=>({title:c.title,url:c.url,customTitle:c.title,customDescription:c.note||''}))}));
+const backup=boards=>JSON.stringify({version:3,boards:boards.map(b=>({name:b.name,lists:strip(b.lists)}))},null,2);
+
+/* ── State ── */
+let S={boards:start(),cur:'main',welcome:false,win:null,open:null,imp:null,guide:true};
+const boardOf=i=>S.boards.find(b=>b.id===i), linksOf=b=>sum(b.lists,l=>l.cards.length);
+const fresh=target=>({target,items:null,err:'',nested:'own',dup:false,skipOpen:false,done:null});
+function load(files){ // [[name, text]]
+  const I=S.imp=fresh(S.imp?.target);
+  try{I.files=files.map(([name,text])=>({name,...read(text,name)}))}catch(e){I.err=typeof e==='string'?e:'This file could not be read. Nothing was imported.';return draw()}
+  I.items=I.files.flatMap(f=>f.boards).map(b=>({...b,id:id(),on:sum(b.lists,l=>l.cards.length)>0,to:'new',open:true}));
+  if(!I.items.some(i=>i.on)){I.items=null;I.err='This file has no links. Nothing was imported.';return draw()}
+  const t=I.target&&boardOf(I.target);
+  if(t){const pick=I.items.find(i=>i.name===t.name)??I.items[0];I.items.forEach(i=>{i.on=i===pick});pick.to=t.id}
+  draw();
+}
+const had=()=>new Set(S.boards.flatMap(b=>b.lists.flatMap(l=>l.cards.map(c=>key(c.url)))));
+const taken=(it,all)=>it.lists.filter(l=>l.on).map(l=>({...l,cards:S.imp.dup&&it.to==='new'?l.cards.filter(c=>!all.has(key(c.url))):l.cards})).filter((l,i,a)=>l.cards.length||!S.imp.dup);
+const nameFor=(want,used)=>{let n=want.trim()||'Imported links',k=2;while(used.has(n))n=(want.trim()||'Imported links')+' '+k++;used.add(n);return n};
+function doImport(){
+  const all=had(),I=S.imp,made=[],used=new Set(S.welcome?[]:S.boards.map(b=>b.name));
+  const plan=I.items.filter(i=>i.on).map(i=>[i,taken(i,all).map(l=>({id:id(),title:l.title,cards:l.cards}))]);
+  if(S.welcome)S.boards=[];
+  for(const [i,lists] of plan){if(i.to==='new'){const b={id:id(),name:nameFor(i.name,used),lists};S.boards.push(b);made.push([b,'New board'])}else{const b=boardOf(i.to);b.lists=lists;made.push([b,'Restored'])}}
+  if(S.welcome){S.welcome=false;S.imp=null;S.cur=made[0][0].id;draw();return toast(made.length===1?'Imported '+num(linksOf(made[0][0]),'link'):'Imported '+num(made.length,'board')+'. Switch between them at the top')}
+  I.done=made;draw();
+}
+
+/* ── Drawing ── */
+const box=(a,on,label,x='')=>'<input type="checkbox" data-a="'+a+'" '+x+(on?' checked':'')+' aria-label="'+esc(label)+'">';
+const dot=c=>c.icon?'<img class="im-dot" alt="" src="'+esc(c.icon)+'">':'<span class="im-dot">'+esc((c.title.match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</span>';
+function drop(){return '<div class="import-dropzone im-drop" data-a="file"><b class="import-dropzone-label">Drop your file here, or click to choose</b><p class="import-dropzone-sub">You see what is inside before anything is saved</p></div>'
+ +(S.imp?.err?'<p class="settings-error" role="alert">'+esc(S.imp.err)+'</p>':'')
+ +'<p class="im-where">Where to get the file</p><div class="im-from"><div><b>Tabonize</b>A file from Export</div><div><b>Toby</b>Export the workspace as JSON. Each space becomes a board</div><div><b>Chrome and other browsers</b>Bookmark manager &gt; ⋮ &gt; Export bookmarks</div></div>'}
+function preview(){
+  const I=S.imp,all=S.welcome?new Set():had(),on=I.items.filter(i=>i.on),fresh_=on.filter(i=>i.to==='new'),rep=on.filter(i=>i.to!=='new');
+  const dups=sum(fresh_,i=>sum(i.lists.filter(l=>l.on),l=>l.cards.filter(c=>all.has(key(c.url))).length));
+  const total=sum(on,i=>sum(taken(i,all),l=>l.cards.length)),skipped=I.items.flatMap(i=>i.skipped),notes=I.files.flatMap(f=>f.notes);
+  let h=I.files.map(f=>'<div class="im-file">'+ic('board')+'<div><b>'+esc(f.name)+'</b><small>'+esc(f.from)+' · '+num(f.boards.length,'board')+', '+num(sum(f.boards,b=>b.lists.length),'collection')+', '+num(sum(f.boards,linksOf),'link')+'</small></div>'+(f===I.files[0]?'<button class="btn" data-a="again">Choose another file</button>':'')+'</div>').join('');
+  const nested=I.files.some(f=>f.nested);
+  if(nested||dups||I.dup)h+='<div class="im-opts">'+(nested?'<span>Folders inside folders</span><span class="im-seg"><button data-a="nest" data-v="own" class="'+(I.nested==='own'?'on':'')+'" aria-pressed="'+(I.nested==='own')+'">Own collections</button><button data-a="nest" data-v="join" class="'+(I.nested==='join'?'on':'')+'" aria-pressed="'+(I.nested==='join')+'">Join with the outer folder</button></span>':'')+(dups||I.dup?'<label>'+box('dup',I.dup,'Skip links you have')+'Skip '+num(dups,'link')+' already on your boards</label>':'')+'</div>';
+  h+='<div class="im-boards">'+I.items.map(i=>{
+    const t=i.to!=='new'&&boardOf(i.to),n=taken(i,all),x='data-i="'+i.id+'" ';
+    let r='<div class="im-b"><div class="im-head'+(i.on?'':' im-off')+'">'+box('item',i.on,'Import '+i.name,x)+'<div class="grow">'+(t?'<b>'+esc(i.name)+'</b>':'<input class="im-name" data-name="'+i.id+'" value="'+esc(i.name)+'" aria-label="Name of the new board" title="Click to rename">')+'</div><span class="im-num">'+num(n.length,'collection')+' · '+num(sum(n,l=>l.cards.length),'link')+'</span>'
+     +(S.welcome?'':'<select data-to="'+i.id+'" aria-label="Where '+esc(i.name)+' goes"'+(i.on?'':' disabled')+'><option value="new">New board</option>'+S.boards.map(b=>'<option value="'+b.id+'"'+(i.to===b.id?' selected':'')+(I.items.some(o=>o!==i&&o.on&&o.to===b.id)?' disabled':'')+'>Replace “'+esc(b.name)+'”</option>').join('')+'</select>')
+     +'<button class="icon-btn" data-a="open" '+x+'aria-expanded="'+i.open+'" aria-label="Show collections of '+esc(i.name)+'">'+ic(i.open?'down':'right')+'</button></div>';
+    if(t&&i.on){const inFile=new Set(n.flatMap(l=>l.cards.map(c=>key(c.url)))),now=t.lists.flatMap(l=>l.cards),gone=now.filter(c=>!inFile.has(key(c.url))),nowKeys=new Set(now.map(c=>key(c.url))),add=n.flatMap(l=>l.cards).filter(c=>!nowKeys.has(key(c.url))).length;
+      r+='<div class="im-warn"><p><b>“'+esc(t.name)+'” will look like this file.</b> '+num(now.length-gone.length,'link')+' in both, '+add+' added, '+(gone.length?'<b>'+gone.length+' removed</b>':'none removed')+'.</p>'+(gone.length?'<p>Removed: '+gone.slice(0,6).map(c=>esc(c.title)).join(', ')+(gone.length>6?' and '+(gone.length-6)+' more':'')+'</p>':'')+(t.notion&&gone.length?'<p>In the Notion database “'+esc(t.notion)+'” '+(gone.length===1?'it moves':'they move')+' to the trash.</p>':'')+'<p>This cannot be undone.</p><div class="settings-actions"><button class="btn" data-a="export" data-i="'+t.id+'">Export “'+esc(t.name)+'” first</button></div></div>'}
+    if(i.open)r+='<div class="im-lists">'+i.lists.map(l=>'<div class="im-l'+(l.on&&i.on?'':' im-off')+'">'+box('list',l.on,'Import '+l.title,x+'data-l="'+l.id+'" '+(i.on?'':'disabled '))+'<button data-a="links" '+x+'data-l="'+l.id+'" aria-expanded="'+!!l.open+'"><span>'+esc(l.title)+'</span>'+ic(l.open?'down':'right',13)+'</button><span class="im-num">'+num(l.cards.length,'link')+'</span></div>'+(l.open?'<ul class="im-links">'+l.cards.slice(0,100).map(c=>'<li class="'+(I.dup&&!t&&all.has(key(c.url))?'had':'')+'">'+dot(c)+'<span>'+esc(c.title)+'</span><em>'+esc(c.note||key(c.url))+'</em></li>').join('')+(l.cards.length>100?'<li><em>and '+(l.cards.length-100)+' more</em></li>':'')+'</ul>':'')).join('')+'</div>';
+    return r+'</div>'}).join('')+'</div>';
+  if(skipped.length||notes.length)h+='<div class="im-skip">'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+(skipped.length?'<button data-a="skips" aria-expanded="'+I.skipOpen+'">'+num(skipped.length,'item')+(skipped.length===1?' is':' are')+' left out '+ic(I.skipOpen?'down':'right',13)+'</button>'+(I.skipOpen?'<ul class="im-links">'+skipped.map(([t,w])=>'<li><span>'+esc(t)+'</span><em>'+esc(w)+'</em></li>').join('')+'</ul>':''):'')+'</div>';
+  const say=[fresh_.length?num(fresh_.length,'new board'):'',rep.length?'replaces '+rep.map(i=>'“'+esc(boardOf(i.to).name)+'”').join(', '):''].filter(Boolean).join(', ');
+  return h+'<div class="im-foot"><p>'+(total?num(total,'link')+' · '+say:'Nothing is chosen')+'</p><button class="btn" data-a="cancel">Cancel</button><button class="btn '+(rep.length?'btn--delete':'btn--main')+'" data-a="go"'+(total?'':' disabled')+'>'+(rep.length?(fresh_.length?'Import and replace':'Replace the board'+(rep.length>1?'s':'')):'Import')+'</button></div>';
+}
+function done(){return '<div class="im-done"><h3>Done</h3>'+S.imp.done.map(([b,w])=>'<div class="im-l"><span><b>'+esc(b.name)+'</b></span><span class="im-num">'+w+' · '+num(linksOf(b),'link')+'</span><button class="btn" style="flex:none" data-a="show" data-i="'+b.id+'">Open</button></div>').join('')+'<div class="settings-actions"><button class="btn" data-a="again">Import another file</button></div></div>'
+ +(S.imp.done.some(([b,w])=>w==='New board')?'<p class="settings-hint">New boards are only in this browser. To sync one with Notion, connect it in Boards.</p>':'')}
+const pane=()=>'<div class="im">'+(S.imp.done?done():S.imp.items?preview():drop())+'</div>';
+function settings(){
+  const row=(b,s,btn)=>'<div class="settings-row"><div><b>'+b+'</b><small>'+s+'</small></div>'+btn+'</div>';
+  let body;
+  if(S.win==='import'){const t=S.imp.target&&boardOf(S.imp.target);body='<button class="settings-back" data-a="boards">'+ic('left')+'Boards</button><h2>Import and restore</h2><p class="settings-about">'+(t&&!S.imp.done?'Choose the file that “'+esc(t.name)+'” should be restored from.':'Add boards from a file, or put a board back to an exported copy.')+'</p>'+pane()}
+  else body='<h2>Boards</h2><p class="settings-about">Boards are stored in this browser. You can connect each one to a Notion database to sync it.</p><div class="folds">'+S.boards.map(b=>{const o=S.open===b.id;return '<div class="fold"><button class="fold-head" data-a="fold" data-i="'+b.id+'" aria-expanded="'+o+'"><span class="fold-text"><b>'+esc(b.name)+'</b><small>'+(b.notion?'Notion: '+esc(b.notion):'Only in this browser')+'</small></span><span class="fold-side">'+num(linksOf(b),'link')+'</span>'+ic(o?'close':'edit')+'</button>'+(o?'<div class="fold-body"><p class="settings-label">Name</p><input class="settings-field" value="'+esc(b.name)+'" readonly aria-label="Name"><p class="settings-hint">Name and Notion connection stay as they are today.</p><div class="settings-part"><div class="settings-actions"><button class="btn" data-a="export" data-i="'+b.id+'">Export</button><button class="btn" data-a="restore" data-i="'+b.id+'">Restore from a file…</button><span class="settings-space"></span><button class="btn btn--danger" disabled>Delete board</button></div></div></div>':'')+'</div>'}).join('')+'</div><button class="btn settings-add" data-a="nope">Add a board</button>'
+   +'<div style="margin-top:20px">'+row('Import and restore','From Tabonize, Toby or browser bookmarks. You see what is inside first','<button class="btn" data-a="import">Import…</button>')+row('Export all boards','One file with every board, as a backup','<button class="btn" data-a="exportall">Export all</button>')+row('Find duplicate links','The same address saved more than once, on all boards','<button class="btn" data-a="nope">Find</button>')+'</div>';
+  const nav=[['Boards and Notion',[['board','Boards',1],['key','Notion keys']]],['This browser',[['look','Appearance'],['open','Links and tabs'],['keyboard','Shortcuts']]]];
+  return '<div class="veil" data-a="veil"><div class="dialog settings" role="dialog" aria-label="Settings"><div class="settings-window"><div class="settings-nav"><input class="settings-field" placeholder="Search settings" aria-label="Search settings">'+nav.map(([g,t])=>'<div><p class="settings-group">'+g+'</p>'+t.map(([i,n,on])=>'<button class="settings-topic'+(on?' settings-topic--on':'')+'" data-a="'+(on?'boards':'nope')+'">'+ic(i)+n+'</button>').join('')+'</div>').join('')+'</div><div class="settings-body">'+body+'</div><button class="icon-btn settings-close" data-a="close" aria-label="Close">'+ic('close')+'</button></div></div></div>'
+}
+function welcome(){return '<div class="import-screen"><div class="import-container'+(S.imp.items?' im-wide':'')+'" style="'+(S.imp.items?'':'width:min(560px,100% - 32px);gap:18px')+'">'+(S.imp.items?'<h2>Check what will be imported</h2>'+pane():'<p class="import-logo">Tabonize</p><p class="import-subtitle" style="margin-top:-12px">Save links in collections on your New Tab page</p><div style="width:100%">'+pane()+'</div><div class="import-divider">or</div><button class="import-btn-empty" data-a="empty">Start with an empty board</button><button class="import-btn-empty" data-a="nope">Load a board from Notion</button>')+'</div></div>'}
+function app(){const b=boardOf(S.cur)??S.boards[0];return '<div class="app"><nav class="navbar"><div class="navbar-left"><span class="navbar-brand">Tabonize</span><select class="board-pick" data-pick aria-label="Switch board">'+S.boards.map(x=>'<option value="'+x.id+'"'+(x===b?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div class="navbar-actions"><button class="icon-btn" data-a="theme" aria-label="Theme">'+ic('sun')+'</button><button class="icon-btn" data-a="settings" aria-label="Settings">'+ic('settings')+'</button></div></nav><div class="main-layout"><div class="board">'+b.lists.map(l=>'<section class="list"><div class="list-header"><span class="list-title">'+esc(l.title)+'<span class="list-count">'+l.cards.length+'</span></span></div><div class="list-cards">'+l.cards.slice(0,200).map(c=>'<div class="card">'+dot(c)+'<span class="card-link">'+esc(c.title)+'</span></div>').join('')+'</div><div style="height:8px"></div></section>').join('')+'</div></div></div>'}
+const STEPS=[
+ ['Welcome page','One drop zone for all three kinds of file',()=>{S.welcome=true;S.win=null;S.boards=[];S.imp=fresh();draw()}],
+ ['Toby with 3 spaces','Each space becomes a board. Untick or rename what you like',()=>{STEPS[0][2]();load([FILES.toby])}],
+ ['Chrome bookmarks','One board. Links outside folders are one collection',()=>{base('import');load([FILES.chrome])}],
+ ['The place in Settings','Import and restore is one page under Boards',()=>{base('boards')}],
+ ['Restore one board','Its own button leads to the same page, with the board chosen',()=>{base('import','main');load([FILES.one])}],
+ ['A board in Notion','The warning also says what happens in Notion',()=>{base('import','work');load([FILES.work])}],
+ ['Backup of all boards','One file, back as new boards or in place of the old ones',()=>{base('import');load([FILES.all()])}],
+ ['A damaged file','Says what is wrong. Nothing changes',()=>{base('import');load([FILES.bad])}],
+ ['Your own file','Choose a real export. It is read in this page only and is not saved or sent',()=>{base('import');$('#file').click()}],
+];
+function base(win,target){S.welcome=false;S.boards=start();S.cur='main';S.open=win==='boards'?'main':null;S.win=win;S.imp=fresh(target);draw()}
+function guide(){document.body.classList.toggle('docked',S.guide);$('#guide').innerHTML=S.guide?'<div class="plan"><h4>Import and restore: mock <button data-a="guide" aria-label="Hide the guide" style="color:inherit">'+ic('close')+'</button></h4>'+STEPS.map((s,i)=>'<div class="st"><span class="n">'+(i+1)+'</span><div><b>'+s[0]+'</b><small>'+s[1]+'</small></div><button class="btn" data-a="step" data-n="'+i+'">Show</button></div>').join('')+'<p>The links are samples. Every step starts over with two sample boards. Reading files and Export work for real; nothing reaches your own Tabonize.</p></div>':'<button class="pill" data-a="guide">Mock guide</button>'}
+function draw(){
+  const f=document.activeElement,mark=f?.dataset?.a?'[data-a="'+f.dataset.a+'"]'+['i','l','v'].map(k=>f.dataset[k]?'[data-'+k+'="'+f.dataset[k]+'"]':'').join(''):f?.dataset?.to?'[data-to="'+f.dataset.to+'"]':'',top=$('.settings-body')?.scrollTop;
+  $('#app').innerHTML=S.welcome?welcome():app();$('#over').innerHTML=S.win?settings():'';guide();
+  if(top&&$('.settings-body'))$('.settings-body').scrollTop=top;if(mark)$(mark)?.focus({preventScroll:true});
+}
+let timer;function toast(t){$('#toast').innerHTML='<div class="toast" role="status">'+esc(t)+'</div>';clearTimeout(timer);timer=setTimeout(()=>{$('#toast').innerHTML=''},4000)}
+function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();toast('Exported '+name)}
+const ACT={
+ file:()=>$('#file').click(),again:()=>{S.imp=fresh(S.imp.done?undefined:S.imp.target);draw()},cancel:()=>{const t=S.imp.target;S.imp=fresh();if(!S.welcome){S.win='boards';S.open=t??null}draw()},go:doImport,
+ item:d=>{const i=it(d);i.on=!i.on;draw()},open:d=>{const i=it(d);i.open=!i.open;draw()},list:d=>{const l=li(d);l.on=!l.on;draw()},links:d=>{const l=li(d);l.open=!l.open;draw()},
+ dup:()=>{S.imp.dup=!S.imp.dup;draw()},skips:()=>{S.imp.skipOpen=!S.imp.skipOpen;draw()},
+ nest:d=>{S.imp.nested=d.v;S.imp.items.forEach(i=>{if(i.folders)i.lists=toLists(i.folders,d.v)});draw()},
+ export:d=>{const b=boardOf(d.i);save('tabonize-'+b.name+'.json',JSON.stringify({version:3,lists:strip(b.lists)},null,2))},exportall:()=>save('tabonize-all-boards.json',backup(S.boards)),
+ restore:d=>{S.imp=fresh(d.i);S.win='import';draw()},import:()=>{S.imp=fresh();S.win='import';draw()},boards:()=>{S.win='boards';draw()},settings:()=>{S.win='boards';S.open=null;S.imp=fresh();draw()},
+ fold:d=>{S.open=S.open===d.i?null:d.i;draw()},close:()=>{S.win=null;draw()},show:d=>{S.cur=d.i;S.win=null;draw()},
+ theme:()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'},guide:()=>{S.guide=!S.guide;guide()},step:d=>STEPS[d.n][2](),
+ empty:()=>{S.boards=[{id:'main',name:'Links',lists:[L('My links')]}];S.welcome=false;S.cur='main';draw()},nope:()=>toast('This stays as it is today, so it is not in the mock'),
+};
+const it=d=>S.imp.items.find(i=>i.id===d.i),li=d=>it(d).lists.find(l=>l.id===d.l);
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='veil'){if(e.target===a)ACT.close();return}ACT[a.dataset.a](a.dataset)});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.to){it({i:d.to}).to=e.target.value;draw()}if('pick' in d){S.cur=e.target.value;draw()}});
+document.addEventListener('input',e=>{const n=e.target.dataset.name;if(n)it({i:n}).name=e.target.value});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.win)ACT.close()});
+async function take(files){if(!files.length||(!S.welcome&&S.win!=='import'))return;load(await Promise.all([...files].map(async f=>[f.name,await f.text()])))}
+$('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';take(f)};
+document.addEventListener('dragover',e=>{e.preventDefault();$('.im-drop')?.classList.toggle('import-dropzone--over',!!e.target.closest?.('.im-drop'))});
+document.addEventListener('drop',e=>{e.preventDefault();take(e.dataTransfer.files)});
+const go=new URLSearchParams(location.hash.slice(1));if(go.get('theme'))document.documentElement.dataset.theme=go.get('theme');
+STEPS[(go.get('step')||1)-1][2]();
+if(go.get('do'))for(const a of go.get('do').split(','))$('[data-a="'+a+'"]').click();
+</script></body></html>
