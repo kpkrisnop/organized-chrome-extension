@@ -1,6 +1,6 @@
 /* The order of the collections: adding, moving, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, orderLists, placesOf, removeCards, removeList, restoreCard, restoreCards, restoreList, starCard } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, orderCards, orderLists, placesOf, removeCards, removeList, restoreCard, restoreCards, restoreList, starCard } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -30,6 +30,13 @@ check('undo of a move keeps what was added, deleted and changed in between', () 
   assert.equal(order(undo(lists)), 'new c a b')
   assert.equal(undo(lists).find((l) => l.id === 'a').cards.length, 1)
   assert.equal(order(undo(removeList('a')(lists))), 'new c b')
+})
+
+check('a new order of the links leaves one that was added meanwhile where it is, and other collections alone', () => {
+  const lists = [{ id: 'x', title: 'X', cards: ['a', 'b', 'c', 'new'].map((id) => ({ id })) }, { id: 'y', title: 'Y', cards: [{ id: 'd' }] }]
+  const next = orderCards('x', ['c', 'gone', 'a', 'b'])(lists)
+  assert.equal(next[0].cards.map((c) => c.id).join(' '), 'c a b new')
+  assert.equal(next[1], lists[1])
 })
 
 check('a colour can be set and taken away', () => {

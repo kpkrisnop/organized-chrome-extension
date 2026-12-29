@@ -47,6 +47,7 @@ const ENTRIES = [
   { topic: 'look', name: 'Show notes', about: 'In Cards and List. A link without a note shows the description from its website', setting: 'showNotes' },
   { topic: 'look', name: 'Show pictures', about: 'In Cards and Gallery. They come from the websites, which can see that a picture was loaded', setting: 'showPictures' },
   { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
+  { topic: 'look', name: 'Ask before a sorted order changes', about: 'When you drag something in a sorted collection or board, the order you see becomes the manual order', setting: 'askBeforeOrder' },
   { topic: 'links', name: 'Open links in', about: 'Where a link opens when you click it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
   { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },
   { topic: 'links', name: 'Website details', about: 'Read the name, description, picture, author and date of a website when you add a link. Chrome asks for permission first', setting: 'siteDetails' },

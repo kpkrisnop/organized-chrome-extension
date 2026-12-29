@@ -126,11 +126,11 @@ export const loadCollapsed = async (boardId) => (await read(viewKey(boardId)))?.
 export const updateCollapsed = (boardId, change) =>
   navigator.locks.request(`organized-view:${boardId}`, async () =>
     store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), collapsed: change(await loadCollapsed(boardId)) } }))
-/** { lists, cards }: how the collections and the links are sorted, see sort.js. */
+/** { lists, cards, own }: how the collections and the links are sorted, see sort.js. */
 export const loadSort = async (boardId) => withSort((await read(viewKey(boardId)))?.sort)
-export const updateSort = (boardId, changes) =>
+export const updateSort = (boardId, change) =>
   navigator.locks.request(`organized-view:${boardId}`, async () =>
-    store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), sort: { ...(await loadSort(boardId)), ...changes } } }))
+    store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), sort: change(await loadSort(boardId)) } }))
 
 /* ── Notion ── */
 

@@ -146,8 +146,14 @@ export const orderByNames = (names) => (lists) => {
   return lists.toSorted((a, b) => (of(a) === of(b) ? 0 : of(a) - of(b)))
 }
 
-/** Undo of a move. Only the order: collections that are not in `ids` keep their place. */
-export const orderLists = (ids) => (lists) => {
-  const known = ids.map((id) => lists.find((l) => l.id === id)).filter(Boolean)
-  return lists.map((l) => (ids.includes(l.id) ? known.shift() : l))
+/** Only the order: what is not in `ids` keeps its place. */
+const inOrder = (items, ids) => {
+  const known = ids.map((id) => items.find((item) => item.id === id)).filter(Boolean)
+  return items.map((item) => (ids.includes(item.id) ? known.shift() : item))
 }
+
+/** The collections in this order, also as the undo of a move. */
+export const orderLists = (ids) => (lists) => inOrder(lists, ids)
+
+/** The links of one collection in this order. */
+export const orderCards = (listId, ids) => (lists) => mapList(lists, listId, (l) => ({ ...l, cards: inOrder(l.cards, ids) }))
