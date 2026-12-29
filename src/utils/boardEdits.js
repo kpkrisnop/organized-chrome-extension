@@ -8,6 +8,9 @@ import { collectionName } from './merge.js'
 
 const mapList = (lists, listId, change) => lists.map((l) => (l.id === listId ? change(l) : l))
 const insertAt = (items, index, item) => [...items.slice(0, index), item, ...items.slice(index)]
+/** Where an undo puts a link: its collection, or the one that has this name now, because a sync made it again. */
+const homeOf = (lists, list) =>
+  lists.find((l) => l.id === list.id) ?? lists.find((l) => collectionName(l.title).toLowerCase() === collectionName(list.title).toLowerCase())
 const hasCard = (lists, cardId) => lists.some((l) => l.cards.some((c) => c.id === cardId))
 
 export const renameList = (listId, title) => (lists) => mapList(lists, listId, (l) => ({ ...l, title }))
@@ -55,8 +58,9 @@ export const addList = (list, index = Infinity) => (lists) =>
 /** Undo of removeCard: only the card comes back, everything else stays as it is now. */
 export const restoreCard = (list, card, index) => (lists) => {
   if (hasCard(lists, card.id)) return lists
-  if (!lists.some((l) => l.id === list.id)) return [...lists, { ...list, cards: [card] }]
-  return mapList(lists, list.id, (l) => ({ ...l, cards: insertAt(l.cards, index, card) }))
+  const home = homeOf(lists, list)
+  if (!home) return [...lists, { ...list, cards: [card] }]
+  return mapList(lists, home.id, (l) => ({ ...l, cards: insertAt(l.cards, index, card) }))
 }
 
 /** beforeId: the card it lands in front of, or null for the end. */
@@ -86,8 +90,9 @@ export const placesOf = (lists, ids) => lists.flatMap((list) =>
 
 /** Behind the nearest link that is still in front of it. A collection that is gone comes back with only these links. */
 const putAt = (lists, { list, before }, card) => {
-  if (!lists.some((l) => l.id === list.id)) return [...lists, { ...list, cards: [card] }]
-  return mapList(lists, list.id, (l) => {
+  const home = homeOf(lists, list)
+  if (!home) return [...lists, { ...list, cards: [card] }]
+  return mapList(lists, home.id, (l) => {
     const front = before.find((id) => l.cards.some((c) => c.id === id))
     return { ...l, cards: insertAt(l.cards, l.cards.findIndex((c) => c.id === front) + 1, card) }
   })

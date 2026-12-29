@@ -1,6 +1,6 @@
 /* The order of the collections: adding, moving, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, orderLists, placesOf, removeCards, removeList, restoreCards, starCard } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, orderLists, placesOf, removeCards, removeList, restoreCard, restoreCards, starCard } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -70,6 +70,18 @@ check('undo keeps what changed in between', () => {
   let deleted = removeCards(['2', '3', '5'])(filled())
   deleted = addCard('c', { id: '3' })(removeList('b')(deleted)) // a sync brought 3 back elsewhere
   assert.equal(show(restoreCards(places)(deleted)), 'a12 c3 b5')
+})
+
+check('undo goes into the collection that a sync made again, and does not make a second one', () => {
+  const again = (lists) => [...lists.filter((l) => l.id !== 'b'), { id: 'new', title: 'B', cards: [{ id: '6' }] }] // another id, and Notion ignores case
+  const [, b] = filled()
+  assert.equal(show(restoreCard(b, b.cards[0], 0)(again(removeCards(['4'])(filled())))), 'a123 c new46')
+  const places = placesOf(filled(), ['4', '5'])
+  assert.equal(show(restoreCards(places)(again(removeCards(['4', '5'])(filled())))), 'a123 c new456')
+  assert.equal(show(moveCardsBack(places, 'c')(again(moveCards(['4', '5'], 'c')(filled())))), 'a123 c new456')
+  // The collection itself comes first, also when another one has its name.
+  const twins = [{ id: 'x', title: 'b', cards: [] }, ...removeCards(['4'])(filled())]
+  assert.equal(show(restoreCard(b, b.cards[0], 0)(twins)), 'x a123 b456 c')
 })
 
 check('a star can be given and taken away, and stays when the link changes', () => {

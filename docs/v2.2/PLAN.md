@@ -13,7 +13,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [ ] 4. Import and restore: one page with a preview
 - [ ] 5. Export all boards
 - [ ] 6. Links that end up saved twice
-- [ ] 7. Two collections with one name after Undo
+- [x] 7. Two collections with one name after Undo
 - [ ] 8. Test with a real Notion database
 - [ ] 9. Code check
 - [ ] 10. Release 2.2.0
