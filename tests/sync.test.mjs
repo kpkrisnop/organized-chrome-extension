@@ -1218,6 +1218,65 @@ const tests = {
     await t.second(async () => { await sync(); await t.ok(); assert.deepEqual(await show(), ['Work: A B C', 'Play fun: E']) })
     assert.equal(t.values('E').desc, 'newer')
   },
+  async 'a row whose answer got lost, edited in Notion before the next sync, is not doubled'() {
+    const added = '2026-05-06T07:08:09.000Z'
+    for (const [cells, line] of [
+      [{ Name: cell.title('Renamed') }, 'Work: A B C Renamed'],
+      [{ Description: cell.text('typed there') }, 'Work: A B C N'],
+      [{ URL: { url: 'https://other.com/' } }, 'Work: A B C N'],
+      [{ Collection: { select: { name: 'Play fun' } } }, 'Work: A B C'],
+    ]) {
+      const t = await setup()
+      await sync()
+      await edit(addCard('l1', { ...card('n', 'N'), added }))
+      t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502, after: true, times: 1 })
+      await sync()
+      t.notion.edit(t.row('N').id, cells)
+      await sync(); await t.ok()
+      await sync(); await t.ok()
+      assert.equal(t.notion.rows().length, 6)
+      assert.equal((await show())[0], line)
+      assert.equal((await loadLists('main')).flatMap((l) => l.cards).length, 6)
+    }
+  },
+  async 'a lost answer never joins two links that somebody saved twice'() {
+    const added = '2026-05-06T07:08:09.000Z'
+    const t = await setup()
+    await sync()
+    // The same link in two collections, at the same place in both, as after an import.
+    await edit(addCard('l3', { ...card('n', 'N'), id: 'n1', added }), addList({ id: 'l4', title: 'Fourth', cards: [{ ...card('n', 'N'), id: 'n2', added }] }))
+    t.notion.failures.push({ method: 'POST', path: /^\/pages$/, status: 502, after: true, times: 2 })
+    await sync()
+    const twins = t.notion.rows().filter((p) => plain(cellsOf(t.notion.show(p)).Name) === 'N')
+    assert.equal(twins.length, 2)
+    for (const p of twins) t.notion.edit(p.id, { Description: cell.text('typed') })
+    await sync(); await t.ok()
+    assert.equal((await loadLists('main')).flatMap((l) => l.cards).filter((c) => c.customTitle === 'N').length, 2)
+    assert.equal(t.notion.rows().length, 7)
+  },
+  /* Left on purpose: from here the two cannot be told from a link that somebody saved twice. Nothing is lost. See docs/notion.md. */
+  async 'deleted here, edited on another computer, and brought back by an undo: both stay'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync(); const id = (await loadLists('main'))[0].cards[0].id; await edit(editCard(id, { customTitle: 'A theirs' })) })
+    const [list] = await loadLists('main')
+    await edit(removeCard('a')); await sync()
+    await t.second(sync)
+    await sync()
+    assert.match((await show())[0], /A theirs/)
+    await edit(restoreCard(list, list.cards[0], 0))
+    await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards.map((c) => c.customTitle).sort(), ['A', 'A theirs', 'B', 'C'])
+  },
+  async 'a row trashed in Notion while two computers changed its name: both names stay'() {
+    const t = await setup()
+    await sync()
+    await t.second(async () => { await sync(); const id = (await loadLists('main'))[0].cards[0].id; await edit(editCard(id, { customTitle: 'A theirs' })) })
+    await edit(editCard('a', { customTitle: 'A mine' }))
+    t.notion.trash(t.row('A').id)
+    await sync(); await t.second(sync); await sync(); await t.ok()
+    assert.deepEqual((await loadLists('main'))[0].cards.map((c) => c.customTitle).sort(), ['A mine', 'A theirs', 'B', 'C'])
+  },
   async 'small rules'() {
     assert.deepEqual(assignOrders([1, 2, 3]), [1, 2, 3])
     assert.deepEqual(assignOrders([3, 1, 2]), [0, 1, 2])

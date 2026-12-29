@@ -12,7 +12,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [ ] 3. Read files from Tabonize, Toby and browsers (#46, #47)
 - [ ] 4. Import and restore: one page with a preview
 - [ ] 5. Export all boards
-- [ ] 6. Links that end up saved twice
+- [x] 6. Links that end up saved twice
 - [x] 7. Two collections with one name after Undo
 - [ ] 8. Test with a real Notion database
 - [ ] 9. Code check
@@ -116,6 +116,8 @@ Known since 2.0.0. No link is lost, but one can be there two times:
 3. when the answer to a new link got lost and somebody edits that row in Notion before the next sync.
 
 Reproduce each case in `tests/sync.test.mjs` first. **A fix must never join two links that somebody wanted twice**, because that loses one. A case that has no safe fix stays, and is written down in `docs/notion.md`.
+
+Result: case 3 is fixed. Cases 1 and 2 have no safe fix and stay, each with a test that shows what happens.
 
 ## 7. Two collections with one name
 

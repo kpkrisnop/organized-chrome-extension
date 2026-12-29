@@ -104,6 +104,17 @@ export function merge(lists, base, rows, options = [], pending = null, colls = n
     old[id] = { ...sent, page: row.page }
     known.add(row.page)
   }
+  // Such a row can have been edited in Notion before we saw it. It is ours when one thing differs, and it was added
+  // in the same minute at the same place. Only when no other row or link fits as well: two links are never made one.
+  const lost = Object.entries(pending ?? {}).filter(([id, sent]) => !old[id] && sent.added)
+  const isEdited = (r, sent) => !known.has(r.page) && r.added === sent.added && r.order === sent.order
+    && [r.name === sent.name, r.desc === sent.desc, usableUrl(r.url) === usableUrl(sent.url), collKey(r.coll || UNSORTED) === collKey(sent.coll)].filter(Boolean).length === 3
+  const pairs = lost.flatMap(([id, sent]) => rows.filter((r) => isEdited(r, sent)).map((row) => ({ id, sent, row })))
+  for (const { id, sent, row } of pairs) {
+    if (pairs.filter((p) => p.id === id || p.row === row).length > 1) continue
+    old[id] = { ...sent, page: row.page }
+    known.add(row.page)
+  }
   // The row is gone, but another computer made the link again with its own edit: go on with that row, unless both changed one field.
   for (const [id, b] of Object.entries(old)) {
     const card = cardOf(id)
