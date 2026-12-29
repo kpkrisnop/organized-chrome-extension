@@ -4,6 +4,7 @@ import { LAYOUTS, nameOf, SIZES } from '../utils/settings'
 import { loadOverview, onStorageChange, touchesOverview } from '../utils/storage'
 import BoardsPane from './BoardsPane'
 import DuplicatesPane from './DuplicatesPane'
+import ImportPane from './ImportPane'
 import Dialog from './Dialog'
 import KeysPane from './KeysPane'
 import SettingControl from './SettingControl'
@@ -25,7 +26,8 @@ const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This browser', ['lo
 const ENTRIES = [
   { topic: 'boards', name: 'Add, rename or delete a board', about: 'Boards are stored in this browser' },
   { topic: 'boards', name: 'Connect a board to Notion', about: 'Choose a key and a database, sync now, or disconnect' },
-  { topic: 'boards', name: 'Import and export', about: 'Save a board as a JSON file, or replace it with one' },
+  { topic: 'boards', name: 'Export a board', about: 'Save it as a JSON file. That is the only backup' },
+  { topic: 'boards', name: 'Import and restore', about: 'From Tabonize, Toby or browser bookmarks. You see what is inside first', pane: 'import', button: 'Import…' },
   { topic: 'boards', name: 'Find duplicate links', about: 'The same address saved more than once, on all boards', pane: 'duplicates', button: 'Find' },
   { topic: 'keys', name: 'Add, rename, replace or remove a Notion key', about: 'A key holds an API token and is stored in this browser' },
   {
@@ -75,11 +77,12 @@ function useOverview(boards) {
   return overview
 }
 
-/** view: { topic, boardId, keyId, isNew, pane }: the topic, and what is unfolded in it. pane: 'duplicates' takes the place of the topic. values: the settings by name, with the theme. */
-export default function Settings({ view, onView, onClose, values, onChange, boards, progress, fillIn, onBoardChanged, ...actions }) {
+/** view: { topic, boardId, keyId, isNew, pane }: the topic, and what is unfolded in it. pane: 'duplicates' or 'import' takes the place of the topic; with 'import', boardId is the board to restore. values: the settings by name, with the theme. */
+export default function Settings({ view, onView, onClose, values, onChange, boards, progress, fillIn, onBoardChanged, onImport, onOpenBoard, ...actions }) {
   const [query, setQuery] = useState('')
   const overview = useOverview(boards)
   const topic = TOPICS[view.topic]
+  const restored = boards.find((b) => b.id === view.boardId)
 
   function close() {
     document.activeElement?.blur() // a name that is being typed is saved, as with a click elsewhere
@@ -145,6 +148,20 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               <button className="settings-back" onClick={() => go({ topic: 'boards' })}><Icon name="left" />Boards</button>
               <h2>Duplicate links</h2>
               <DuplicatesPane boards={boards} onChanged={onBoardChanged} />
+            </>
+          ) : view.pane === 'import' ? (
+            <>
+              <button className="settings-back" onClick={() => go({ topic: 'boards', boardId: view.boardId })}><Icon name="left" />Boards</button>
+              <h2>Import and restore</h2>
+              <p className="settings-about">{restored ? `Choose the file that “${restored.name}” should be restored from.` : 'Add boards from a file, or put a board back to an exported copy.'}</p>
+              <ImportPane
+                boards={boards}
+                targetId={view.boardId}
+                onImport={onImport}
+                onDone={() => onView((now) => (now?.pane === 'import' ? { topic: 'boards', pane: 'import' } : now))} // the next file is not for this board
+                onOpenBoard={onOpenBoard}
+                onCancel={() => go({ topic: 'boards', boardId: view.boardId })}
+              />
             </>
           ) : (
             <>

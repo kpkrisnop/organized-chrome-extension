@@ -871,7 +871,7 @@ input { font-family: inherit; }
 }
 
 .import-container {
-  width: min(420px, 100vw - 32px);
+  width: min(560px, 100vw - 32px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -894,16 +894,17 @@ input { font-family: inherit; }
 
 .import-dropzone {
   width: 100%;
-  padding: 40px 32px;
+  padding: 28px 20px;
   border: 2px dashed var(--border);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
   background: var(--bg-secondary);
+  text-align: center;
 }
 
 .import-dropzone:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -915,36 +916,15 @@ input { font-family: inherit; }
   background: var(--accent-light);
 }
 
-.import-dropzone-icon {
-  width: 40px;
-  height: 40px;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-}
-
 .import-dropzone-label {
   font-size: 14px;
   font-weight: 500;
   color: var(--text);
 }
 
-.import-dropzone-label code {
-  background: var(--bg-hover);
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 13px;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-}
-
 .import-dropzone-sub {
   font-size: 13px;
   color: var(--text-secondary);
-}
-
-.import-error {
-  font-size: 13px;
-  color: var(--danger-text);
-  text-align: center;
 }
 
 .import-divider {
@@ -980,6 +960,129 @@ input { font-family: inherit; }
   background: var(--bg-hover);
   border-color: var(--border-focus);
 }
+
+.import-container--wide { width: min(720px, 100vw - 32px); align-items: stretch; gap: 0; padding: 32px 0; }
+.import-container--wide h2 { font-size: 21px; font-weight: 600; }
+
+/* ─── Import and restore: on this page and in the settings ─────────────────── */
+.im { width: 100%; font-size: 13px; }
+.im:focus { outline: none; }
+
+.im-where { margin-top: 14px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.im-from { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 16px; margin-top: 6px; }
+.im-from p { font-size: 12.5px; color: var(--text-secondary); }
+.im-from b { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
+
+.im-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.im-file + .im-file { margin-top: 6px; }
+.im-file > .icon { flex-shrink: 0; }
+.im-file > div { flex: 1; min-width: 0; }
+.im-file b { display: block; font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.im-file small { font-size: 12.5px; color: var(--text-secondary); }
+
+.im-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.im-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.im input[type="checkbox"] { flex-shrink: 0; width: 15px; height: 15px; accent-color: var(--accent); }
+
+.im-boards { margin-top: 14px; border: 1px solid var(--border); border-radius: 8px; }
+.im-board + .im-board { border-top: 1px solid var(--border); }
+.im-off { opacity: 0.6; }
+.im-count { font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; }
+
+.im-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; }
+.im-head select { width: auto; max-width: 220px; }
+
+.im-name { flex: 1; min-width: 150px; }
+.im-name b,
+.im-name input { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+.im-name input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+}
+
+.im-name b { padding: 0 9px; }
+.im-name input:hover { border-color: var(--border); }
+.im-name input:focus { outline: none; border-color: var(--accent); background: var(--bg); }
+
+.im-warning { margin: 0 12px 12px 37px; padding: 10px 12px; border: 1px solid var(--danger); border-radius: 8px; overflow-wrap: anywhere; }
+.im-warning p + p { margin-top: 4px; }
+.im-warning .settings-actions { margin-top: 8px; }
+
+.im-lists { padding: 6px 12px 10px 37px; border-top: 1px solid var(--border); background: var(--bg-secondary); }
+.im-board:last-child .im-lists { border-radius: 0 0 8px 8px; }
+
+.im-list { display: flex; align-items: center; gap: 9px; padding: 4px 0; }
+
+.im-list > button:not(.btn) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.im-list > button > span,
+.im-links span:not(.im-icon),
+.im-links em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.im-links { list-style: none; padding: 0 0 6px 24px; }
+.im-links li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 0; font-size: 12.5px; }
+.im-links em { flex: 1; min-width: 60px; font-style: normal; color: var(--text-secondary); }
+.im-skipped > * { opacity: 0.6; text-decoration: line-through; }
+
+.im-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+span.im-icon { background: var(--bg-hover); }
+
+.im-left-out { margin-top: 12px; font-size: 12.5px; color: var(--text-secondary); }
+.im-left-out > button { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+.im-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.settings-body:has(.im-foot) { padding-bottom: 0; } /* or the links are seen again below that line */
+.im-foot p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.im-done { margin-top: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.im-done h3 { margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.im-done .im-list { padding: 8px 0; border-top: 1px solid var(--border); }
+.im-done .im-list b { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 
 /* ─── Edit Dialog ──────────────────────────────────────────────────────────── */
 /* ─── Board switcher and menus ──────────────────────────────────────────────── */

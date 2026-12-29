@@ -29,7 +29,7 @@ Choose a place where the folder can stay for good. Moving it later loses your bo
 
 2. Open `chrome://extensions` and turn on **Developer mode**, at the top right.
 3. Click **Load unpacked** and choose the `tabonize` folder from the zip, or the `dist` folder that the build made.
-4. Open a new tab. Start with an empty board, load one from Notion, or drop in a file you exported earlier.
+4. Open a new tab. Start with an empty board, load one from Notion, or drop in a file from Tabonize, Toby or your browser's bookmarks.
 
 To save pages from the toolbar, pin Tabonize from Chrome's puzzle menu.
 
@@ -46,7 +46,7 @@ To save pages from the toolbar, pin Tabonize from Chrome's puzzle menu.
 
 To export, open **Settings > Boards**, press the pencil next to a board and click **Export**. You get one file per board, so do this for each of them. The first board becomes `tabonize.json`, and the others have their name in it, such as `tabonize-Work.json`.
 
-**Import** is in the same place. It replaces everything on that board with what is in the file, and asks you first. If the board is connected to Notion, the change goes there too. Old `organized.json` files still work.
+To put a board back to an exported copy, click **Restore from a file…** in the same place. You first see which links stay, come and go. Restoring replaces everything on that board, and if it is connected to Notion, the change goes there too. Old `organized.json` files still work.
 
 ## Update
 
@@ -83,6 +83,16 @@ Your boards, Notion connections and theme stay as they were. The online backup f
 - **Add link** under a collection takes a link you paste.
 
 If you save a page with the toolbar button or **New link** and already have it, Tabonize tells you where. **Find duplicate links** in the settings lists every address you saved more than once. You choose what to delete.
+
+### Bring links from elsewhere
+
+**Settings > Boards > Import and restore** reads these files, and so does the welcome page:
+
+- **Toby:** export the workspace as JSON. Each space becomes a board. Tags are left out.
+- **Chrome and other browsers:** export the bookmarks as an HTML file. They become one board, with a collection for each folder.
+- **Tabonize:** a file from **Export**.
+
+You see everything that is inside, and choose what you want. Nothing is saved before you press **Import**, and your other boards stay as they are.
 
 ### Tidy up
 

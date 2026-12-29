@@ -80,10 +80,16 @@ Duplicates by itself.
 One Board written to a JSON file in Downloads, when the user clicks the
 button. It is the only backup there is, and nothing makes one automatically.
 
-Import reads the same format. That is load-bearing: changing what Export writes
+Import reads the same format, and those of Toby and browsers. That is load-bearing: changing what Export writes
 without changing what Import reads breaks restore silently.
+
+## Import
+
+Adding new Boards from a file: from Tabonize, Toby, or the bookmarks of a
+browser. Boards that exist are not touched. A preview shows what is inside, and
+nothing is saved before it is confirmed.
 
 ## Restore
 
-Bringing a Board back from an exported file, through Import. Restore **replaces**
+Bringing a Board back from a file, in the same place as Import. Restore **replaces**
 the entire Board — it is not a merge, and there is no partial restore.
