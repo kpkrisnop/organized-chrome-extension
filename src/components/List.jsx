@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import Icon from './Icon'
 import Menu from './Menu'
+import { SORTS, sortOf } from '../utils/sort'
 import { COLORS, addedAt, getFaviconUrl, isMac, knownColor, makeCard, showDay } from '../utils/helpers'
 
 const PEEK = 10 // icons on a line
@@ -13,7 +14,7 @@ const TOGGLE_HINT = `Collapse or expand. ${isMac ? 'Option' : 'Alt'}-click for a
 
 /** isLine: only the header, while a collection is dragged. showsDate: { list, cards }, when they are sorted by it. */
 export default function List({
-  list, settings, showsDate, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onDelete,
+  list, settings, showsDate, sort, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onSort, onDelete,
   onCardAdd, onCardOpen, onCardStar, cardMenu, selected, onSelect,
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -70,6 +71,12 @@ export default function List({
     tile: settings.layout === 'gallery',
   }
   const isShort = isLine || isCollapsed
+  const ownSort = sort.own[list.id]
+  const sortItems = [
+    { label: `Same as the board: ${SORTS.cards[sort.cards]}`, checked: !ownSort, onSelect: () => onSort(list.id, null) },
+    null,
+    ...Object.entries(SORTS.cards).map(([how, label]) => ({ label, checked: ownSort === how, onSelect: () => onSort(list.id, how) })),
+  ]
   const toggle = (e) => onToggle(list.id, { all: e.altKey })
 
   /* ── Title editing ── */
@@ -147,6 +154,7 @@ export default function List({
             {list.title}
             <span className="list-count">{list.cards.length}</span>
             {showsDate.list && addedAt(list) > 0 && <span className="list-date">added {showDay(addedAt(list))}</span>}
+            {sortOf(sort, list.id) !== sort.cards && <span className="list-date">{SORTS.cards[ownSort]}</span>}
             {isShort && (
               <span className="list-peek">
                 {list.cards.slice(0, PEEK).map((card) => (
@@ -165,6 +173,7 @@ export default function List({
             { label: 'Rename', icon: 'edit', onSelect: startRename },
             { label: 'Move to top', icon: 'top', onSelect: () => onMove(list.id, 'top') },
             { label: 'Move to bottom', icon: 'bottom', onSelect: () => onMove(list.id, 'bottom') },
+            { label: 'Sort links', icon: 'sort', items: sortItems },
             { colors: COLORS, value: knownColor(list.color), onSelect: (color) => onColor(list.id, color) },
             null,
             { label: 'Delete', icon: 'trash', isDanger: true, onSelect: () => onDelete(list.id) },

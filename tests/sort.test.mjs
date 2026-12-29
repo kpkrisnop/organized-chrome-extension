@@ -1,7 +1,7 @@
 /* Sorting only changes the view. Run: npm test */
 import assert from 'node:assert/strict'
 import { addedAt, generateId, makeCard, normalizeImportedData } from '../src/utils/helpers.js'
-import { sortBoard, withSort } from '../src/utils/sort.js'
+import { chooseOwnSort, chooseSort, sortBoard, sortOf, withSort } from '../src/utils/sort.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const card = (customTitle, added) => ({ id: customTitle, customTitle, url: 'https://a.com', ...(added && { added }) })
@@ -36,11 +36,30 @@ check('favourites first, both parts in the manual order, and only for links', ()
   const cards = ['a', 'b', 'c', 'd'].map((id) => ({ id, url: 'x', ...('bd'.includes(id) && { starred: true }) }))
   const [list] = sortBoard([{ id: 'l', title: 'L', cards }], { lists: 'manual', cards: 'starred' })
   assert.equal(list.cards.map((c) => c.id).join(''), 'bdac')
-  assert.deepEqual(withSort({ lists: 'starred', cards: 'starred' }), { lists: 'manual', cards: 'starred' })
+  assert.deepEqual(withSort({ lists: 'starred', cards: 'starred' }), { lists: 'manual', cards: 'starred', own: {} })
 })
 
 check('an unknown sort is the manual order', () => {
-  assert.deepEqual(withSort({ lists: 'constructor', cards: 'za', more: 1 }), { lists: 'manual', cards: 'za' })
+  assert.deepEqual(withSort({ lists: 'constructor', cards: 'za', more: 1 }), { lists: 'manual', cards: 'za', own: {} })
+  assert.deepEqual(withSort({ own: { l1: 'az', l2: 'constructor', l3: 7 } }).own, { l1: 'az' })
+})
+
+check('a collection with its own sort does not follow the board, the others do', () => {
+  const two = [{ id: 'x', title: 'X', cards: [card('b'), card('a')] }, { id: 'y', title: 'Y', cards: [card('b'), card('a')] }]
+  const shown = (sort) => sortBoard(two, sort).map((l) => l.cards.map((c) => c.id).join('')).join(' ')
+  const own = chooseOwnSort(withSort(), 'x', 'az')
+  assert.equal(shown(own), 'ab ba')
+  assert.equal(shown(chooseSort(own, 'cards', 'za')), 'ab ba')
+  assert.equal(shown(chooseSort(chooseOwnSort(own, 'x', 'za'), 'cards', 'az')), 'ba ab')
+  assert.equal(shown(chooseOwnSort(chooseSort(own, 'cards', 'za'), 'x', null)), 'ba ba')
+})
+
+check('one in manual order stays so until the board gets another sort', () => {
+  const sort = chooseOwnSort(chooseOwnSort(withSort({ cards: 'az' }), 'x', 'manual'), 'y', 'newest')
+  assert.equal(sortOf(sort, 'x'), 'manual')
+  assert.equal(sortOf(chooseSort(sort, 'lists', 'za'), 'x'), 'manual')
+  const next = chooseSort(sort, 'cards', 'za')
+  assert.deepEqual([sortOf(next, 'x'), sortOf(next, 'y')], ['za', 'newest'])
 })
 
 check('when something was added: its own date, else the time in its id', () => {

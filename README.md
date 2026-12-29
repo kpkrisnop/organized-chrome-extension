@@ -120,6 +120,8 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 
 - Drag links and collections to reorder them.
 - The sort button in the top bar shows collections and links from A to Z, from Z to A, or by the day they were added. This only changes the view in this browser. **Manual order** brings your own order back.
+- **Sort links** in the ⋯ menu of a collection gives that collection a sort of its own. It then no longer follows the sort button.
+- When you drag a link inside a sorted collection, or move a sorted collection, Tabonize asks first. The order you see then becomes the manual order. **Settings > Appearance** turns the question off.
 - Click a collection's title to collapse it. The button next to the sort button collapses or expands all of them, and so does Option-click or Alt-click on a title.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - You can have several boards, and switch between them in the top bar.

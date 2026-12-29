@@ -45,7 +45,7 @@ The first computer that syncs gives its order of collections to the others. If t
 
 - **When:** the open board syncs when a tab opens or is shown again, every minute while it is visible, and about 3 seconds after an edit. The sync button and **Sync now** do it at once. Other boards sync when you open them, press **Sync now**, connect them, import into them or delete a duplicate link there. A link saved with the toolbar button is sent when a New Tab page shows its board.
 - **Both sides changed the same link:** changes to different fields are both kept. The same field: the change made in Tabonize wins. The order of links and of collections: Notion wins.
-- **To move a collection in Notion**, change Collection Order on all its rows, or on most of them. Sorting on one computer (A to Z, by date) only changes the view there and is not sent.
+- **To move a collection in Notion**, change Collection Order on all its rows, or on most of them. Sorting on one computer (A to Z, by date) only changes the view there and is not sent. When you change a sorted order by hand and keep it, that is the new order of the links or collections, and it is sent.
 - **The same link added on two computers:** it becomes one if name and note agree. Otherwise both stay.
 - **Deleted on one side, edited on the other:** the edit wins and the link stays.
 - **Typing in Notion during a sync:** each row is looked at again just before it is changed or trashed, and what was typed is merged first.

@@ -17,6 +17,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [x] 8. Test with a real Notion database
 - [x] 9. Code check
 - [ ] 10. Release 2.2.0
+- [x] 11. A sort for each collection, and a question before a sorted order is changed by hand (KP asked for it on 2026-12-29, goes in before the release)
 
 ## Who does what
 

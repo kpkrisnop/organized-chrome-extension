@@ -7,12 +7,34 @@ export const SORTS = {
   lists: { manual: 'Manual order', ...BOTH },
   cards: { manual: 'Manual order', starred: 'Favourites first', ...BOTH },
 }
-export const MANUAL = { lists: 'manual', cards: 'manual' }
+/** own: { [id of a collection]: how }, for the collections whose links do not follow `cards`. */
+export const MANUAL = { lists: 'manual', cards: 'manual', own: {} }
 export const isByDate = (how) => how === 'newest' || how === 'oldest'
 
 /** What is missing, or was written by a version that knows other sorts, is the manual order. */
-export const withSort = (stored) =>
-  Object.fromEntries(Object.keys(MANUAL).map((part) => [part, Object.hasOwn(SORTS[part], stored?.[part]) ? stored[part] : 'manual']))
+export const withSort = (stored) => ({
+  ...Object.fromEntries(Object.keys(SORTS).map((part) => [part, Object.hasOwn(SORTS[part], stored?.[part]) ? stored[part] : 'manual'])),
+  own: Object.fromEntries(Object.entries(stored?.own ?? {}).filter(([, how]) => Object.hasOwn(SORTS.cards, how))),
+})
+
+/** How the links of this collection are sorted. */
+export const sortOf = (sort, listId) => sort.own?.[listId] ?? sort.cards
+
+/**
+ * The sort of the whole board. A new one for the links also counts for the collections in manual order;
+ * a collection with another sort of its own keeps it.
+ */
+export const chooseSort = (sort, part, how) => ({
+  ...sort,
+  [part]: how,
+  ...(part === 'cards' && { own: Object.fromEntries(Object.entries(sort.own).filter(([, own]) => own !== 'manual')) }),
+})
+
+/** The sort of one collection. how: null to follow the board again. */
+export const chooseOwnSort = (sort, listId, how) => {
+  const { [listId]: _, ...own } = sort.own
+  return { ...sort, own: how ? { ...own, [listId]: how } : own }
+}
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -31,7 +53,7 @@ function sorted(items, how, nameOf) {
 
 export const sortBoard = (lists, sort) =>
   sorted(
-    sort.cards === 'manual' ? lists : lists.map((l) => ({ ...l, cards: sorted(l.cards, sort.cards, (c) => c.customTitle || c.title || c.url) })),
+    lists.every((l) => sortOf(sort, l.id) === 'manual') ? lists : lists.map((l) => ({ ...l, cards: sorted(l.cards, sortOf(sort, l.id), (c) => c.customTitle || c.title || c.url) })),
     sort.lists,
     (l) => l.title,
   )

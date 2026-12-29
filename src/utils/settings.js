@@ -12,13 +12,14 @@ const VALUES = {
   showNotes: [true, false],
   showPictures: [true, false],
   showTabs: [true, false],
+  askBeforeOrder: [true, false],
   openIn: OPEN_IN,
   switchToOpenTab: [true, false],
   siteDetails: [true, false, null], // null: not asked yet
 }
 
 export const DEFAULTS = {
-  layout: 'compact', size: 'medium', showNotes: true, showPictures: true, showTabs: true,
+  layout: 'compact', size: 'medium', showNotes: true, showPictures: true, showTabs: true, askBeforeOrder: true,
   openIn: 'new', switchToOpenTab: true, siteDetails: null,
 }
 

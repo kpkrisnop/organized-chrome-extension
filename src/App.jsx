@@ -16,6 +16,7 @@ import Board from './components/Board'
 import Sidebar, { CANCEL } from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
 import UndoToast from './components/UndoToast'
+import OrderDialog from './components/OrderDialog'
 import SelectionBar from './components/SelectionBar'
 import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
@@ -28,11 +29,11 @@ import {
   updateBoards, updateCollapsed, updateLists, updateSettings, updateSort, viewKey,
 } from './utils/storage'
 import {
-  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, orderLists, placesOf,
+  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, orderCards, orderLists, placesOf,
   removeCard, removeCards, removeList, renameList, restoreCard, restoreCards, restoreList, starCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
-import { MANUAL, SORTS, sortBoard, withSort } from './utils/sort'
+import { chooseOwnSort, chooseSort, MANUAL, SORTS, sortBoard, sortOf, withSort } from './utils/sort'
 import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
@@ -80,6 +81,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState([]) // ids of collections, kept on this computer only
   const [sort, setSort] = useState(MANUAL) // how it is shown on this computer; `lists` is always in the manual order
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
+  const [asked, setAsked] = useState(null) // an order made by hand in something sorted, while its question is open; see changeOrder
   const [activeTabs, setActiveTabs] = useState([])
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'light') // light, dark or system
   const systemTheme = useSystemTheme()
@@ -96,7 +98,10 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState({})
   const [progress, setProgress] = useState({}) // by board id: { done, total } while this tab syncs it
 
-  const shownLists = useMemo(() => lists && sortBoard(preview ?? lists, sort), [preview, lists, sort])
+  const shownLists = useMemo(
+    () => lists && (asked ? sortBoard(asked.edit(lists), asked.changeSort(sort)) : sortBoard(preview ?? lists, sort)),
+    [preview, lists, sort, asked],
+  )
 
   // Another tab or a sync can delete a selected card.
   const selected = useMemo(() => (picked.length && lists ? lists.flatMap((l) => l.cards).filter((c) => picked.includes(c.id)).map((c) => c.id) : []), [picked, lists])
@@ -137,6 +142,7 @@ export default function App() {
     setBoardId(id)
     setLists(null)
     setPreview(null)
+    setAsked(null)
     setUndoAction(null)
     setLink(null)
     setPicked([])
@@ -472,28 +478,51 @@ export default function App() {
     })
   }
 
-  /** part: 'lists' or 'cards' */
-  function handleSort(part, how) {
-    setSort((old) => ({ ...old, [part]: how }))
-    updateSort(boardId, { [part]: how }).catch(() => {}) // it is only the look
+  /** change: from the old sort to the new one */
+  function changeSort(change) {
+    setSort(change)
+    updateSort(boardId, change).catch(() => {}) // it is only the look
   }
 
-  /** While something is sorted, its manual order is not what you see, so it cannot be changed by hand. */
-  function offerManual(part) {
-    setUndoAction({
-      message: `Not moved. ${part === 'lists' ? 'Collections' : 'Links'} are sorted: ${SORTS[part][sort[part]]}`,
-      label: 'Use manual order',
-      run: () => handleSort(part, 'manual'),
-    })
+  /** part: 'lists' or 'cards' */
+  const handleSort = (part, how) => changeSort((old) => chooseSort(old, part, how))
+  const handleListSort = (listId, how) => changeSort((old) => chooseOwnSort(old, listId, how))
+
+  /**
+   * Something sorted was moved by hand: the order on screen, `ids`, becomes the manual one, and it is not sorted any more.
+   * listId: the collection of these links, or nothing for the collections themselves.
+   */
+  function changeOrder({ ids, listId, message }) {
+    const list = lists.find((l) => l.id === listId)
+    const own = sort.own[listId]
+    const order = {
+      what: list ? `The links in “${list.title}”` : 'The collections',
+      sortName: list ? SORTS.cards[sortOf(sort, listId)] : SORTS.lists[sort.lists],
+      message,
+      edit: list ? orderCards(listId, ids) : orderLists(ids),
+      changeSort: (old) => (list ? chooseOwnSort(old, listId, old.cards === 'manual' ? null : 'manual') : chooseSort(old, 'lists', 'manual')),
+      undoEdit: list ? orderCards(listId, list.cards.map((c) => c.id)) : orderLists(lists.map((l) => l.id)),
+      undoSort: (old) => (list ? chooseOwnSort(old, listId, own) : chooseSort(old, 'lists', sort.lists)),
+    }
+    if (preferences.askBeforeOrder) setAsked(order)
+    else keepOrder(order)
+  }
+
+  function keepOrder({ edit, changeSort: change, undoEdit, undoSort, message }) {
+    setAsked(null)
+    commit(edit)
+    changeSort(change)
+    setUndoAction({ message, label: 'Undo', run: () => { commit(undoEdit); changeSort(undoSort) } })
   }
 
   const handleListExpand = (listId) => changeCollapsed((old) => old.filter((id) => id !== listId))
 
   /** An edit that only changes the order of the collections. */
   function reorder(edit, message) {
-    if (sort.lists !== 'manual') return offerManual('lists')
-    const before = lists.map((l) => l.id)
-    if (edit(lists).every((l, i) => l.id === before[i])) return
+    const before = shownLists.map((l) => l.id)
+    const ids = edit(shownLists).map((l) => l.id)
+    if (ids.every((id, i) => id === before[i])) return
+    if (sort.lists !== 'manual') return changeOrder({ ids, message })
     commit(edit)
     setUndoAction({ message, undo: orderLists(before) })
   }
@@ -808,9 +837,11 @@ export default function App() {
         commit(moveCard(active.id, overListId, null))
         return
       }
-      if (sort.cards !== 'manual') {
-        if (target.id !== findListIdByCardId(active.id)) commit(moveCard(active.id, target.id, null))
-        else if (over.id !== active.id) offerManual('cards')
+      if (sortOf(sort, target.id) !== 'manual') {
+        if (target.id !== findListIdByCardId(active.id)) return commit(moveCard(active.id, target.id, null)) // the sort gives it its place
+        const ids = sortBoard(dragged, sort).find((l) => l.id === target.id).cards.map((c) => c.id)
+        const to = ids.indexOf(over.id)
+        if (to >= 0 && over.id !== active.id) changeOrder({ ids: arrayMove(ids, ids.indexOf(active.id), to), listId: target.id, message: `Moved "${activeData.card.customTitle || activeData.card.title || 'link'}"` })
         return
       }
       let cards = target.cards
@@ -880,6 +911,7 @@ export default function App() {
             newListId={newListId}
             onNewList={handleNewList}
             onListMove={handleListMove}
+            onListSort={handleListSort}
             onListToggle={handleListToggle}
             onListExpand={handleListExpand}
             onListOpen={handleOpenAll}
@@ -946,6 +978,19 @@ export default function App() {
         label={undoAction.undo ? 'Undo' : undoAction.label}
         onUndo={handleUndo}
         onDismiss={handleDismissUndo}
+      />
+    )}
+
+    {asked && lists && (
+      <OrderDialog
+        what={asked.what}
+        sortName={asked.sortName}
+        isSynced={Boolean(connection)}
+        onCancel={() => setAsked(null)}
+        onKeep={(isLast) => {
+          keepOrder(asked)
+          if (isLast) handleSetting('askBeforeOrder', false)
+        }}
       />
     )}
 
