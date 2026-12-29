@@ -383,8 +383,8 @@ export default function App() {
     { title: 'New board', icon: 'board', run: handleAddBoard },
     { title: 'Save window as collection', icon: 'window', run: handleSaveWindow },
     { title: 'Find duplicate links', icon: 'link', run: () => setSettings({ topic: 'boards', pane: 'duplicates' }) },
-    { title: 'Collapse all collections', icon: 'right', run: () => changeCollapsed(() => lists.map((l) => l.id)) },
-    { title: 'Expand all collections', icon: 'down', run: () => changeCollapsed(() => []) },
+    { title: 'Collapse all collections', icon: 'collapse', run: collapseAll },
+    { title: 'Expand all collections', icon: 'expand', run: expandAll },
     { title: 'Open settings', icon: 'settings', run: () => setSettings({ topic: 'boards' }) },
     connection
       ? { title: 'Sync now', icon: 'sync', run: () => sync(boardId, { force: true }) }
@@ -415,6 +415,10 @@ export default function App() {
     setCollapsed(change)
     updateCollapsed(boardId, change).catch(() => {}) // it is only the look, and the next click tries again
   }
+
+  const isAllCollapsed = Boolean(lists?.length) && lists.every((l) => collapsed.includes(l.id))
+  const collapseAll = () => changeCollapsed(() => lists.map((l) => l.id))
+  const expandAll = () => changeCollapsed(() => [])
 
   function handleListToggle(listId, { all }) {
     const opens = collapsed.includes(listId)
@@ -797,6 +801,9 @@ export default function App() {
           onOpenSettings={() => setSettings({ topic: 'boards' })}
           sort={sort}
           onSort={handleSort}
+          hasLists={lists.length > 0}
+          isAllCollapsed={isAllCollapsed}
+          onToggleAll={isAllCollapsed ? expandAll : collapseAll}
           settings={preferences}
           onSetting={handleSetting}
           onSearch={() => setIsSearching(true)}
