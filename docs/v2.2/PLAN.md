@@ -14,7 +14,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [ ] 5. Export all boards
 - [x] 6. Links that end up saved twice
 - [x] 7. Two collections with one name after Undo
-- [ ] 8. Test with a real Notion database
+- [x] 8. Test with a real Notion database
 - [ ] 9. Code check
 - [ ] 10. Release 2.2.0
 
@@ -126,6 +126,8 @@ Undo of a link whose collection disappeared, and was made again by a sync, gives
 ## 8. Real Notion
 
 Until now the `Favourite` column and the last sync fixes ran only against the simulated Notion. Test them, and steps 6 and 7, with a database made for testing and two Chrome profiles. Never with KP's boards.
+
+Result on 2026-12-29: the sync code ran as two computers against a real database with 504 links. Favourite in both directions, lost answers to a new row, an edit and a deletion, and steps 6 and 7 all work. The 504 rows were unchanged afterwards. It ran in Node and not in the extension, so the release test in Chrome (step 10) also connects a board to a test database.
 
 ## 9. Code check
 
