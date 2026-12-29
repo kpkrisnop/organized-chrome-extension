@@ -36,7 +36,7 @@ In memory, `normalizeImportedData` adds a generated `id` to every list and card.
 
 A board lives in one `chrome.storage.local` key (`organized_lists` for the first board, `organized_lists:<id>` for the others) — uninstalling the extension or clearing site data destroys it. Terminology in [CONTEXT.md](CONTEXT.md).
 
-- **Export**: Settings > Boards → serializes `{version: 3, lists}` to a `tabonize.json` download.
+- **Export**: Settings > Boards → serializes `{version: 3, lists}` to a `tabonize.json` download. **Export all** writes every board to `tabonize-all-boards.json`: `{version: 3, boards: [{name, lists}]}`, without connections, keys or settings. Both are in [exportFile.js](src/utils/exportFile.js). Versions up to 2.1.0 refuse the file with all boards and change nothing.
 - **Import and restore**: Settings > Boards, the page [ImportPane](src/components/ImportPane.jsx). It reads files from Tabonize, Toby and browsers, shows a preview and saves nothing before that is confirmed. **Import** adds new boards, **Restore** replaces one. The first-run [ImportScreen](src/components/ImportScreen.jsx) shows the same preview; there the first board fills the empty one.
 
 **Import must keep reading what Export writes**: it is the restore path. Don't change one without the other. Restore is destructive: replace, not merge. New boards go through `addBoards`: links first, then the list of boards in one write, so no half board is ever seen.

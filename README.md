@@ -44,13 +44,15 @@ To save pages from the toolbar, pin Tabonize from Chrome's puzzle menu.
 
 **An exported file is the only backup.** Tabonize never makes one by itself. Notion sync is not a backup, because it copies deletions too.
 
-To export, open **Settings > Boards**, press the pencil next to a board and click **Export**. You get one file per board, so do this for each of them. The first board becomes `tabonize.json`, and the others have their name in it, such as `tabonize-Work.json`.
+To export everything, open **Settings > Boards** and click **Export all**. You get one file with all your boards, `tabonize-all-boards.json`. It holds no Notion keys, connections or settings.
 
-To put a board back to an exported copy, click **Restore from a file…** in the same place. You first see which links stay, come and go. Restoring replaces everything on that board, and if it is connected to Notion, the change goes there too. Old `organized.json` files still work.
+For a single board, press the pencil next to it and click **Export**. The first board becomes `tabonize.json`, and the others have their name in it, such as `tabonize-Work.json`.
+
+To put a board back to an exported copy, click **Restore from a file…** in the same place. A file with all boards works too: choose the one you want. You first see which links stay, come and go. Restoring replaces everything on that board, and if it is connected to Notion, the change goes there too. Old `organized.json` files still work.
 
 ## Update
 
-1. Export every board.
+1. Export all boards.
 2. Used the zip? Replace the files inside your `tabonize` folder with the ones from the new zip, and keep the folder where it is.
 
    Built it yourself? In the same folder as before, run:
@@ -207,6 +209,8 @@ Try your changes in a separate Chrome profile, away from your own boards. [CONTE
   ]
 }
 ```
+
+A file from **Export all** has `"boards": [{ "name": "Board name", "lists": [] }]` in place of `lists`.
 
 `color`, `added`, `starred` and `site` are optional. A colour is `red`, `orange`, `yellow`, `green`, `blue`, `purple` or `pink`. Exported files also contain an `id` for each collection and link, and sometimes the address of an icon in `favIconUrl`. Import makes new ids.
 
