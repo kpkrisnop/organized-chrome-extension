@@ -128,7 +128,8 @@ export function parseTabonizeFile(file) {
   })
 }
 
-const text = (value) => (value && typeof value !== 'object' ? String(value) : '')
+/** What a file says, when it is text or a number. */
+export const text = (value) => (value && typeof value !== 'object' ? String(value) : '')
 const icon = (value) => (/^(data:image\/|https?:)/.test(text(value)) ? { favIconUrl: value } : {})
 
 /** The colours a collection can have. The hex values are in global.css. */
