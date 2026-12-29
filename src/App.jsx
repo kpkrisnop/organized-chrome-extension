@@ -581,35 +581,51 @@ export default function App() {
     else setPicked(selected.includes(cardId) ? selected.filter((id) => id !== cardId) : [...selected, cardId])
   }
 
+  /** The bar with the focused button goes away. For the keyboard, the focus moves to the link that was selected last, or beside it when that one goes too. */
+  function leaveSelection({ stays }) {
+    const focused = document.activeElement
+    if (focused?.closest('.selection-bar') && focused.matches(':focus-visible')) {
+      const lastId = selected.includes(lastPicked.current) ? lastPicked.current : selected[0]
+      const list = shownLists.find((l) => l.cards.some((c) => c.id === lastId))
+      const ids = list.cards.map((c) => c.id)
+      const at = ids.indexOf(lastId)
+      const isLeft = (id) => stays || !selected.includes(id)
+      const id = ids.slice(at).find(isLeft) ?? ids.slice(0, at).findLast(isLeft)
+      const link = id && document.querySelector(`#card-${CSS.escape(id)} .card-link`)
+      const target = link || listElement(list.id)?.querySelector('.list-toggle') // no link is left, or the collection is collapsed
+      target?.focus()
+    }
+    setPicked([])
+  }
+
   function handleSelectedMove(toListId) {
     const { title, cards } = lists.find((l) => l.id === toListId)
     const ids = selected.filter((id) => !cards.some((c) => c.id === id))
     commit(moveCards(ids, toListId))
-    setPicked([])
+    leaveSelection({ stays: false })
     setUndoAction({ message: `Moved ${someLinks(ids.length)} to "${title}"`, undo: moveCardsBack(placesOf(lists, ids), toListId) })
   }
 
   function handleSelectedDelete() {
     commit(removeCards(selected))
-    setPicked([])
+    leaveSelection({ stays: false })
     setUndoAction({ message: `Deleted ${someLinks(selected.length)}`, undo: restoreCards(placesOf(lists, selected)) })
   }
 
   async function handleSelectedOpen() {
     const cards = shownLists.flatMap((l) => l.cards).filter((c) => selected.includes(c.id))
-    if (await openMany(cards)) setPicked([])
+    if (await openMany(cards)) leaveSelection({ stays: true })
   }
 
-  const isDraggingAny = Boolean(activeItem)
   useEffect(() => {
-    if (!selected.length || isDraggingAny) return // Esc then only stops the drag
+    if (!selected.length || activeItem) return // Esc then only stops the drag
     function handleEscape(e) {
       if (e.key !== 'Escape' || document.querySelector('dialog[open]') || e.target.closest('input:not([type="checkbox"])')) return
-      setPicked([])
+      leaveSelection({ stays: true })
     }
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [selected.length, isDraggingAny])
+  }) // after every render: it reads what is selected and shown now
 
   function handleUndo() {
     if (!undoAction) return
@@ -877,7 +893,7 @@ export default function App() {
         onMove={handleSelectedMove}
         onOpen={handleSelectedOpen}
         onDelete={handleSelectedDelete}
-        onCancel={() => setPicked([])}
+        onCancel={() => leaveSelection({ stays: true })}
       />
     )}
 

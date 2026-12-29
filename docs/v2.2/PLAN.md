@@ -8,7 +8,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 ## Progress
 
 - [x] 1. Collapse or expand all: a button (#45)
-- [ ] 2. Keyboard focus after deleting selected links
+- [x] 2. Keyboard focus after deleting selected links
 - [ ] 3. Read files from Tabonize, Toby and browsers (#46, #47)
 - [ ] 4. Import and restore: one page with a preview
 - [ ] 5. Export all boards
