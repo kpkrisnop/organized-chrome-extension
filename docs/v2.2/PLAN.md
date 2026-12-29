@@ -15,7 +15,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [x] 6. Links that end up saved twice
 - [x] 7. Two collections with one name after Undo
 - [x] 8. Test with a real Notion database
-- [ ] 9. Code check
+- [x] 9. Code check
 - [ ] 10. Release 2.2.0
 
 ## Who does what
