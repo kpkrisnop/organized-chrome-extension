@@ -80,7 +80,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 npm install        # Install dependencies
 npm run dev        # Dev server (note: extension must be loaded unpacked in Chrome, not via dev server)
 npm run build      # Build extension output to dist/
-npm test           # Import check + order of collections + settings + search + filters + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
+npm test           # Import check + reading files + order of collections + settings + search + filters + duplicates + sync against a simulated Notion (tests/notion-sim.ts, copied from OpenCart)
 ```
 
 The copy KP uses is loaded from **`dist/` of KP's own clone** of this repo, in the browser ego. So `npm run build` there changes KP's live copy at the next Reload: build only what is ready to use, and do other work in a git worktree elsewhere. An unpacked extension's id, and so its data, follows its folder path. **Never rename or move that clone, Remove the extension, or load it from another path**; the boards would be gone.
@@ -94,6 +94,7 @@ To test: build in a worktree, then load its `dist/` in a separate Chrome profile
 - `src/App.jsx` — holds all state. `lists` is the open board. Every mutation goes through `commit(edit)`: shown at once, then the same edit is applied to what is stored. Storage is the truth; `chrome.storage.onChanged` keeps open tabs equal. During a card drag `preview` holds the unsaved picture. Also owns the single `DndContext`.
 - `src/components/` — `Navbar`, `Board`, `List`, `Card`, `Sidebar`, `TabItem`, `ImportScreen`, `UndoToast`, `SelectionBar`, `Menu`, `Icon`, `Dialog` (the frame of every window: Esc, focus), `LinkDialog` (new link, edit a link), `SitePreview`, `Palette` (⌘K: links of all boards, open tabs, collections, commands) with `SearchFilters`, `Settings` (the window: topics, search, focus), `BoardsPane` (name, connection, import, export, deletion), `KeysPane`, `SettingControl` (switch or choices), `settingsParts`
 - `src/utils/storage.js` — `chrome.storage.local` read/write helpers, keyed `organized_lists` / `organized_theme`
+- `src/utils/importFile.js` — `readImportFile`: a file from Tabonize, Toby or a browser as boards, or a message for the user. Pure. It has a small HTML reader of its own, because the tests run without `DOMParser`
 - `src/utils/fuzzy.js` — the search of ⌘K, pure: `prepare` a text once, then `search`. A position in a prepared text is a position in the title
 - `src/utils/filters.js` — the filters of ⌘K and its regex, pure. Only links are filtered. `^` and `$` are the start and end of the title or the address
 - `src/utils/regexWorker.js` + `src/components/useRegex.js` — a regex typed by the user can take forever, so it runs in a worker that is stopped after a second. Never run one in the page
