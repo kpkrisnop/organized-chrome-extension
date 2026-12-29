@@ -6,7 +6,7 @@
 <title>Tabonize demo (preview)</title>
 <!--
   The animation in the README. Open this file in Chrome to play it; record.cjs makes demo.gif and demo.jpg from it.
-  The save window, the board and the search are frames with the extension's own src/styles/global.css.
+  The save window and the board, with its search and settings, are frames with the extension's own src/styles/global.css.
   Their markup is written by hand below (SCREENS): change it when the components in src/components/ change,
   and compare it with the built extension. All websites and links here are made up.
 -->
@@ -51,11 +51,13 @@ iframe{display:block;border:0;color-scheme:light}
 
 #cur{position:absolute;left:0;top:0;width:27px;height:27px;transform-origin:4px 3px;filter:drop-shadow(0 1px 2px rgb(0 0 0/.35))}
 #ring{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;border:3px solid var(--go)}
-#keys{position:absolute;left:0;right:0;top:436px;display:flex;justify-content:center;gap:8px}
+#keys{position:absolute;left:0;right:0;top:516px;display:flex;justify-content:center;gap:8px}
 #keys b{min-width:56px;height:56px;padding:0 14px;display:grid;place-items:center;border-radius:12px;background:#fff;color:#37352f;font-size:26px;font-weight:600;box-shadow:0 0 0 1px rgb(0 0 0/.18),0 4px 0 rgb(0 0 0/.22),0 14px 34px rgb(0 0 0/.3)}
 
+#file{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:8px;background:#fff;color:#37352f;font-size:13.5px;font-weight:500;white-space:nowrap;box-shadow:0 0 0 1px rgb(0 0 0/.16),0 8px 24px rgb(0 0 0/.24)}
+
 /* The steps */
-.steps{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:14px;margin-top:14px;align-items:start}
+.steps{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:14px;margin-top:14px;align-items:start}
 .step{padding:0;border:0;background:none;color:var(--fg2);font:500 15px/1.3 var(--font);text-align:left;cursor:pointer}
 .step[aria-current]{color:var(--fg);font-weight:600}
 .step i{display:block;height:4px;margin-bottom:8px;border-radius:2px;background:var(--track);overflow:hidden}
@@ -66,12 +68,12 @@ button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
 /* record.cjs: 1000 x 712, only the window and the steps */
 .rec{display:block;place-content:normal;padding:0;min-height:0;background:#f4f4f2}
 .rec #frame{border-radius:0;box-shadow:0 1px 0 #dcdbd7}
-.rec .steps{grid-template-columns:repeat(4,1fr);margin:10px 16px 0}
+.rec .steps{grid-template-columns:repeat(5,1fr);margin:10px 16px 0}
 .rec #pp{display:none}
 </style>
 </head>
 <body>
-<div id="frame" role="img" aria-label="A page is saved from the toolbar button with a note and shows up on the Tabonize board. An open tab is dragged into a collection. Then a search with a typing mistake finds the saved page.">
+<div id="frame" role="img" aria-label="A page is saved from the toolbar button with a note and shows up on the Tabonize board. An open tab is dragged into a collection. A file from Toby is dropped on the import page, which shows its boards and links, and they become new boards. Then a search with a typing mistake finds the saved page.">
 <div id="stage" aria-hidden="true">
   <div class="strip">
     <div class="lights"><i></i><i></i><i></i></div>
@@ -105,6 +107,7 @@ button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
   <div id="board"><iframe width="880" height="500" tabindex="-1" inert title="Tabonize"></iframe></div>
   <div id="pop"><iframe width="340" height="374" tabindex="-1" inert title="Save to Tabonize"></iframe></div>
   <div id="keys"></div>
+  <div id="file"><svg width="22" height="26" viewBox="0 0 22 26" fill="#fff" stroke="#8a8880" stroke-width="1.5" stroke-linejoin="round"><path d="M2 1.500h12l6 6v17H2z"/><path d="M14 1.500v6h6" fill="none"/><path d="M6 13h10M6 17h10M6 21h6" stroke="#1e90ff" stroke-linecap="round"/></svg>toby-export.json</div>
   <div class="abs" id="ringat" style="left:0;top:0"><div id="ring"></div></div>
   <svg id="cur" viewBox="0 0 24 24"><path d="M4 2.500v17l4.600-4.200 2.900 6.500 3-1.300-2.900-6.400 6.200-.4z" fill="#111" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/></svg>
 </div>
@@ -113,6 +116,7 @@ button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
   <button class="step"><i><b></b></i>Save a page with a note</button>
   <button class="step"><i><b></b></i>See it in every new tab</button>
   <button class="step"><i><b></b></i>Drag open tabs in</button>
+  <button class="step"><i><b></b></i>Import from Toby</button>
   <button class="step"><i><b></b></i>Find it, even mistyped</button>
   <button id="pp"></button>
 </div>
@@ -128,29 +132,50 @@ const FAV = {
   ramen: ['#d99a1c', 'M3 8h10c0 3-2 5-5 5s-5-2-5-5zM6 5.500V3.500M8.500 5.500V3'],
   ferry: ['#2b6cb0', 'M3 9.500h10l-1.500 3h-7zM8 9V4l3 3H8'],
   trail: ['#2f7d5b', 'M2.500 12l4-7 2.500 4 1.500-2 3 5z'],
-  shelf: ['#7a5bb0', 'M3 5.500h10M3 11h10M5 5.500V11M11 5.500V11'],
-  lamp: ['#444b54', 'M5 8l1.500-4h3L11 8zM8 8v4.500M6 12.500h4'],
+  hue: ['#c2417c', 'M4 5h3.500v6H4zM8.500 5H12v6H8.500z'],
+  type: ['#444b54', 'M4.500 12.500L8 4l3.500 8.500M5.800 9.700h4.400'],
+  paper: ['#7a5bb0', 'M4.500 3h5l2 2v8h-7zM6.500 8h3M6.500 10.500h3'],
+  seed: ['#5f8d2e', 'M8 13V8M8 8c0-2.500-1.500-4-4-4 0 2.500 1.500 4 4 4zM8 9.500c0-2 1.200-3 3.500-3 0 2-1.200 3-3.500 3z'],
+  beds: ['#9a6a3a', 'M3 6h10v5H3zM6.300 6v5M9.700 6v5'],
 };
 const fav = (k) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="' + FAV[k][0] + '"/><path fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="' + FAV[k][1] + '"/></svg>');
-const NOTE = 'Bake on Friday, dough on Thursday', QUERY = 'slwo rise';
+const NOTE = 'Start it on Thursday', QUERY = 'slwo rise';
 const LINK = { // title, website, note
   ramen: ['Weeknight ramen', 'brothbook.example', 'Quick broth, 25 minutes'],
   focaccia: ['Slow-rise focaccia', 'mossandkettle.example', NOTE],
-  ferry: ['Harbour ferry times', 'harbourferries.example', 'Last boat back is at 18:40'],
+  ferry: ['Harbour ferry times', 'harbourferries.example', 'Last boat at 18:40'],
   trail: ['Fern Lake trail map', 'fernlake.example', ''],
+  hue: ['Paint shades by season', 'huebarn.example', ''],
+  type: ['Letter spacing basics', 'typeyard.example', 'With small examples'],
+  paper: ['Paper weights compared', 'pulpandpress.example', ''],
 };
-// What the built extension finds for every letter that is typed, with the marked letters in [ ].
+const HOME = (dropped) => [
+  { title: 'Kitchen', color: 'orange', cards: ['ramen', 'focaccia'] },
+  { title: 'Weekend trips', color: 'green', cards: dropped ? ['ferry', 'trail'] : ['ferry'] },
+];
+const STUDIO = [{ title: 'Colour and type', cards: ['hue', 'type'] }, { title: 'Printing', cards: ['paper'] }];
+// The boards in the file from Toby: collections, with the name and the address or note of each link.
+const FILE = [
+  ['Studio', '2 collections · 3 links', [
+    ['Colour and type', [['Paint shades by season', 'huebarn.example/seasons'], ['Letter spacing basics', 'With small examples']]],
+    ['Printing', [['Paper weights compared', 'pulpandpress.example/weights']]],
+  ]],
+  ['Garden', '1 collection · 2 links', [
+    ['This spring', [['Tomato sowing calendar', 'seedalmanac.example/tomato'], ['Raised beds from pallets', 'plankandplot.example/beds']]],
+  ]],
+];
+// What the built extension finds for every letter that is typed, with the marked letters in [ ]. The board Studio is open.
 const FOUND = {
-  "": [["Open tabs",["focaccia", "Slow-rise focaccia", "mossandkettle.example"],["trail", "Fern Lake trail map", "fernlake.example"]],["Commands",["link", "New link", ""],["list", "New collection", ""],["board", "New board", ""],["window", "Save window as collection", ""],["link", "Find duplicate links", ""],["right", "Collapse all collections", ""]]],
-  "s": [["Links",["focaccia", "[S]low-rise focaccia", "Kitchen"],["shelf", "Wall [s]helf plans", "Workshop"],["ferry", "Harbour ferry time[s]", "Weekend trips"],["lamp", "De[s]k lamp kit", "Workshop"],["ramen", "Weeknight ramen", "Kitchen"],["trail", "Fern Lake trail map", "Weekend trips"]],["Open tabs",["focaccia", "[S]low-rise focaccia", "mossandkettle.example"],["trail", "Fern Lake trail map", "fernlake.example"]],["Commands",["window", "[S]ave window as collection", ""],["settings", "Open [s]ettings", ""],["look", "Theme: [s]ystem", ""]],["Collections",["list", "Weekend trip[s]", "2 links"],["list", "Work[s]hop", "2 links"]]],
-  "sl": [["Links",["focaccia", "[Sl]ow-rise focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Sl]ow-rise focaccia", "mossandkettle.example"]],["Commands",["look", "Card [s]ize: [l]arge", ""]]],
-  "slw": [["Links",["focaccia", "[Sl]o[w]-rise focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Sl]o[w]-rise focaccia", "mossandkettle.example"]]],
-  "slwo": [["Links",["focaccia", "[Slow]-rise focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Slow]-rise focaccia", "mossandkettle.example"]]],
-  "slwo ": [["Links",["focaccia", "[Slow]-rise focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Slow]-rise focaccia", "mossandkettle.example"]]],
-  "slwo r": [["Links",["focaccia", "[Slow]-[r]ise focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Slow]-[r]ise focaccia", "mossandkettle.example"]]],
-  "slwo ri": [["Links",["focaccia", "[Slow]-[ri]se focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Slow]-[ri]se focaccia", "mossandkettle.example"]]],
-  "slwo ris": [["Links",["focaccia", "[Slow]-[ris]e focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Slow]-[ris]e focaccia", "mossandkettle.example"]]],
-  "slwo rise": [["Links",["focaccia", "[Slow]-[rise] focaccia", "Kitchen"]],["Open tabs",["focaccia", "[Slow]-[rise] focaccia", "mossandkettle.example"]]]
+  "": [["Open tabs",["focaccia","Slow-rise focaccia","mossandkettle.example"],["trail","Fern Lake trail map","fernlake.example"]],["Commands",["link","New link",""],["list","New collection",""],["board","New board",""],["window","Save window as collection",""],["link","Find duplicate links",""],["collapse","Collapse all collections",""],["expand","Expand all collections",""]]],
+  "s": [["Links",["focaccia","[S]low-rise focaccia","Home › Kitchen"],["hue","Paint [s]hades by season","Colour and type"],["type","Letter [s]pacing basics","Colour and type"],["seed","Tomato [s]owing calendar","Garden › This spring"],["ferry","Harbour ferry time[s]","Home › Weekend trips"],["paper","Paper weight[s] compared","Printing"],["beds","Rai[s]ed beds from pallets","Garden › This spring"],["ramen","Weeknight ramen","Home › Kitchen"]],["Open tabs",["focaccia","[S]low-rise focaccia","mossandkettle.example"],["trail","Fern Lake trail map","fernlake.example"]],["Collections",["list","This [s]pring","Garden, 2 links"],["list","Weekend trip[s]","Home, 2 links"]],["Commands",["window","[S]ave window as collection",""],["settings","Open [s]ettings",""],["system","Theme: [s]ystem",""],["sort","[S]ort collections: Manual order",""]]],
+  "sl": [["Links",["focaccia","[Sl]ow-rise focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Sl]ow-rise focaccia","mossandkettle.example"]],["Commands",["sort","[S]ort [l]inks: Manual order",""],["sort","[S]ort [l]inks: Favourites first",""],["sort","[S]ort [l]inks: A to Z",""],["sort","[S]ort [l]inks: Z to A",""]]],
+  "slw": [["Links",["focaccia","[Sl]o[w]-rise focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Sl]o[w]-rise focaccia","mossandkettle.example"]]],
+  "slwo": [["Links",["focaccia","[Slow]-rise focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Slow]-rise focaccia","mossandkettle.example"]]],
+  "slwo ": [["Links",["focaccia","[Slow]-rise focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Slow]-rise focaccia","mossandkettle.example"]]],
+  "slwo r": [["Links",["focaccia","[Slow]-[r]ise focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Slow]-[r]ise focaccia","mossandkettle.example"]]],
+  "slwo ri": [["Links",["focaccia","[Slow]-[ri]se focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Slow]-[ri]se focaccia","mossandkettle.example"]]],
+  "slwo ris": [["Links",["focaccia","[Slow]-[ris]e focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Slow]-[ris]e focaccia","mossandkettle.example"]]],
+  "slwo rise": [["Links",["focaccia","[Slow]-[rise] focaccia","Home › Kitchen"]],["Open tabs",["focaccia","[Slow]-[rise] focaccia","mossandkettle.example"]]]
 };
 
 /* ── SCREENS: the markup of src/components/, without what cannot be seen (labels, tooltips) ── */
@@ -160,9 +185,19 @@ const PATHS = { // from Icon.jsx
   list: 'M4 5h16v5H4zM4 14h16v5H4z',
   board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   window: 'M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01',
-  right: 'M9 5l7 7-7 7',
   settings: 'M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   look: 'M4 5h16v14H4zM4 10h16M10 10v9',
+  search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',
+  filter: 'M4 7h16M7 12h10M10 17h4',
+  sort: 'M4 7h8M4 12h6M4 17h4M17 5v14M14 16l3 3 3-3',
+  collapse: 'M7 4l5 5 5-5M7 20l5-5 5 5',
+  expand: 'M7 9l5-5 5 5M7 15l5 5 5-5',
+  system: 'M3 4h18v12H3zM12 16v4M8 20h8',
+  left: 'M15 5l-7 7 7 7',
+  close: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16z',
+  key: 'M8 15a4 4 0 114-4M11 12l9 9M17 18l2-2',
+  keyboard: 'M3 7h18v10H3zM8 14h8M7 10h.01M11 10h.01M15 10h.01',
   open: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
   down: 'M6 9l6 6 6-6',
   plus: 'M12 5v14M5 12h14',
@@ -175,36 +210,58 @@ const icon = (name, size) => '<svg class="icon" width="' + size + '" height="' +
 const img = (k, cls) => '<img src="' + fav(k) + '"' + (cls ? ' class="' + cls + '"' : '') + ' alt="">';
 
 const card = (k) => '<div class="card" data-k="' + k + '">' + img(k, 'card-favicon') + '<div class="card-text"><a class="card-link">' + LINK[k][0] + '</a>'
-  + (LINK[k][2] && '<span class="card-note">' + LINK[k][2] + '</span>') + '<span class="card-host">' + LINK[k][1] + '</span></div><button class="card-action">' + icon('dots', 14) + '</button></div>';
-const list = ({ id, title, color, cards, peek }, i) => '<div class="list' + (peek ? ' list--short' : '') + '" id="list-' + id + '" data-color="' + color + '">'
+  + (LINK[k][2] && '<span class="card-note">' + LINK[k][2] + '</span>') + '<span class="card-host">' + LINK[k][1] + '</span></div><span class="card-picture card-tile">' + img(k) + '</span><button class="card-action">' + icon('dots', 14) + '</button></div>';
+const list = ({ title, color, cards }, i) => '<div class="list"' + (color ? ' data-color="' + color + '"' : '') + '>'
   + (i ? '<button class="list-gap"><span>+ New collection</span></button>' : '')
-  + '<div class="list-header"><span class="list-grip">' + icon('grip', 16) + '</span><button class="list-toggle">' + icon(peek ? 'right' : 'down', 13) + '</button>'
-  + '<span class="list-title">' + title + '<span class="list-count">' + (cards || peek).length + '</span>' + (peek ? '<span class="list-peek">' + peek.map((k) => img(k)).join('') + '</span>' : '') + '</span>'
-  + '<button class="list-menu-btn">' + icon('dots', 14) + '</button></div>'
-  + (peek ? '' : '<div class="list-cards">' + cards.map(card).join('') + '</div><button class="list-add-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Add link</button>') + '</div>';
+  + '<div class="list-header"><span class="list-grip">' + icon('grip', 16) + '</span><button class="list-toggle">' + icon('down', 13) + '</button>'
+  + '<span class="list-title">' + title + '<span class="list-count">' + cards.length + '</span></span><button class="list-menu-btn">' + icon('dots', 14) + '</button></div>'
+  + '<div class="list-cards">' + cards.map(card).join('') + '</div><button class="list-add-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Add link</button></div>';
 const tabItem = (k) => '<div class="tab-item" data-k="' + k + '">' + img(k, 'tab-favicon') + '<span class="tab-title">' + LINK[k][0] + '</span></div>';
 
-const boardPage = (dropped) => '<div class="app"><nav class="navbar"><div class="navbar-left"><span class="navbar-brand">Tabonize</span><button class="board-switch"><span class="board-switch-name">Home</span>' + icon('down', 14) + '</button></div>'
-  + '<div class="navbar-actions"><button class="icon-btn">' + icon('plus', 16) + '</button><button class="icon-btn" disabled>' + icon('sync', 16) + '</button><button class="icon-btn">' + icon('sun', 16) + '</button><button class="icon-btn">' + icon('settings', 16) + '</button></div></nav>'
-  + '<div class="main-layout"><div class="board" data-layout="cards" data-size="medium">'
-  + [
-    { id: 'kitchen', title: 'Kitchen', color: 'orange', cards: ['ramen', 'focaccia'] },
-    { id: 'trips', title: 'Weekend trips', color: 'green', cards: dropped ? ['ferry', 'trail'] : ['ferry'] },
-    { id: 'workshop', title: 'Workshop', color: 'blue', peek: ['shelf', 'lamp'] },
-  ].map(list).join('')
+const iconButton = (name, more = '') => '<button class="icon-btn"' + more + '>' + icon(name, 16) + '</button>';
+const boardPage = (name, lists) => '<div class="app"><nav class="navbar"><div class="navbar-left"><span class="navbar-brand">Tabonize</span><button class="board-switch"><span class="board-switch-name">' + name + '</span>' + icon('down', 14) + '</button></div>'
+  + '<div class="navbar-actions">' + iconButton('search') + iconButton('plus') + '<button class="sort-btn">' + icon('sort', 16) + '</button>' + iconButton('collapse') + iconButton('look') + iconButton('sync', ' disabled') + iconButton('sun') + iconButton('settings', ' id="gear"') + '</div></nav>'
+  + '<div class="main-layout"><div class="board" data-layout="cards" data-size="medium">' + lists.map(list).join('')
   + '<button class="add-list-btn">' + icon('plus', 14) + 'New collection</button></div>'
-  + '<aside class="sidebar"><div class="sidebar-header"><p class="sidebar-title">Open Tabs</p><p class="sidebar-hint">Drag a tab into a collection to save it</p></div><div class="sidebar-tabs">' + tabItem('focaccia') + tabItem('trail') + '</div></aside></div></div>'
-  // What floats: the dragged tab, the message, the search.
+  + '<aside class="sidebar"><div class="sidebar-header"><p class="sidebar-title">Open tabs</p><p class="sidebar-hint">Drag a tab into a collection to save it</p></div><div class="sidebar-tabs">' + tabItem('focaccia') + tabItem('trail') + '</div><div class="sidebar-cancel">Drop here to cancel<small>The tab is not saved</small></div></aside></div></div>'
+  // What floats: the dragged tab, the message, the search, the settings.
   + '<div id="drag" style="position:fixed;z-index:999"><div class="drag-overlay"><img src="' + fav('trail') + '" width="14" height="14" alt="" style="border-radius:2px;flex-shrink:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + LINK.trail[0] + '</span></div></div>'
   + '<div class="undo-toast"><span class="undo-toast-message">Saved to "Weekend trips"</span><button class="undo-toast-btn">Add note</button><button class="undo-toast-close">×</button></div>'
-  + '<dialog class="dialog palette"><input class="palette-input" type="text" placeholder="Search links, tabs and commands"><div class="palette-results"></div><p class="palette-keys"><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></p></dialog>';
+  + '<dialog class="dialog palette"><div class="palette-search"><input class="palette-input" type="text" placeholder="Search links, tabs and commands">' + iconButton('filter') + '</div><p class="palette-hint"></p><div class="palette-results"></div><p class="palette-keys"><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></p></dialog><dialog class="dialog settings"></dialog>';
 
 function results(typed) {
-  const groups = typed ? [...FOUND[typed], ['Web', ['open', 'Search the web for “' + typed.trim() + '”', '']]] : FOUND[typed];
+  const groups = typed ? [...FOUND[typed], ['Web', ['open', 'Search the web for "' + typed.trim() + '"', '']]] : FOUND[typed];
   let at = 0;
   return groups.map(([name, ...items]) => '<div><p class="palette-group">' + name + '</p>' + items.map(([k, title, detail]) => '<div class="palette-item" aria-selected="' + (at++ === 0) + '">'
     + (FAV[k] ? img(k) : icon(k, 16)) + '<span class="palette-title">' + title.replaceAll('[', '<mark>').replaceAll(']', '</mark>') + '</span><span class="palette-detail">' + detail + '</span></div>').join('') + '</div>').join('');
 }
+
+const topic = (name, title, on) => '<button class="settings-topic' + (on ? ' settings-topic--on' : '') + '">' + icon(name, 16) + title + '</button>';
+const settingsPage = (body, focus) => '<div class="settings-window"><div class="settings-nav"><input class="settings-field' + (focus ? ' focus' : '') + '" type="text" placeholder="Search settings">'
+  + '<div><p class="settings-group">Boards and Notion</p>' + topic('board', 'Boards', true) + topic('key', 'Notion keys') + '</div><div><p class="settings-group">This browser</p>' + topic('look', 'Appearance') + topic('open', 'Links and tabs') + topic('keyboard', 'Shortcuts') + '</div></div>'
+  + '<div class="settings-body">' + body + '</div><button class="icon-btn settings-close">' + icon('close', 16) + '</button></div>';
+const settingsRow = (name, about, button) => '<div class="settings-row"><div><b>' + name + '</b><small>' + about + '</small></div><button class="btn">' + button + '</button></div>';
+const importPage = (body) => settingsPage('<button class="settings-back">' + icon('left', 16) + 'Boards</button><h2>Import and restore</h2><p class="settings-about">Add boards from a file, or put a board back to an exported copy.</p><div class="im">' + body + '</div>');
+const check = '<input type="checkbox" checked>', count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+const importList = ([title, links]) => '<div class="im-list">' + check + '<button><span>' + title + '</span>' + icon('down', 13) + '</button><span class="im-count">' + count(links.length, 'link') + '</span></div>'
+  + '<ul class="im-links">' + links.map(([name, detail]) => '<li><span class="im-icon">' + name[0] + '</span><span>' + name + '</span><em>' + detail + '</em></li>').join('') + '</ul>';
+const importBoard = ([name, about, lists]) => '<section class="im-board"><div class="im-head">' + check + '<div class="im-name"><input type="text" value="' + name + '"></div><span class="im-count">' + about + '</span>'
+  + '<select class="settings-field"><option>New board</option><option>Replace “Home”</option></select>' + iconButton('down') + '</div><div class="im-lists">' + lists.map(importList).join('') + '</div></section>';
+const doneRow = (name, links) => '<div class="im-list"><b>' + name + '</b><span class="im-count">New board · ' + count(links, 'link') + '</span><button class="btn">Open</button></div>';
+
+const PANES = {
+  boards: settingsPage('<h2>Boards</h2><p class="settings-about">Boards are stored in this browser. You can connect each one to a Notion database to sync it.</p>'
+    + '<div class="folds"><div class="fold"><button class="fold-head"><span class="fold-text"><b>Home</b><small>Only in this browser</small></span><span class="fold-side">4 links</span>' + icon('edit', 16) + '</button></div></div><button class="btn settings-add">Add a board</button>'
+    + settingsRow('Import and restore', 'From Tabonize, Toby or browser bookmarks. You see what is inside first', 'Import…') + settingsRow('Export all boards', 'One file with every board, as a backup', 'Export all')
+    + settingsRow('Find duplicate links', 'The same address saved more than once, on all boards', 'Find'), true),
+  choose: importPage('<div class="import-dropzone"><p class="import-dropzone-label">Drop your file here, or click to choose</p><p class="import-dropzone-sub">You see what is inside before anything is saved</p></div>'
+    + '<p class="im-where">Where to get the file</p><div class="im-from"><p><b>Tabonize</b>A file from Export</p><p><b>Toby</b>Export the workspace as JSON. Each space becomes a board</p><p><b>Chrome and other browsers</b>Bookmark manager &gt; ⋮ &gt; Export bookmarks</p></div>'),
+  preview: importPage('<div class="im-file">' + icon('board', 16) + '<div><b>toby-export.json</b><small>Toby · 2 boards, 3 collections, 5 links</small></div><button class="btn">Choose another file</button></div>'
+    + '<div class="im-boards">' + FILE.map(importBoard).join('') + '</div><div class="im-foot"><p>5 links · 2 new boards</p><button class="btn">Cancel</button><button class="btn btn--main">Import</button></div>'),
+  done: importPage('<div class="im-done"><h3>Done</h3>' + doneRow('Studio', 3) + doneRow('Garden', 2) + '<div class="settings-actions"><button class="btn">Import another file</button></div></div>'
+    + '<p class="settings-hint">New boards are only in this browser. To sync one with Notion, connect it in Boards.</p>'),
+};
 
 const where = '<div class="popup-places"><select class="settings-field"><option>Kitchen</option></select></div>';
 const saveForm = '<form class="popup-body"><div class="site-preview"><div><b>Moss &amp; Kettle</b><small>A crisp, airy loaf that rises overnight in the fridge.</small></div></div>'
@@ -215,27 +272,40 @@ const savedNote = '<div class="popup-body"><h1>Saved to Kitchen</h1><p class="se
 
 // .focus: the frames never have the keyboard, so the field in use gets its colour here. Movement comes only from render().
 const frame = (e, body) => {
-  e.srcdoc = '<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="../../src/styles/global.css"><style>*,*::before,*::after{transition:none!important;animation:none!important}.settings-field.focus{border-color:var(--accent)}</style></head><body' + (body ? ' class="' + body + '"' : '') + '><div id="root"></div></body></html>';
+  e.srcdoc = '<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="../../src/styles/global.css"><style>*,*::before,*::after{transition:none!important;animation:none!important}.settings-field.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}</style></head><body' + (body ? ' class="' + body + '"' : '') + '><div id="root"></div></body></html>';
   return e;
 };
 const BF = frame($('#board iframe'), ''), PF = frame($('#pop iframe'), 'popup');
-let BD, PD, shownBoard, shownPop, shownQuery;
+let BD, PD, shownBoard, shownPop, shownQuery, shownPane;
 
 /* ── Timeline. Everything on screen is a function of the time t, so it can be paused, moved and recorded. ── */
 
-const OPEN = 1.25, TYPE = 1.85, SAVE = 4.0, SHOW = 5.2, BOARD = 5.3, GRAB = 7.55, DROP = 9.25, KEY = 11.0, FIND = 11.15, WRITE = 11.75, ENTER = 14.75, BACK = 14.95, T = 16;
-const STEPS = [0, BOARD, 7, 10.7, T];
-const CLICKS = [1.15, SAVE - .05, SHOW - .05, GRAB];
+const OPEN = 1.15, TYPE = 1.6, SAVE = 3.35, SHOW = 4.45, BOARD = 4.55, GRAB = 6.35, DROP = 7.75, CLOSE = 8.95; // save, see, drag
+const GEAR = 9.75, CHOOSE = 10.75, CARRY = 11.6, LAND = 12.4, SCROLL = 13.9, IMPORT = 15.2, GO = 16.4; // import
+const KEY = 17.9, FIND = 18.05, WRITE = 18.5, ENTER = 20.75, BACK = 20.95, T = 21.8; // find
+const STEPS = [0, BOARD, 5.9, 9.2, 17.5, T];
+const CLICKS = [OPEN - .1, SAVE - .05, SHOW - .05, GRAB, CLOSE - .05, GEAR - .05, CHOOSE - .05, IMPORT - .05, GO - .05];
 const clamp = (x) => Math.min(1, Math.max(0, x)), part = (t, from, length) => clamp((t - from) / length), mix = (a, b, k) => a + (b - a) * k;
 const inOut = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2), out = (x) => 1 - Math.pow(1 - x, 3);
 const show = (e, v) => { e.style.opacity = v; e.style.visibility = v > 0 ? 'visible' : 'hidden'; };
 const stage = $('#stage'), pop = $('#pop');
-let way, tabAt, lists, heights;
+let way, tabAt, grab, lists, heights, scrolls;
 
-const setBoard = (dropped) => {
-  if (shownBoard === dropped) return;
-  shownBoard = dropped; shownQuery = null;
-  $('#root', BD).innerHTML = boardPage(dropped);
+const setBoard = (name) => { // home, dropped (with the new tab in it) or studio
+  if (shownBoard === name) return;
+  shownBoard = name; shownQuery = shownPane = null;
+  $('#root', BD).innerHTML = name === 'studio' ? boardPage('Studio', STUDIO) : boardPage('Home', HOME(name === 'dropped'));
+};
+const setPane = (name) => { // of the settings. null: closed
+  if (shownPane === name) return;
+  const dialog = $('.settings', BD);
+  if (!name) dialog.close();
+  else {
+    dialog.innerHTML = PANES[name];
+    if (!dialog.open) dialog.showModal();
+    BD.activeElement?.blur();
+  }
+  shownPane = name;
 };
 const setPop = (saved) => {
   if (shownPop === saved) return;
@@ -263,12 +333,27 @@ function measure() {
   const show = middle($('.btn--main', PD), 526, 76);
   setPop(false);
   const save = middle($('.popup-save', PD), 526, 76);
-  setBoard(false);
+  setBoard('home');
   tabAt = $('.tab-item[data-k=trail]', BD).getBoundingClientRect();
   lists = $$('.list', BD).map((e) => e.getBoundingClientRect());
-  const trips = lists[1], button = [794, 61], rest = [716, 552], grab = [tabAt.left + 160, 80 + tabAt.top + 17], drop = [trips.left + 462, 80 + trips.top + 86];
-  way = [[0, rest], [.35, rest], [1.05, button], [1.45, button], [2.1, [470, 300]], [3.35, [470, 300]], [3.85, [save[0] + 80, save[1] + 3]], [4.25, [save[0] + 80, save[1] + 3]], [5, [show[0] + 8, show[1] + 6]], [5.75, [show[0] + 8, show[1] + 6]], [6.6, [730, 420]], [6.85, [730, 420]], [7.4, grab], [GRAB + .15, grab],
-    [8.3, [trips.left + 640, drop[1] - 14]], [8.95, drop], [DROP + .25, drop], [10.1, rest], [T, rest]];
+  const at = (selector) => middle($(selector, BD), 0, 80), gear = at('#gear'), close = at('.undo-toast-close');
+  setPane('boards');
+  const choose = at('.settings-row .btn');
+  setPane('choose');
+  const zone = at('.import-dropzone');
+  setPane('preview');
+  const body = $('.settings-body', BD), go = at('.im-foot .btn--main');
+  // The extension puts the keyboard on the preview, and so scrolls to its top.
+  scrolls = [$('.im', BD).getBoundingClientRect().top - body.getBoundingClientRect().top, body.scrollHeight - body.clientHeight];
+  setPane('done');
+  const open = at('.im-done .btn');
+  setPane(null);
+  const trips = lists[1], button = [794, 61], rest = [716, 552], drop = [trips.left + 462, 80 + trips.top + 86], aside = [470, 300], idle = [730, 420], under = [812, 390];
+  grab = [tabAt.left + 160, 80 + tabAt.top + 17];
+  const click = ([x, y]) => [x + 6, y + 4], saveAt = [save[0] + 80, save[1] + 3];
+  way = [[0, rest], [.3, rest], [.95, button], [1.3, button], [1.85, aside], [2.7, aside], [3.2, saveAt], [SAVE + .2, saveAt], [SHOW - .2, click(show)], [4.85, click(show)], [5.5, idle], [5.65, idle], [6.2, grab], [GRAB + .15, grab],
+    [7, [trips.left + 640, drop[1] - 14]], [7.5, drop], [DROP + .25, drop], [CLOSE - .2, close], [CLOSE + .1, close], [GEAR - .2, gear], [GEAR + .15, gear], [CHOOSE - .2, click(choose)], [CHOOSE + .15, click(choose)],
+    [CARRY - .15, [600, 640]], [CARRY, [440, 640]], [LAND - .25, zone], [LAND + .15, zone], [LAND + .7, under], [SCROLL + .6, under], [IMPORT - .2, click(go)], [IMPORT + .2, click(go)], [GO - .2, click(open)], [GO + .3, click(open)], [17.6, rest], [T, rest]];
 }
 
 function render(t) {
@@ -277,12 +362,15 @@ function render(t) {
   let i = 0;
   while (i < way.length - 2 && t >= way[i + 1][0]) i++;
   const [from, a] = way[i], [to, b] = way[i + 1], q = inOut(part(t, from, to - from)), x = mix(a[0], b[0], q), y = mix(a[1], b[1], q);
-  const isDragging = t >= GRAB + .15 && t < DROP;
-  let press = t >= GRAB && t < DROP ? 1 : 0, ring = 0;
+  const isDragging = t >= GRAB + .15 && t < DROP, isCarrying = t >= CARRY && t < LAND;
+  let press = (t >= GRAB && t < DROP) || isCarrying ? 1 : 0, ring = 0;
   for (const c of CLICKS) { press = Math.max(press, 1 - Math.abs(part(t, c - .12, .24) * 2 - 1)); if (t >= c && t < c + .45) ring = (t - c) / .45; }
   $('#cur').style.transform = 'translate(' + (x - 4) + 'px,' + (y - 3) + 'px) scale(' + (1 - .14 * press) + ')';
   $('#ringat').style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (.3 + .7 * out(ring)) + ')';
   show($('#ringat'), ring ? 1 - ring : 0);
+
+  show($('#file'), isCarrying ? 1 : 0); // a file from outside the browser
+  $('#file').style.transform = 'translate(' + (x + 14) + 'px,' + (y + 16) + 'px)';
 
   // Browser: the website, the new tab, and back to the website
   const isBoard = t >= BOARD && t < BACK, tab = part(t, BOARD, .2) * (1 - part(t, T - .45, .25));
@@ -300,25 +388,33 @@ function render(t) {
   pop.style.transform = 'scale(' + mix(.94, 1, out(opened)) + ')';
   setPop(t >= SAVE);
   pop.style.height = mix(heights[0], heights[1], out(part(t, SAVE, .15))) + 'px';
-  if (t < SAVE) $('textarea', PD).value = NOTE.slice(0, Math.round(NOTE.length * part(t, TYPE, 1.4)));
+  if (t < SAVE) $('textarea', PD).value = NOTE.slice(0, Math.round(NOTE.length * part(t, TYPE, 1.1)));
 
   // The board. The new card has a blue edge for a moment, as after Show on board.
-  setBoard(t >= DROP);
+  setBoard(t < DROP ? 'home' : t < GO ? 'dropped' : 'studio');
   const edge = part(t, BOARD + .8, .8);
-  $('.card[data-k=focaccia]', BD).style.borderColor = t < BOARD + 1.6 ? 'color-mix(in srgb, var(--border) ' + edge * 100 + '%, var(--accent))' : '';
-  const dragged = $('#drag', BD), item = $('.tab-item[data-k=trail]', BD), dx = x - way[13][1][0], dy = y - way[13][1][1];
+  if (t < GO) $('.card[data-k=focaccia]', BD).style.borderColor = t < BOARD + 1.6 ? 'color-mix(in srgb, var(--border) ' + edge * 100 + '%, var(--accent))' : '';
+  const dragged = $('#drag', BD), item = $('.tab-item[data-k=trail]', BD), dx = x - grab[0], dy = y - grab[1];
   dragged.style.cssText = 'position:fixed;z-index:999;left:' + tabAt.left + 'px;top:' + tabAt.top + 'px;width:' + tabAt.width + 'px;height:' + tabAt.height + 'px;transform:translate(' + dx + 'px,' + dy + 'px);display:' + (isDragging ? 'block' : 'none');
   item.classList.toggle('tab-item--dragging', isDragging);
   item.style.transform = isDragging ? 'translate(' + dx + 'px,' + dy + 'px)' : '';
   $$('.list', BD).forEach((e, n) => { const r = lists[n]; e.classList.toggle('list--over', isDragging && x > r.left && x < r.right && y - 80 > r.top && y - 80 < r.bottom); });
+  const cancel = $('.sidebar-cancel', BD);
+  cancel.style.display = isDragging ? '' : 'none';
+  cancel.classList.toggle('sidebar-cancel--over', x > cancel.parentElement.getBoundingClientRect().left);
   const toast = $('.undo-toast', BD), said = part(t, DROP, .2);
-  toast.style.display = t >= DROP && t < DROP + 5 ? '' : 'none';
+  toast.style.display = t >= DROP && t < CLOSE ? '' : 'none';
   toast.style.opacity = said;
   toast.style.transform = 'translateX(-50%) translateY(' + 8 * (1 - said) + 'px)';
 
+  // Settings > Boards > Import and restore
+  setPane(t < GEAR || t >= GO ? null : t < CHOOSE ? 'boards' : t < LAND ? 'choose' : t < IMPORT ? 'preview' : 'done');
+  if (shownPane === 'choose') $('.import-dropzone', BD).classList.toggle('import-dropzone--over', isCarrying && y < 580);
+  if (shownPane === 'preview') $('.settings-body', BD).scrollTop = mix(scrolls[0], scrolls[1], inOut(part(t, SCROLL, .6)));
+
   // Search
-  setQuery(t >= FIND && t < BACK ? QUERY.slice(0, Math.round(QUERY.length * part(t, WRITE, 1.1))) : null);
-  const keys = t < 13 ? ['⌘', 'K'] : ['↵'], at = t < 13 ? KEY : ENTER, html = keys.map((k) => '<b>' + k + '</b>').join('');
+  setQuery(t >= FIND && t < BACK ? QUERY.slice(0, Math.round(QUERY.length * part(t, WRITE, 1))) : null);
+  const keys = t < ENTER - 1 ? ['⌘', 'K'] : ['↵'], at = t < ENTER - 1 ? KEY : ENTER, html = keys.map((k) => '<b>' + k + '</b>').join('');
   if ($('#keys').innerHTML !== html) $('#keys').innerHTML = html;
   show($('#keys'), part(t, at - .45, .15) * (1 - part(t, at + .5, .2)));
   $$('#keys b').forEach((e) => { e.style.transform = 'translateY(' + 4 * (1 - Math.abs(part(t, at - .1, .24) * 2 - 1)) + 'px)'; });
@@ -333,7 +429,7 @@ function render(t) {
 
 /* ── Player ── */
 
-const STILL = 8.95; // the picture for people who asked for less motion, and demo.jpg
+const STILL = 7.5; // the picture for people who asked for less motion, and demo.jpg
 let t = 0, last = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!playing) t = STILL;
 const button = () => {
