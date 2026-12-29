@@ -24,6 +24,8 @@ const PATHS = {
   open: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
   right: 'M9 5l7 7-7 7',
   left: 'M15 5l-7 7 7 7',
+  collapse: 'M7 4l5 5 5-5M7 20l5-5 5 5',
+  expand: 'M7 9l5-5 5 5M7 15l5 5 5-5',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   move: 'M5 12h14M13 6l6 6-6 6',
   window: 'M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01',

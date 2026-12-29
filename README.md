@@ -108,7 +108,7 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 
 - Drag links and collections to reorder them.
 - The sort button in the top bar shows collections and links from A to Z, from Z to A, or by the day they were added. This only changes the view in this browser. **Manual order** brings your own order back.
-- Click a collection's title to collapse it. Option-click or Alt-click collapses all of them.
+- Click a collection's title to collapse it. The button next to the sort button collapses or expands all of them, and so does Option-click or Alt-click on a title.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - You can have several boards, and switch between them in the top bar.
 - **Settings > Appearance** has five card layouts, three sizes, and a light, a dark and a system theme. The appearance button in the top bar changes the layout and the size too.

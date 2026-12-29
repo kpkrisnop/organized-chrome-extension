@@ -21,7 +21,7 @@ const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'system' }
 
 export default function Navbar({
   theme, onTheme, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
-  sort, onSort, settings, onSetting, onSearch, onNewLink, onNewList, onSaveWindow,
+  sort, onSort, hasLists, isAllCollapsed, onToggleAll, settings, onSetting, onSearch, onNewLink, onNewList, onSaveWindow,
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
@@ -32,6 +32,8 @@ export default function Navbar({
   const sortItems = (part) => Object.entries(SORTS[part]).map(([how, label]) => ({ label, checked: sort[part] === how, onSelect: () => onSort(part, how) }))
   const lookItems = (setting, values) => values.map((value) => ({ label: nameOf(value), checked: settings[setting] === value, onSelect: () => onSetting(setting, value) }))
   const sortName = sort.lists !== 'manual' ? SORTS.lists[sort.lists] : sort.cards !== 'manual' ? `Links: ${SORTS.cards[sort.cards]}` : ''
+
+  const foldHint = isAllCollapsed ? 'Expand all collections' : 'Collapse all collections'
 
   // The sync icon always finishes its turn, so it never jumps back when a sync ends halfway.
   const [isTurning, setIsTurning] = useState(false)
@@ -75,6 +77,9 @@ export default function Navbar({
           label={<><Icon name="sort" />{sortName}</>}
           items={[{ heading: 'Collections' }, ...sortItems('lists'), null, { heading: 'Links in each collection' }, ...sortItems('cards')]}
         />
+        <button className="icon-btn" onClick={onToggleAll} disabled={!hasLists} title={foldHint} aria-label={foldHint}>
+          <Icon name={isAllCollapsed ? 'expand' : 'collapse'} />
+        </button>
         <Menu
           className="icon-btn"
           title="Appearance: card layout and size"
