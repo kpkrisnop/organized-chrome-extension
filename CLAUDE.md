@@ -119,7 +119,7 @@ Every icon of a website is a `SiteIcon`: the saved one, else from Google through
 
 ### Font
 
-Inter comes with the extension (`@fontsource-variable/inter`, imported in `main.jsx` and `popup.jsx`). Nothing loads from Google Fonts.
+Inter comes with the extension (`@fontsource-variable/inter`, imported in `main.jsx` and `popup.jsx`). Nothing loads from Google Fonts. Its licence must stay in the zip (`public/Inter-LICENSE.txt`).
 
 ### Closing saved tabs
 

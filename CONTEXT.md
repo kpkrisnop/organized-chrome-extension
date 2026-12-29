@@ -66,7 +66,8 @@ it has columns of its own. In code: `site`.
 A live browser tab, shown in the right sidebar. **A Tab is not a Card.** It has
 no place in the Board and disappears when the browser tab closes. Dragging a
 Tab into a Collection, or saving a whole window, *creates* Cards from Tabs; the
-Tabs themselves are unaffected.
+Tabs themselves are unaffected, unless the user turned on that saving a window
+closes them.
 The two are visually similar and routinely confused — they are distinct kinds.
 
 ## Duplicates
