@@ -22,14 +22,15 @@ import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
 import useSystemTheme from './components/useSystemTheme'
 import Settings from './components/Settings'
-import { cardOfTab, getFaviconUrl, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
+import SiteIcon, { GoogleIcons } from './components/SiteIcon'
+import { cardOfTab, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
 import {
   addBoards, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadSettings, loadCollapsed, loadSort, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
   updateBoards, updateCollapsed, updateLists, updateSettings, updateSort, viewKey,
 } from './utils/storage'
 import {
-  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, orderCards, orderLists, placesOf,
+  addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, nameCard, orderCards, orderLists, placesOf,
   removeCard, removeCards, removeList, renameList, restoreCard, restoreCards, restoreList, starCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
@@ -37,13 +38,14 @@ import { chooseOwnSort, chooseSort, MANUAL, SORTS, sortBoard, sortOf, withSort }
 import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
-import { askToReadSites, canReadSites, loadSite, onSitePermission, siteOfTab, stopReadingSites } from './utils/site'
-import { askToNameGroups, isBrowserPage, openGroup, openLink, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
+import { askToReadSites, canReadSites, loadPage, onSitePermission, siteOfTab, stopReadingSites, titleOfOpenTab } from './utils/site'
+import { askToNameGroups, closeTabs, isBrowserPage, openGroup, openLink, reopen, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
 
 const SYNC_DEBOUNCE_MS = 3_000
 const ASK_ABOVE = 15 // links to open at once
 const SYNC_EVERY_MS = 60_000
+const READ_BEFORE_CLOSE_MS = 3_000 // the website details of tabs that are closed after the save
 // The collections become one line when one of them is dragged, so their places are measured again.
 const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
 const AUTO_SCROLL = { layoutShiftCompensation: false } // Board does this, also where it cannot scroll
@@ -83,12 +85,13 @@ export default function App() {
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [asked, setAsked] = useState(null) // an order made by hand in something sorted, while its question is open; see changeOrder
   const [activeTabs, setActiveTabs] = useState([])
-  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'light') // light, dark or system
+  const [windowId, setWindowId] = useState(null) // the window this page is in
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'system') // light, dark or system
   const systemTheme = useSystemTheme()
   const shownTheme = theme === 'system' ? systemTheme : theme
   const [preferences, setPreferences] = useState(DEFAULTS) // see utils/settings.js
-  const [activeItem, setActiveItem] = useState(null) // { type, label, url }, and { id, top } for a collection
-  const [undoAction, setUndoAction] = useState(null) // { message, undo }, or { message, label, run }
+  const [activeItem, setActiveItem] = useState(null) // { type, label, url, icon }, and { id, top } for a collection
+  const [undoAction, setUndoAction] = useState(null) // { message, undo }, { message, label, run }, or { message, label, closed } after the tabs of a new collection were closed
   const [newListId, setNewListId] = useState(null) // the collection that was just made: its name is typed first
   const [link, setLink] = useState(null) // { listId, card, focus } while its dialog is open; without a card for a new link
   const [picked, setPicked] = useState([]) // ids of the selected cards, also of those that are gone by now
@@ -131,6 +134,10 @@ export default function App() {
       if (list) await updateCollapsed(id, (old) => old.filter((l) => l !== list.id))
       await openBoard(id)
       if (list) reveal(list.id, asked.has('card') ? 'center' : 'start', asked.get('card'))
+      if (list && asked.has('closed')) { // the save window closed the tabs, and itself with them
+        setNewListId(list.id)
+        setUndoAction(savedAndClosed(list))
+      }
     }
     init()
   }, [])
@@ -187,6 +194,7 @@ export default function App() {
     if (typeof chrome === 'undefined' || !chrome.tabs) return
 
     function refreshTabs() {
+      chrome.windows.getCurrent().then((here) => setWindowId(here.id)) // this page can be dragged to another one
       chrome.tabs.query({}, (tabs) => {
         setActiveTabs(
           tabs.filter((t) => !isBrowserPage(t.url))
@@ -198,6 +206,7 @@ export default function App() {
 
     chrome.tabs.onCreated.addListener(refreshTabs)
     chrome.tabs.onRemoved.addListener(refreshTabs)
+    chrome.tabs.onAttached.addListener(refreshTabs)
     chrome.tabs.onUpdated.addListener((_, changeInfo) => {
       if (changeInfo.status === 'complete' || changeInfo.title !== undefined) refreshTabs()
     })
@@ -205,6 +214,7 @@ export default function App() {
     return () => {
       chrome.tabs.onCreated.removeListener(refreshTabs)
       chrome.tabs.onRemoved.removeListener(refreshTabs)
+      chrome.tabs.onAttached.removeListener(refreshTabs)
       chrome.tabs.onUpdated.removeListener(refreshTabs)
     }
   }, [])
@@ -250,7 +260,7 @@ export default function App() {
   }, [conn, lists, boardId, sync])
 
   /* ── Helpers ─────────────────────────────────────────────────────────────── */
-  /* Shows the edit at once, then applies the same edit to what is stored. */
+  /* Shows the edit at once, then applies the same edit to what is stored. Gives true once it is. */
   async function commit(edit) {
     const id = boardId
     const mine = unsaved.current
@@ -258,6 +268,7 @@ export default function App() {
     mine.edits++
     try {
       await updateLists(id, (stored) => edit(stored ?? []))
+      return true
     } catch (e) {
       alert(`This change was not saved. Chrome says: ${e.message}\n\nThe board goes back to what was saved last.`)
       if (unsaved.current === mine) setLists((await loadLists(id)) ?? [])
@@ -496,7 +507,7 @@ export default function App() {
     const list = lists.find((l) => l.id === listId)
     const own = sort.own[listId]
     const order = {
-      what: list ? `The links in “${list.title}”` : 'The collections',
+      title: list?.title,
       sortName: list ? SORTS.cards[sortOf(sort, listId)] : SORTS.lists[sort.lists],
       message,
       edit: list ? orderCards(listId, ids) : orderLists(ids),
@@ -533,16 +544,24 @@ export default function App() {
     reveal(listId)
   }
 
-  /** The link is saved first. What its website says comes later, as an edit of its own. */
-  async function handleCardAdd(listId, card, tab) {
-    commit(addCard(listId, card))
-    if (shownSettings.siteDetails) fillSite(boardId, card, tab)
+  /** The link is saved first. What its website says comes later, as an edit of its own. place: see addCard. */
+  async function handleCardAdd(listId, card, tab, place = preferences.newLinksAt) {
+    commit(addCard(listId, card, place))
+    fillSite(boardId, card, tab)
   }
 
-  async function fillSite(id, { id: cardId, url }, tab) {
-    const site = (tab && (await siteOfTab(tab).catch(() => undefined))) ?? (await loadSite(url))
-    if (!site) return
-    const edit = addSite(cardId, url, site)
+  /** The details, when that is on, and the title for a link that was saved without one: makeCard then gives it the name of the website. */
+  async function fillSite(id, { id: cardId, url, title: host, customTitle }, tab) {
+    const needsTitle = !tab && host && customTitle === host
+    const openTitle = needsTitle && (await titleOfOpenTab(url).catch(() => ''))
+    const site = shownSettings.siteDetails && tab && (await siteOfTab(tab).catch(() => undefined))
+    const page = site ? { site } : shownSettings.siteDetails ? await loadPage(url) : undefined
+    const title = needsTitle && (openTitle || page?.title)
+    if (!page?.site && !title) return
+    const edit = (lists) => {
+      const named = title ? nameCard(cardId, url, host, title)(lists) : lists
+      return page?.site ? addSite(cardId, url, page.site)(named) : named
+    }
     if (boardRef.current === id) commit(edit)
     else updateLists(id, (stored) => edit(stored ?? [])).catch(() => {}) // another board is open by now
   }
@@ -551,11 +570,35 @@ export default function App() {
     const tabs = await tabsOfWindow()
     if (!tabs.length) return setUndoAction({ message: 'This window has no tabs to save' })
     const list = listOfTabs(tabs)
-    commit(addList(list, 0))
+    const saving = commit(addList(list, 0))
     setNewListId(list.id)
     reveal(list.id)
-    setUndoAction({ message: `Saved ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`, undo: removeList(list.id) })
-    if (shownSettings.siteDetails) list.cards.forEach((card, i) => fillSite(boardId, card, tabs[i]))
+    setUndoAction({ message: `Saved ${someTabs(tabs.length)}`, undo: removeList(list.id) })
+    const reading = Promise.all(list.cards.map((card, i) => fillSite(boardId, card, tabs[i])))
+    if (!preferences.closeSavedTabs || !(await saving)) return
+    await Promise.race([reading, new Promise((resolve) => { setTimeout(resolve, READ_BEFORE_CLOSE_MS) })])
+    // Undo, or another tab, can have taken the collection away meanwhile. Then the tabs are all there is.
+    if (!(await loadLists(boardId))?.some((l) => l.id === list.id)) return
+    try {
+      await closeTabs(tabs)
+      if (boardRef.current === boardId) setUndoAction(savedAndClosed(list))
+    } catch (e) {
+      alert(`The tabs are saved, but not all of them were closed. Chrome says: ${e.message}`)
+    }
+  }
+
+  const someTabs = (count) => `${count} ${count === 1 ? 'tab' : 'tabs'}`
+  const savedAndClosed = (list) => ({ message: `Saved ${someTabs(list.cards.length)} and closed them`, label: 'Undo', closed: list })
+
+  /** The tabs first: when one does not open, its link must stay. */
+  async function undoClosed({ id, cards }) {
+    try {
+      const failed = await reopen(cards.map((c) => c.url))
+      if (failed) setUndoAction({ message: `${someTabs(failed)} could not be opened, so the collection stays` })
+      else commit(removeList(id))
+    } catch (e) {
+      alert(`The tabs were not opened, so the collection stays. Chrome says: ${e.message}`)
+    }
   }
 
   const someLinks = (count) => `${count} ${count === 1 ? 'link' : 'links'}`
@@ -588,7 +631,7 @@ export default function App() {
       ...(note !== undefined && { customDescription: note }),
     }
     if (Object.keys(changes).length) commit(editCard(card.id, changes))
-    if (url !== undefined && shownSettings.siteDetails) fillSite(boardId, { id: card.id, url })
+    if (url !== undefined) fillSite(boardId, { id: card.id, url })
     if (listId) handleCardMove(card, listId)
   }
 
@@ -702,6 +745,7 @@ export default function App() {
     if (!undoAction) return
     setUndoAction(null)
     if (undoAction.undo) commit(undoAction.undo)
+    else if (undoAction.closed) undoClosed(undoAction.closed)
     else undoAction.run()
   }
 
@@ -762,9 +806,9 @@ export default function App() {
     dragType.current = data?.type
     if (data?.type === 'card') {
       setPreview(lists)
-      setActiveItem({ type: 'card', label: data.card.customTitle || data.card.title, url: data.card.url })
+      setActiveItem({ type: 'card', label: data.card.customTitle || data.card.title, url: data.card.url, icon: data.card.favIconUrl })
     } else if (data?.type === 'tab') {
-      setActiveItem({ type: 'tab', label: data.tab.title, url: data.tab.url })
+      setActiveItem({ type: 'tab', label: data.tab.title, url: data.tab.url, icon: data.tab.favIconUrl })
     } else if (data?.type === 'list') {
       setActiveItem({ type: 'list', label: data.title, id: active.id, top: listElement(active.id).getBoundingClientRect().top })
     }
@@ -819,7 +863,8 @@ export default function App() {
       const tab = activeData.tab
       const listId = overData?.listId ?? over.id
       const card = cardOfTab(tab)
-      handleCardAdd(listId, card, tab)
+      const before = overData?.type === 'card' && sortOf(sort, listId) === 'manual' ? over.id : undefined // the line it was dropped on
+      handleCardAdd(listId, card, tab, before)
       setUndoAction({
         message: `Saved to "${lists.find((l) => l.id === listId)?.title}"`,
         label: 'Add note',
@@ -860,7 +905,7 @@ export default function App() {
   const isFirstRun = lists?.length === 0 && boards.length === 1 && !connection
 
   return (
-    <>
+    <GoogleIcons.Provider value={preferences.googleIcons}>
     {/* Settings stays open while another board loads, so it is not inside any of these. */}
     {!isLoaded ? (
       <div className="loading">Loading…</div>
@@ -925,7 +970,7 @@ export default function App() {
             selected={selected}
             onSelect={handleSelect}
           />
-          {preferences.showTabs && <Sidebar tabs={activeTabs} />}
+          {preferences.showTabs && <Sidebar tabs={preferences.tabsOf === 'window' ? activeTabs.filter((t) => t.windowId === windowId) : activeTabs} />}
         </div>
       </div>
 
@@ -942,14 +987,7 @@ export default function App() {
         )}
         {activeItem && activeItem.type !== 'list' && (
           <div className="drag-overlay">
-            <img
-              src={getFaviconUrl(activeItem.url)}
-              width={14}
-              height={14}
-              style={{ borderRadius: 2, flexShrink: 0 }}
-              alt=""
-              onError={(e) => { e.target.style.display = 'none' }}
-            />
+            <SiteIcon url={activeItem.url} saved={activeItem.icon} className="tab-favicon" />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {activeItem.label}
             </span>
@@ -983,7 +1021,7 @@ export default function App() {
 
     {asked && lists && (
       <OrderDialog
-        what={asked.what}
+        title={asked.title}
         sortName={asked.sortName}
         isSynced={Boolean(connection)}
         onCancel={() => setAsked(null)}
@@ -1041,6 +1079,6 @@ export default function App() {
         onBoardChanged={syncSoon}
       />
     )}
-  </>
+  </GoogleIcons.Provider>
   )
 }

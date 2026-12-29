@@ -1,6 +1,6 @@
 /* What Import accepts from a file. Run: npm test */
 import assert from 'node:assert/strict'
-import { cleanSite, isSamePage, makeCard, normalizeImportedData } from '../src/utils/helpers.js'
+import { cleanSite, getFaviconUrl, isSamePage, makeCard, normalizeImportedData } from '../src/utils/helpers.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 
@@ -63,4 +63,9 @@ check('a typed link becomes a card, and the same page is recognised', () => {
   assert.deepEqual([url, customTitle, customDescription], ['https://example.com/x', 'example.com', 'why'])
   assert.ok(isSamePage('http://www.example.com/', 'https://example.com'))
   assert.ok(!isSamePage('https://example.com/a', 'https://example.com/A'))
+})
+
+check('Google is never asked for the icon of a page in a home or office network', () => {
+  assert.match(getFaviconUrl('https://www.example.com/a'), /domain=www\.example\.com&sz=32$/)
+  for (const url of ['http://localhost:3000', 'https://wiki/x', 'http://192.168.1.4/', 'http://[::1]/', 'https://nas.local', 'https://git.corp', 'file:///a.pdf', 'chrome://newtab', 'no', '']) assert.equal(getFaviconUrl(url), '')
 })

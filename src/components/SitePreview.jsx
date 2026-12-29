@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { byline, getFaviconUrl, getHost } from '../utils/helpers'
+import SiteIcon, { GoogleIcons } from './SiteIcon'
 
 /** A picture of a website, from that website. It is not told which page asks, and `instead` takes the place of a missing or broken one. */
 export function SitePicture({ src, className, instead = null }) {
@@ -9,11 +10,10 @@ export function SitePicture({ src, className, instead = null }) {
 }
 
 /** The icon of a website, large, for a card without a picture. */
-export const SiteTile = ({ url }) => (
-  <span className="card-picture card-tile">
-    <img src={getFaviconUrl(url, 128)} alt="" loading="lazy" draggable={false} onError={(e) => { e.target.style.visibility = 'hidden' }} />
-  </span>
-)
+export function SiteTile({ url, saved }) {
+  const hasLarge = useContext(GoogleIcons) && getFaviconUrl(url) // the saved one is small
+  return <span className="card-picture card-tile"><SiteIcon url={url} saved={hasLarge ? null : saved} size={128} loading="lazy" /></span>
+}
 
 export default function SitePreview({ url, site, showPicture }) {
   return (

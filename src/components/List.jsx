@@ -5,8 +5,9 @@ import { CSS } from '@dnd-kit/utilities'
 import Card from './Card'
 import Icon from './Icon'
 import Menu from './Menu'
+import SiteIcon from './SiteIcon'
 import { SORTS, sortOf } from '../utils/sort'
-import { COLORS, addedAt, getFaviconUrl, isMac, knownColor, makeCard, showDay } from '../utils/helpers'
+import { COLORS, addedAt, isMac, knownColor, makeCard, showDay } from '../utils/helpers'
 
 const PEEK = 10 // icons on a line
 const OPEN_AFTER_MS = 600
@@ -158,7 +159,7 @@ export default function List({
             {isShort && (
               <span className="list-peek">
                 {list.cards.slice(0, PEEK).map((card) => (
-                  <img key={card.id} src={card.favIconUrl || getFaviconUrl(card.url)} alt="" draggable={false} onError={(e) => { e.target.style.display = 'none' }} />
+                  <SiteIcon key={card.id} url={card.url} saved={card.favIconUrl} />
                 ))}
               </span>
             )}
@@ -191,6 +192,7 @@ export default function List({
               listId={list.id}
               show={show}
               showsDate={showsDate.cards}
+              takesTab={sortOf(sort, list.id) === 'manual'}
               menu={cardMenu(card, list.id)}
               isSelecting={selected.length > 0}
               isSelected={selected.includes(card.id)}

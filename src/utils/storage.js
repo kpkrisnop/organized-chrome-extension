@@ -189,7 +189,14 @@ export const updateSettings = (changes) =>
 
 /* ── Theme: light, dark or system ── */
 
-export const loadTheme = async () => (await read(THEME_KEY)) ?? 'light'
+/** A new user follows the computer. Up to 2.1.0 it was light until someone chose, and for them it stays so. The answer is stored, because a new user has boards soon too. */
+export async function loadTheme() {
+  const saved = await read(THEME_KEY)
+  if (saved) return saved
+  const theme = (await read(BOARDS_KEY)) || (await read(LISTS_KEY)) ? 'light' : 'system'
+  await saveTheme(theme).catch(() => {}) // the next start tries again
+  return theme
+}
 export const saveTheme = (theme) => store({ [THEME_KEY]: theme })
 
 /* ── Removed features ── */

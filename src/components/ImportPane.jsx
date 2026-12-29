@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { exportBoard } from '../utils/exportFile'
-import { pageKey } from '../utils/helpers'
+import { firstLetter, pageKey } from '../utils/helpers'
 import { readImportFile } from '../utils/importFile'
 import { NEW, countLinks, listsOf, planImport, startItems } from '../utils/importPlan'
 import { loadConnection, loadLists, onStorageChange, touchesOverview } from '../utils/storage'
@@ -330,7 +330,7 @@ const Collection = memo(function Collection({ list, itemId, isOn, isOff, isFolde
 /** Only an icon that is in the file. Loading the others would tell Google about links that are not even saved. */
 function LinkIcon({ card }) {
   if (card.favIconUrl?.startsWith('data:image/')) return <img className="im-icon" src={card.favIconUrl} alt="" />
-  return <span className="im-icon" aria-hidden="true">{(nameOf(card).match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()}</span>
+  return <span className="im-icon" aria-hidden="true">{firstLetter(nameOf(card))}</span>
 }
 
 function Warning({ target: { board, connection }, both, added, removed }) {

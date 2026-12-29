@@ -121,9 +121,11 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 - Drag links and collections to reorder them.
 - The sort button in the top bar shows collections and links from A to Z, from Z to A, or by the day they were added. This only changes the view in this browser. **Manual order** brings your own order back.
 - **Sort links** in the ⋯ menu of a collection gives that collection a sort of its own. It then no longer follows the sort button.
-- When you drag a link inside a sorted collection, or move a sorted collection, Tabonize asks first. The order you see then becomes the manual order. **Settings > Appearance** turns the question off.
+- When you drag a link inside a sorted collection, or move a sorted collection, Tabonize asks first. When you break the sort, the order you see becomes the manual order. **Settings > Appearance** turns the question off.
 - Click a collection's title to collapse it. The button next to the sort button collapses or expands all of them, and so does Option-click or Alt-click on a title.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
+- Drop an open tab on a link to save it in front of that link. **Settings > Links and tabs** says whether other new links go to the bottom or the top, and where the toolbar button saves.
+- **Save window as collection** keeps the tabs open. **Close tabs after saving a window** in Settings closes them, except pinned ones. Text you typed in those pages can be lost.
 - You can have several boards, and switch between them in the top bar.
 - **Settings > Appearance** has five card layouts, three sizes, and a light, a dark and a system theme. The appearance button in the top bar changes the layout and the size too.
 - **Website details** show the description, picture, author and date of a website. Turn them on in **Settings > Links and tabs**. **Fill in details of saved links** adds them to links you already have.
@@ -140,8 +142,7 @@ Deleting a link here moves its row to the Notion trash, and trashing the row del
 
 Your boards stay in this browser, and in your own Notion database if you connect one. Some requests do go to other companies and websites:
 
-- **Icons.** Many come from Google's icon service, which then sees the names of those websites. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
-- **Font.** The New Tab page loads the Inter font from Google Fonts.
+- **Icons.** A link or open tab without an icon of its own gets one from Google's icon service, which then sees the name of that website. **Settings > Appearance > Get missing icons from Google** turns this off. Names from a home or office network are never sent. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
 - **Website details.** The toolbar button reads the name, description, picture address, author and date from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it. **Fill in details of saved links** does the same for older links, when you start it.
 - **Pictures.** They load from the websites themselves, in the Cards and Gallery layouts and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
 - **Notion.** Your Notion key is stored unencrypted in this browser profile, and is sent only to `api.notion.com`.
