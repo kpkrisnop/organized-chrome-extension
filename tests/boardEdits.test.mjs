@@ -1,6 +1,6 @@
 /* The order of the collections: adding, moving, and Undo. Run: npm test */
 import assert from 'node:assert/strict'
-import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, orderCards, orderLists, placesOf, removeCards, removeList, restoreCard, restoreCards, restoreList, starCard } from '../src/utils/boardEdits.js'
+import { addCard, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveListToEdge, nameCard, orderCards, orderLists, placesOf, removeCards, removeList, restoreCard, restoreCards, restoreList, starCard } from '../src/utils/boardEdits.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const board = (...titles) => titles.map((title) => ({ id: title, title, cards: [] }))
@@ -37,6 +37,18 @@ check('a new order of the links leaves one that was added meanwhile where it is,
   const next = orderCards('x', ['c', 'gone', 'a', 'b'])(lists)
   assert.equal(next[0].cards.map((c) => c.id).join(' '), 'c a b new')
   assert.equal(next[1], lists[1])
+})
+
+check('a link is added at the bottom, on top, or in front of another one', () => {
+  const lists = [{ id: 'x', title: 'X', cards: [{ id: 'a' }, { id: 'b' }] }]
+  const added = (place) => addCard('x', { id: 'n' }, place)(lists)[0].cards.map((c) => c.id).join('')
+  assert.deepEqual([added(), added('bottom'), added('top'), added('b'), added('gone')], ['abn', 'abn', 'nab', 'anb', 'abn'])
+})
+
+check('the title of a page does not replace a name or an address that was typed meanwhile', () => {
+  const lists = (card) => [{ id: 'x', title: 'X', cards: [{ id: 'a', url: 'u', title: 'a.com', customTitle: 'a.com', ...card }] }]
+  const named = (card) => nameCard('a', 'u', 'a.com', 'Page')(lists(card))[0].cards[0].customTitle
+  assert.deepEqual([named(), named({ customTitle: 'Mine' }), named({ url: 'v' })], ['Page', 'Mine', 'a.com'])
 })
 
 check('a colour can be set and taken away', () => {

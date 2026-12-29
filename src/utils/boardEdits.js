@@ -19,8 +19,12 @@ export const renameList = (listId, title) => (lists) => mapList(lists, listId, (
 export const colorList = (listId, color) => (lists) =>
   mapList(lists, listId, ({ color: _, ...l }) => (color ? { ...l, color } : l))
 
-export const addCard = (listId, card) => (lists) =>
-  hasCard(lists, card.id) ? lists : mapList(lists, listId, (l) => ({ ...l, cards: [...l.cards, card] }))
+/** place: 'bottom', 'top', or the id of the card it lands in front of. One that is gone is the bottom. */
+export const addCard = (listId, card, place = 'bottom') => (lists) =>
+  hasCard(lists, card.id) ? lists : mapList(lists, listId, (l) => {
+    const at = place === 'top' ? 0 : l.cards.findIndex((c) => c.id === place)
+    return { ...l, cards: insertAt(l.cards, at < 0 ? l.cards.length : at, card) }
+  })
 
 /** Another link is another website: its icon and details go. */
 const editOne = (card, changes) => {
@@ -39,6 +43,10 @@ export const starCard = (cardId, isStarred) => (lists) =>
   lists.map((l) => (l.cards.some((c) => c.id === cardId)
     ? { ...l, cards: l.cards.map(({ starred: _, ...c }, i) => (c.id !== cardId ? l.cards[i] : isStarred ? { ...c, starred: true } : c)) }
     : l))
+
+/** The title of the page arrives after the save. from: the name it got instead; one that was typed meanwhile stays. */
+export const nameCard = (cardId, url, from, title) => (lists) =>
+  lists.some((l) => l.cards.some((c) => c.id === cardId && c.url === url && c.customTitle === from)) ? editCard(cardId, { title, customTitle: title })(lists) : lists
 
 /** The details arrive after the save. The link can be gone or changed by then. */
 export const addSite = (cardId, url, site) => (lists) =>

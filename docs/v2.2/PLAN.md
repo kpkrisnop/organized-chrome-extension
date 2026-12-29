@@ -18,6 +18,7 @@ KP approved the mock and these rules on 2026-12-29. One pull request per step, o
 - [x] 9. Code check
 - [ ] 10. Release 2.2.0
 - [x] 11. A sort for each collection, and a question before a sorted order is changed by hand (KP asked for it on 2026-12-29, goes in before the release)
+- [x] 12. Settings for icons from Google, tabs in the panel, closing saved tabs, where new links go and where the toolbar button saves. Changed defaults: theme of the system for new users, 10 seconds for Undo, own font, a tab lands where it is dropped, page titles for pasted links (KP asked for all on 2026-12-29)
 
 ## Who does what
 

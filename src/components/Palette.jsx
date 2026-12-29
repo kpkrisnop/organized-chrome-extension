@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getFaviconUrl, getHost } from '../utils/helpers'
+import { getHost } from '../utils/helpers'
 import { prepare, search } from '../utils/fuzzy'
 import { isFiltering, makeFilter, NO_FILTERS, sitesOf } from '../utils/filters'
 import Dialog from './Dialog'
 import Icon from './Icon'
 import SearchFilters from './SearchFilters'
+import SiteIcon from './SiteIcon'
 import useAllBoards from './useAllBoards'
 import useRegex from './useRegex'
 
@@ -176,7 +177,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, onOpen
                   onClick={() => pick(found)}
                 >
                   {found.item.url
-                    ? <img key={found.item.url} src={found.item.image || getFaviconUrl(found.item.url)} alt="" onError={(e) => { e.target.style.visibility = 'hidden' }} />
+                    ? <SiteIcon key={found.item.url} url={found.item.url} saved={found.item.image} />
                     : <Icon name={found.item.icon} size={16} />}
                   <span className="palette-title"><Marked text={found.item.title} hits={found.hits} /></span>
                   <span className="palette-detail">{found.item.detail}</span>

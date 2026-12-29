@@ -8,6 +8,7 @@ import DuplicatesPane from './DuplicatesPane'
 import ImportPane from './ImportPane'
 import Dialog from './Dialog'
 import KeysPane from './KeysPane'
+import SaveToControl from './SaveToControl'
 import SettingControl from './SettingControl'
 import FillIn from './FillIn'
 import Icon from './Icon'
@@ -47,9 +48,14 @@ const ENTRIES = [
   { topic: 'look', name: 'Show notes', about: 'In Cards and List. A link without a note shows the description from its website', setting: 'showNotes' },
   { topic: 'look', name: 'Show pictures', about: 'In Cards and Gallery. They come from the websites, which can see that a picture was loaded', setting: 'showPictures' },
   { topic: 'look', name: 'Open tabs panel', about: 'The list on the right', setting: 'showTabs' },
-  { topic: 'look', name: 'Ask before a sorted order changes', about: 'When you drag something in a sorted collection or board, the order you see becomes the manual order', setting: 'askBeforeOrder' },
+  { topic: 'look', name: 'Tabs in the panel', about: 'From every window, or only from the one you are in', setting: 'tabsOf', options: [['all', 'All windows'], ['window', 'This window']] },
+  { topic: 'look', name: 'Get missing icons from Google', about: 'Google then sees the names of those websites. When off, you see their first letter', setting: 'googleIcons' },
+  { topic: 'look', name: 'Ask before breaking a sort', about: 'Moving something in a sorted collection or board switches it to manual order', setting: 'askBeforeOrder' },
   { topic: 'links', name: 'Open links in', about: 'Where a link opens when you click it', setting: 'openIn', options: [['new', 'New tab'], ['same', 'This tab']] },
   { topic: 'links', name: 'Switch to a tab that is already open', about: 'Instead of opening the same page twice', setting: 'switchToOpenTab' },
+  { topic: 'links', name: 'Add new links at the', about: 'Where a link goes in its collection. A tab you drop on a link goes in front of it', setting: 'newLinksAt', options: [['bottom', 'Bottom'], ['top', 'Top']] },
+  { topic: 'links', name: 'Toolbar button saves to', about: 'You can still choose another place each time', setting: 'saveTo', isPlace: true },
+  { topic: 'links', name: 'Close tabs after saving a window', about: 'Text you typed in those pages can be lost. Pinned tabs stay open, and Undo opens the others again', setting: 'closeSavedTabs' },
   { topic: 'links', name: 'Website details', about: 'Read the name, description, picture, author and date of a website when you add a link. Chrome asks for permission first', setting: 'siteDetails' },
   { topic: 'links', name: 'Fill in details of saved links', about: 'Read the website details of links that have none', isFillIn: true },
   { topic: 'shortcuts', name: 'Search', about: 'Links on all boards, open tabs, collections and commands', keys: [COMMAND, 'K'] },
@@ -99,6 +105,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
 
   const control = (entry) => {
     if (entry.run) return <button className="btn" onClick={() => entry.run().catch((e) => alert(`Nothing was exported. Chrome says: ${e.message}`))}>{entry.button}</button>
+    if (entry.isPlace) return <SaveToControl boards={boards} name={entry.name} value={values.saveTo} onChange={onChange} />
     if (entry.setting) return <SettingControl entry={entry} value={values[entry.setting]} onChange={onChange} />
     if (entry.pane) return <button className="btn" onClick={() => go({ topic: entry.topic, pane: entry.pane })}>{entry.button}</button>
   }

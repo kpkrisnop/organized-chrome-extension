@@ -43,6 +43,7 @@ export function readMeta(page = document) {
   const writer = [(dated ?? facts.find((fact) => fact?.author))?.author].flat()[0]
   const isName = (text) => typeof text === 'string' && text && !/^https?:/i.test(text)
   return {
+    title: content('og:title') || page.title,
     author: [content('author', 'article:author', 'parsely-author'), item('[itemprop="author"] [itemprop="name"]'), writer?.name ?? writer].find(isName) ?? '',
     published: content('article:published_time', 'datePublished', 'parsely-pub-date') || item('meta[itemprop="datePublished"]') || dated?.datePublished || '',
     name: content('og:site_name', 'application-name'),
@@ -79,27 +80,42 @@ async function readText(response) {
   return decoder.decode(bytes)
 }
 
-async function siteOfLink(url) {
+const tidy = (title) => (title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+const hostOf = (url) => new URL(url).hostname.replace(/^www\./, '')
+
+/** The title of the tab that shows this page. It needs no permission for the website. */
+export async function titleOfOpenTab(url) {
+  if (typeof chrome === 'undefined' || !chrome.tabs) return ''
+  const tab = findOpenTab(await chrome.tabs.query({}), url)
+  return tab?.status === 'complete' ? tidy(tab.title) : ''
+}
+
+async function pageOfLink(url) {
   const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(MAX_MS) })
   if (!response.ok || !/html/i.test(response.headers.get('content-type') ?? '')) return undefined
   const page = new DOMParser().parseFromString(await readText(response), 'text/html') // runs no scripts and loads nothing
-  return cleanSite(readMeta(page), response.url)
+  const meta = readMeta(page)
+  // Sent on to another website, it is often a page to sign in.
+  return { site: cleanSite(meta, response.url), title: hostOf(response.url) === hostOf(url) ? tidy(meta.title) : '' }
 }
 
 const known = new Map() // address: promise, so the dialog and the save after it read a page once
 
-/** The details of a link, or undefined. Never fails: without them a link is just as good. */
-export function loadSite(url) {
+/** The details of a link, or undefined. */
+export const loadSite = async (url) => (await loadPage(url))?.site
+
+/** { site, title } of a link, or undefined. Never fails: without them a link is just as good. */
+export function loadPage(url) {
   if (!usesHttp(url)) return Promise.resolve(undefined)
   if (!known.has(url)) {
     known.set(url, (async () => {
       if (!(await canReadSites())) return undefined
       const tab = findOpenTab(await chrome.tabs.query({}), url)
       const open = tab && (await siteOfTab(tab).catch(() => undefined))
-      return open ?? (await siteOfLink(url))
-    })().catch(() => undefined).then((site) => {
-      if (!site) known.delete(url) // the next time it may work
-      return site
+      return open ? { site: open, title: tidy(tab.title) } : await pageOfLink(url)
+    })().catch(() => undefined).then((page) => {
+      if (!page?.site) known.delete(url) // the next time it may work
+      return page
     }))
   }
   return known.get(url)

@@ -16,15 +16,23 @@ export const showDay = (time, timeZone) => new Date(time).toLocaleDateString(und
 /** Who made a page and when, as far as the page says so. */
 export const byline = (site) => [site?.author, site?.published && showDay(site.published, 'UTC')].filter(Boolean).join(' · ')
 
+/** Names that only mean something in a home or office network, and addresses in numbers. */
+const isInternal = (host) => !host.includes('.') || /^[\d.]+$|^\[|\.(local|localhost|internal|intranet|lan|home|corp|test|home\.arpa)$/i.test(host)
+
+/** The icon of a website from Google, which then sees its name. '' for a page Google cannot know. */
 export function getFaviconUrl(url, size = 32) {
   if (!url) return ''
   try {
-    const { hostname } = new URL(url)
+    const { hostname, protocol } = new URL(url)
+    if (!/^https?:$/.test(protocol) || isInternal(hostname)) return ''
     return `https://www.google.com/s2/favicons?domain=${hostname}&sz=${size}`
   } catch {
     return ''
   }
 }
+
+/** Stands in for a missing icon. */
+export const firstLetter = (text) => (text.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()
 
 export const isMac = /Mac/.test(globalThis.navigator?.platform)
 

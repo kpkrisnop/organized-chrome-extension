@@ -3,7 +3,8 @@ import { addCard, addList, addSite, moveCard, removeCard, removeList, renameList
 import { generateId, isSamePage, keepAdded, listOfTabs, makeCard, usesHttp } from '../utils/helpers'
 import { siteOfTab } from '../utils/site'
 import { loadActiveBoard, loadBoards, loadConnection, loadLists, loadSettings, loadTheme, updateLists, updateSettings } from '../utils/storage'
-import { tabsOfWindow } from '../utils/tabs'
+import { tabsOfWindow, toClose } from '../utils/tabs'
+import { findPlace } from './SaveToControl'
 import SitePreview from './SitePreview'
 import useSystemTheme from './useSystemTheme'
 import '../styles/global.css'
@@ -18,6 +19,8 @@ async function load() {
     // A board without collections gets its first one with the link.
     return { ...board, lists: lists?.length ? lists : [{ id: generateId(), title: 'My links', cards: [] }], isConnected: !!connection }
   }))
+  const fixed = settings.saveTo && findPlace(all, settings.saveTo)
+  if (fixed) return { tab, tabs, boards: all, settings, theme, place: { boardId: fixed.board.id, listId: fixed.list.id } }
   // The place used last, or what is left of it.
   const board = all.find((b) => b.id === settings.lastTarget?.boardId) ?? all.find((b) => b.id === active) ?? all[0]
   const list = board.lists.find((l) => l.id === settings.lastTarget?.listId) ?? board.lists[0]
@@ -76,9 +79,9 @@ function Save({ tab, tabs, boards, settings, place: first }) {
   }
 
   /* The collection can be new, or deleted since the window opened. The link needs it, so it comes along. */
-  const addTo = (to, item) => (stored) => {
+  const addTo = (to, item, at) => (stored) => {
     const target = boards.find((b) => b.id === to.boardId).lists.find((l) => l.id === to.listId)
-    return addCard(target.id, item)(addList({ ...target, cards: [] })(stored ?? []))
+    return addCard(target.id, item, at)(addList({ ...target, cards: [] })(stored ?? []))
   }
 
   const save = (e) => {
@@ -90,7 +93,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
         ...(tab.favIconUrl && { favIconUrl: tab.favIconUrl }),
         ...(site && { site }),
       }
-      await updateLists(place.boardId, addTo(place, item))
+      await updateLists(place.boardId, addTo(place, item, settings.newLinksAt))
       savedAt.current = { boardId: place.boardId, cardId: item.id }
       setCard(item)
       updateSettings({ lastTarget: place }).catch(() => {})
@@ -119,9 +122,16 @@ function Save({ tab, tabs, boards, settings, place: first }) {
     setCard(null)
   })
 
+  const closes = settings.closeSavedTabs && toClose(tabs).length > 0
   const saveWindow = () => act(async () => {
     const item = listOfTabs(tabs)
     await updateLists(place.boardId, (stored) => addList(item, 0)(stored ?? []))
+    if (closes) {
+      // The board takes over: it asks for the name and has the Undo. This window goes away with its tab, so both are sent at once.
+      const { id } = await chrome.tabs.create({ url: `index.html#${new URLSearchParams({ board: place.boardId, list: item.id, closed: 1 })}`, active: false })
+      await Promise.all([chrome.tabs.update(id, { active: true }), chrome.tabs.remove(toClose(tabs))])
+      return window.close()
+    }
     setSaved(item)
   })
 
@@ -248,7 +258,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
       </div>
       {tabs.length > 1 && (
         <button className="popup-window" type="button" onClick={saveWindow} disabled={isBusy}>
-          Save all {count(tabs)} of this window as a collection
+          Save all {count(tabs)} of this window as a collection{closes && ' and close them'}
         </button>
       )}
     </form>

@@ -70,7 +70,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - Any board can be deleted except the last one, also `MAIN`, so never assume that `MAIN` exists: fall back to the first board of the list. `MAIN` keeps its old storage key.
 - `saveConnection` clears the base in the same write. Changing a connection is a new `conn` id.
 - A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work. With `setting` (and `options` for a choice) it gets its control by itself, also in the search results.
-- `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`; `localStorage` has a copy that `public/theme.js` reads before the first paint. Both show at once in every open tab.
+- `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`; `loadTheme` stores `system` for a new user and `light` for one from before 2.2.0 who never chose; `localStorage` has a copy that `public/theme.js` reads before the first paint. Both show at once in every open tab.
 - `organized_view:<board>` holds the collapsed collections and the sort (`sort.js`). `sort.own` has the collections that do not follow the board: read it through `sortOf`. A `manual` in there only lasts until the board gets another sort for its links (`chooseSort`). `lists` in `App.jsx` is always the manual order; `shownLists` is what you see. Moving something sorted by hand goes through `changeOrder`: it asks (`askBeforeOrder`), then the order on screen becomes the manual one. It is not part of the board, so it never starts a sync. A colour is part of the board (`list.color`, a name from `COLORS`), but not in Notion.
 - Card layout and size are `data-layout` and `data-size` on the board, and CSS variables (`--card-*`). Compact and Medium are the look of 1.1.0.
 
@@ -115,7 +115,15 @@ One `DndContext` in `App.jsx` handles three drag types, discriminated by `active
 
 ### Favicons
 
-`getFaviconUrl` uses `https://www.google.com/s2/favicons?domain=<host>&sz=32`. This is a **third-party network request**. Swap it for `chrome://favicon/` (needs the `favicon` permission) if that matters.
+Every icon of a website is a `SiteIcon`: the saved one, else from Google through `getFaviconUrl`, else the first letter. Google is a **third-party network request**: only with the setting `googleIcons` on, and never for an internal host name. Do not use `getFaviconUrl` in an `<img>` directly.
+
+### Font
+
+Inter comes with the extension (`@fontsource-variable/inter`, imported in `main.jsx` and `popup.jsx`). Nothing loads from Google Fonts.
+
+### Closing saved tabs
+
+With `closeSavedTabs`, tabs are closed only after the collection is in storage. `undoAction.closed` is the Undo: it opens the tabs first and removes the collection only when all of them opened. The save window cannot live on without its tab, so it opens the board with `closed=1` in the address, and the board shows the Undo.
 
 ### Website details
 

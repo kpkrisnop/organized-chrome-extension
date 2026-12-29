@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { addedAt, byline, getFaviconUrl, getHost, showDay } from '../utils/helpers'
+import { addedAt, byline, getHost, showDay } from '../utils/helpers'
 import Icon from './Icon'
 import Menu, { MenuList } from './Menu'
+import SiteIcon from './SiteIcon'
 import { SitePicture, SiteTile } from './SitePreview'
 
-/** show: { note, picture, tile }: what this layout has room for. A tile is there also when pictures are off. menu: the items of the ⋯ menu, also with a right-click. isSelecting: a click selects. */
-export default function Card({ card, listId, show, showsDate, menu, isSelecting, isSelected, onSelect, onOpen, onStar }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+/** show: { note, picture, tile }: what this layout has room for. A tile is there also when pictures are off. menu: the items of the ⋯ menu, also with a right-click. isSelecting: a click selects. takesTab: a tab dropped here is saved in front of this card. */
+export default function Card({ card, listId, show, showsDate, takesTab, menu, isSelecting, isSelected, onSelect, onOpen, onStar }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active } = useSortable({
     id: card.id,
     data: { type: 'card', card, listId },
   })
@@ -42,18 +43,13 @@ export default function Card({ card, listId, show, showsDate, menu, isSelecting,
       ref={setNodeRef}
       id={`card-${card.id}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`card${isDragging ? ' card--dragging' : ''}${isSelected ? ' card--selected' : ''}`}
+      className={`card${isDragging ? ' card--dragging' : ''}${isSelected ? ' card--selected' : ''}${takesTab && isOver && active?.data.current?.type === 'tab' ? ' card--before' : ''}`}
       {...attributes}
       {...listeners}
       onClickCapture={handleClickCapture}
       onContextMenu={handleContextMenu}
     >
-      <img
-        src={card.favIconUrl || getFaviconUrl(card.url)}
-        className="card-favicon"
-        alt=""
-        onError={(e) => { e.target.style.display = 'none' }}
-      />
+      <SiteIcon url={card.url} saved={card.favIconUrl} className="card-favicon" />
       <input
         type="checkbox"
         className="card-check"
@@ -78,7 +74,7 @@ export default function Card({ card, listId, show, showsDate, menu, isSelecting,
         {show.note && byline(card.site) && <span className="card-by">{byline(card.site)}</span>}
         <span className="card-host">{showsDate && addedAt(card) ? `Added ${showDay(addedAt(card))}` : getHost(card.url)}</span>
       </div>
-      {(show.picture || show.tile) && <SitePicture src={show.picture ? card.site?.image : null} className="card-picture" instead={<SiteTile url={card.url} />} />}
+      {(show.picture || show.tile) && <SitePicture src={show.picture ? card.site?.image : null} className="card-picture" instead={<SiteTile url={card.url} saved={card.favIconUrl} />} />}
       <button
         className={`card-star${card.starred ? ' card-star--on' : ''}`}
         title={card.starred ? 'Remove from favourites' : 'Add to favourites'}

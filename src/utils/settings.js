@@ -5,6 +5,8 @@ export const SIZES = ['small', 'medium', 'large']
 /** How a layout or a size is called on screen. */
 export const nameOf = (value) => value[0].toUpperCase() + value.slice(1)
 export const OPEN_IN = ['new', 'same']
+export const TABS_OF = ['all', 'window']
+export const NEW_LINKS_AT = ['bottom', 'top']
 
 const VALUES = {
   layout: LAYOUTS,
@@ -13,13 +15,19 @@ const VALUES = {
   showPictures: [true, false],
   showTabs: [true, false],
   askBeforeOrder: [true, false],
+  googleIcons: [true, false],
+  tabsOf: TABS_OF,
+  closeSavedTabs: [true, false],
+  newLinksAt: NEW_LINKS_AT,
   openIn: OPEN_IN,
   switchToOpenTab: [true, false],
   siteDetails: [true, false, null], // null: not asked yet
 }
 
 export const DEFAULTS = {
-  layout: 'compact', size: 'medium', showNotes: true, showPictures: true, showTabs: true, askBeforeOrder: true,
+  layout: 'compact', size: 'medium', showNotes: true, showPictures: true, showTabs: true, askBeforeOrder: true, googleIcons: true, tabsOf: 'all',
+  newLinksAt: 'bottom', closeSavedTabs: false,
+  saveTo: null, // where the toolbar button saves: { boardId, listId, title }, or null for the place used last
   openIn: 'new', switchToOpenTab: true, siteDetails: null,
 }
 

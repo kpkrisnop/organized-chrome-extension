@@ -1,6 +1,6 @@
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
-import { getFaviconUrl } from '../utils/helpers'
+import SiteIcon from './SiteIcon'
 
 export default function TabItem({ tab }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -18,12 +18,7 @@ export default function TabItem({ tab }) {
       {...attributes}
       {...listeners}
     >
-      <img
-        src={tab.favIconUrl || getFaviconUrl(tab.url)}
-        className="tab-favicon"
-        alt=""
-        onError={(e) => { e.target.style.display = 'none' }}
-      />
+      <SiteIcon url={tab.url} saved={tab.favIconUrl} className="tab-favicon" />
       <span className="tab-title">{tab.title || tab.url}</span>
     </div>
   )

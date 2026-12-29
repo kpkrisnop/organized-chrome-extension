@@ -41,6 +41,19 @@ export const isBrowserPage = (url) => !url || /^(chrome|chrome-extension|chrome-
 /** The tabs of the window this page is in, without Chrome's own pages. */
 export const tabsOfWindow = async () => (await chrome.tabs.query({ currentWindow: true })).filter((t) => !isBrowserPage(t.url))
 
+/** After a window was saved. Pinned tabs are there to stay, so they are not closed. */
+export const toClose = (tabs) => tabs.filter((t) => !t.pinned).map((t) => t.id)
+export async function closeTabs(tabs) {
+  const open = new Set((await chrome.tabs.query({})).map((t) => t.id)) // Chrome refuses the whole list when one is gone
+  await chrome.tabs.remove(toClose(tabs).filter((id) => open.has(id)))
+}
+
+/** The undo of it: opens what is not open any more. Returns how many did not open. */
+export async function reopen(urls) {
+  const tabs = await chrome.tabs.query({})
+  return openGroup(urls.filter((url) => !findOpenTab(tabs, url)))
+}
+
 const GROUPS = { permissions: ['tabGroups'] }
 /** The name and colour of a group need a permission. Chrome only asks right after a click, so nothing may be awaited before this. */
 export const askToNameGroups = async () => chrome.permissions.request(GROUPS)
