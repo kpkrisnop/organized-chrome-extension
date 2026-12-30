@@ -26,14 +26,15 @@ import SiteIcon, { GoogleIcons } from './components/SiteIcon'
 import { cardOfTab, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
 import {
   addBoards, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
-  loadSettings, loadCollapsed, loadSort, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
-  updateBoards, updateCollapsed, updateLists, updateSettings, updateSort, viewKey,
+  loadSettings, loadCollapsed, loadLook, loadSort, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
+  updateBoards, updateCollapsed, updateLists, updateLook, updateSettings, updateSort, viewKey,
 } from './utils/storage'
 import {
   addCard, addList, addSite, colorList, editCard, insertList, moveCard, moveCards, moveCardsBack, moveList, moveListToEdge, nameCard, orderCards, orderLists, placesOf,
   removeCard, removeCards, removeList, renameList, restoreCard, restoreCards, restoreList, starCard,
 } from './utils/boardEdits'
 import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
+import { chooseOwnLook, NO_LOOK, withLook } from './utils/look'
 import { chooseOwnSort, chooseSort, MANUAL, SORTS, sortBoard, sortOf, withSort } from './utils/sort'
 import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
@@ -82,6 +83,7 @@ export default function App() {
   const [lists, setLists] = useState(null) // null while a board is loading
   const [collapsed, setCollapsed] = useState([]) // ids of collections, kept on this computer only
   const [sort, setSort] = useState(MANUAL) // how it is shown on this computer; `lists` is always in the manual order
+  const [look, setLook] = useState(NO_LOOK) // the collections with a layout or size of their own, also on this computer only
   const [preview, setPreview] = useState(null) // the board as it looks during a card drag; not saved
   const [asked, setAsked] = useState(null) // an order made by hand in something sorted, while its question is open; see changeOrder
   const [activeTabs, setActiveTabs] = useState([])
@@ -155,12 +157,13 @@ export default function App() {
     setPicked([])
     setNewListId(null) // coming back to a board does not ask for the name again
     saveActiveBoard(id)
-    const [savedLists, savedCollapsed, savedSort, savedConnection, savedStatus] =
-      await Promise.all([loadLists(id), loadCollapsed(id), loadSort(id), loadConnection(id), loadStatus(id)])
+    const [savedLists, savedCollapsed, savedSort, savedLook, savedConnection, savedStatus] =
+      await Promise.all([loadLists(id), loadCollapsed(id), loadSort(id), loadLook(id), loadConnection(id), loadStatus(id)])
     if (boardRef.current !== id) return
     setLists(savedLists ?? [])
     setCollapsed(savedCollapsed)
     setSort(savedSort)
+    setLook(savedLook)
     setConnection(savedConnection)
     setSyncStatus(savedStatus)
   }
@@ -179,6 +182,7 @@ export default function App() {
     if (changes[viewKey(id)]) {
       setCollapsed(changes[viewKey(id)].newValue?.collapsed ?? [])
       setSort(withSort(changes[viewKey(id)].newValue?.sort))
+      setLook(withLook(changes[viewKey(id)].newValue?.look))
     }
     if (changes[connectionKey(id)]) setConnection(changes[connectionKey(id)].newValue ?? null)
     if (changes[statusKey(id)]) setSyncStatus(changes[statusKey(id)].newValue ?? {})
@@ -498,6 +502,13 @@ export default function App() {
   /** part: 'lists' or 'cards' */
   const handleSort = (part, how) => changeSort((old) => chooseSort(old, part, how))
   const handleListSort = (listId, how) => changeSort((old) => chooseOwnSort(old, listId, how))
+
+  /** part: 'layout' or 'size'. value: null to follow the board. */
+  function handleListLook(listId, part, value) {
+    const change = (old) => chooseOwnLook(old, listId, part, value)
+    setLook(change)
+    updateLook(boardId, change).catch(() => {}) // it is only the look
+  }
 
   /**
    * Something sorted was moved by hand: the order on screen, `ids`, becomes the manual one, and it is not sorted any more.
@@ -952,11 +963,13 @@ export default function App() {
             sort={sort}
             collapsed={collapsed}
             settings={preferences}
+            look={look}
             sorting={activeItem?.type === 'list' ? activeItem : null}
             newListId={newListId}
             onNewList={handleNewList}
             onListMove={handleListMove}
             onListSort={handleListSort}
+            onListLook={handleListLook}
             onListToggle={handleListToggle}
             onListExpand={handleListExpand}
             onListOpen={handleOpenAll}
