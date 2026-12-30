@@ -15,7 +15,7 @@ export async function showTab({ id, windowId }) {
 export const searchWeb = (text, { openIn }) =>
   chrome.search.query({ text, disposition: openIn === 'same' ? 'CURRENT_TAB' : 'NEW_TAB' })
 
-/** settings: { openIn, switchToOpenTab } */
+/** settings: { openIn, switchToOpenTab }. Gives the tab, unless it is the one of this page. */
 export async function openLink(url, { openIn, switchToOpenTab }) {
   if (typeof chrome === 'undefined' || !chrome.tabs) {
     window.open(url, openIn === 'same' ? '_self' : '_blank')
@@ -27,12 +27,12 @@ export async function openLink(url, { openIn, switchToOpenTab }) {
     if (open) {
       try {
         await showTab(open)
-        return
+        return open
       } catch { /* it was closed just now: open the link after all */ }
     }
   }
-  if (openIn === 'same') await chrome.tabs.update({ url })
-  else await chrome.tabs.create({ url })
+  if (openIn !== 'same') return chrome.tabs.create({ url })
+  await chrome.tabs.update({ url })
 }
 
 /** Pages of Chrome itself and of extensions, which nobody wants to save. */

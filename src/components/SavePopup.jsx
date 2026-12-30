@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { addCard, addList, addSite, moveCard, removeCard, removeList, renameList } from '../utils/boardEdits'
 import { generateId, isSamePage, keepAdded, listOfTabs, makeCard, usesHttp } from '../utils/helpers'
 import { withoutCount } from '../utils/page'
-import { pageOfTab } from '../utils/site'
+import { saveText } from '../utils/pageText'
+import { canReadSites, pageOfTab, READ_BEFORE_CLOSE_MS } from '../utils/site'
 import { loadActiveBoard, loadBoards, loadConnection, loadLists, loadSettings, loadTheme, updateLists, updateSettings } from '../utils/storage'
 import { tabsOfWindow, toClose } from '../utils/tabs'
 import { findPlace } from './SaveToControl'
@@ -51,6 +52,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
   const [saved, setSaved] = useState(null) // the collection, when the whole window was saved
   const [error, setError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const textRef = useRef(undefined) // the text of the page; it is only kept when the link is saved
   const savedAt = useRef(null) // { boardId, cardId }: details that come later still go there
 
   const board = boards.find((b) => b.id === place.boardId)
@@ -61,7 +63,9 @@ function Save({ tab, tabs, boards, settings, place: first }) {
   // Chrome does not let us read its own pages, its store and PDFs. Those are saved with title and link only.
   useEffect(() => {
     if (!usesHttp(tab.url)) return
-    pageOfTab(tab, { mayDownload: settings.siteDetails }).then(({ site: found, title: better }) => {
+    canReadSites().then((may) => pageOfTab(tab, { mayDownload: settings.siteDetails || settings.pageText, wantsText: may && settings.pageText === true })).then(({ site: found, title: better, text }) => {
+      textRef.current = text
+      if (savedAt.current) saveText(tab.url, text).catch(() => {})
       setSite(found)
       setTitle((now) => (now === withoutCount(tab.title, tab.url) ? better : now)) // not when it was typed meanwhile
       const at = savedAt.current
@@ -97,6 +101,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
       }
       await updateLists(place.boardId, addTo(place, item, settings.newLinksAt))
       savedAt.current = { boardId: place.boardId, cardId: item.id }
+      saveText(tab.url, textRef.current).catch(() => {})
       setCard(item)
       updateSettings({ lastTarget: place }).catch(() => {})
     })
@@ -124,11 +129,22 @@ function Save({ tab, tabs, boards, settings, place: first }) {
     setCard(null)
   })
 
+  /** What the tabs of a saved window say, for those that Chrome lets us read. */
+  async function readTabs({ cards }) {
+    const wantsText = settings.pageText === true
+    if ((!wantsText && !settings.siteDetails) || !(await canReadSites())) return
+    const pages = await Promise.all(cards.map((_, i) => pageOfTab(tabs[i], { wantsText }).catch(() => undefined)))
+    await Promise.all(cards.map((c, i) => saveText(c.url, pages[i]?.text)))
+    if (settings.siteDetails) await updateLists(place.boardId, (stored) => cards.reduce((lists, c, i) => (pages[i]?.site ? addSite(c.id, c.url, pages[i].site)(lists) : lists), stored ?? []))
+  }
+
   const closes = settings.closeSavedTabs && toClose(tabs).length > 0
   const saveWindow = () => act(async () => {
     const item = listOfTabs(tabs)
     await updateLists(place.boardId, (stored) => addList(item, 0)(stored ?? []))
+    const reading = readTabs(item).catch(() => {})
     if (closes) {
+      await Promise.race([reading, new Promise((resolve) => { setTimeout(resolve, READ_BEFORE_CLOSE_MS) })])
       // The board takes over: it asks for the name and has the Undo. This window goes away with its tab, so both are sent at once.
       const { id } = await chrome.tabs.create({ url: `index.html#${new URLSearchParams({ board: place.boardId, list: item.id, closed: 1 })}`, active: false })
       await Promise.all([chrome.tabs.update(id, { active: true }), chrome.tabs.remove(toClose(tabs))])

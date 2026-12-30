@@ -17,7 +17,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 1. Layout and size for each collection
 - [x] 2. Better details from Facebook and similar websites
 - [x] 3. Read and store page text
-- [ ] 4. Get the text: new links, old links, links you open
+- [x] 4. Get the text: new links, old links, links you open
 - [ ] 5. Search in page text
 - [ ] 6. Offer it on the welcome page
 - [ ] 7. Code check
