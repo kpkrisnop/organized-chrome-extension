@@ -1,5 +1,6 @@
 /* The name, description, picture, author and date of a website, from its meta tags. All of it is text from strangers. */
 import { cleanSite, usesHttp } from './helpers'
+import { authorOf, isSignIn, titleOf, withoutCount } from './page'
 import { findOpenTab } from './tabs'
 
 export const ALL_SITES = { origins: ['https://*/*', 'http://*/*'] }
@@ -52,11 +53,21 @@ export function readMeta(page = document) {
   }
 }
 
-/** Reads the page that is open in a tab. Returns the details or undefined. */
-export async function siteOfTab(tab) {
+const detailsOf = (meta, url) => cleanSite({ ...meta, author: authorOf(meta, url) }, url)
+
+/**
+ * { site, title } of the page that is open in a tab, or undefined. Where you are signed in, a page can say less about itself
+ * than to a stranger. mayDownload: then ask as a stranger too.
+ */
+export async function pageOfTab(tab, mayDownload) {
   if (tab.discarded) return undefined // Chrome put it to sleep, and the script would wait until someone opens it
   const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readMeta })
-  return cleanSite(result, tab.url)
+  let site = detailsOf(result, tab.url)
+  if (mayDownload && usesHttp(tab.url) && !site?.description && !site?.image && (await canReadSites())) {
+    const page = await pageOfLink(tab.url).catch(() => undefined)
+    if (page?.site) site = { ...page.site, ...site }
+  }
+  return { site, title: titleOf(tab.title, site, tab.url) }
 }
 
 /** The first part of a response as text, in the encoding the page says it has. Many Thai pages are not UTF-8. */
@@ -80,23 +91,23 @@ async function readText(response) {
   return decoder.decode(bytes)
 }
 
-const tidy = (title) => (title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
 const hostOf = (url) => new URL(url).hostname.replace(/^www\./, '')
 
 /** The title of the tab that shows this page. It needs no permission for the website. */
 export async function titleOfOpenTab(url) {
   if (typeof chrome === 'undefined' || !chrome.tabs) return ''
   const tab = findOpenTab(await chrome.tabs.query({}), url)
-  return tab?.status === 'complete' ? tidy(tab.title) : ''
+  return tab?.status === 'complete' ? withoutCount(tab.title, url) : ''
 }
 
 async function pageOfLink(url) {
   const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(MAX_MS) })
-  if (!response.ok || !/html/i.test(response.headers.get('content-type') ?? '')) return undefined
+  if (!response.ok || !/html/i.test(response.headers.get('content-type') ?? '') || isSignIn(url, response.url)) return undefined
   const page = new DOMParser().parseFromString(await readText(response), 'text/html') // runs no scripts and loads nothing
   const meta = readMeta(page)
+  const site = detailsOf(meta, response.url)
   // Sent on to another website, it is often a page to sign in.
-  return { site: cleanSite(meta, response.url), title: hostOf(response.url) === hostOf(url) ? tidy(meta.title) : '' }
+  return { site, title: hostOf(response.url) === hostOf(url) ? titleOf(meta.title, site, response.url) : '' }
 }
 
 const known = new Map() // address: promise, so the dialog and the save after it read a page once
@@ -111,8 +122,8 @@ export function loadPage(url) {
     known.set(url, (async () => {
       if (!(await canReadSites())) return undefined
       const tab = findOpenTab(await chrome.tabs.query({}), url)
-      const open = tab && (await siteOfTab(tab).catch(() => undefined))
-      return open ? { site: open, title: tidy(tab.title) } : await pageOfLink(url)
+      const open = tab && (await pageOfTab(tab, true).catch(() => undefined))
+      return open?.site ? open : await pageOfLink(url)
     })().catch(() => undefined).then((page) => {
       if (!page?.site) known.delete(url) // the next time it may work
       return page

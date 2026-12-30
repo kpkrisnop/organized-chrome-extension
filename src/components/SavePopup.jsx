@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { addCard, addList, addSite, moveCard, removeCard, removeList, renameList } from '../utils/boardEdits'
 import { generateId, isSamePage, keepAdded, listOfTabs, makeCard, usesHttp } from '../utils/helpers'
-import { siteOfTab } from '../utils/site'
+import { withoutCount } from '../utils/page'
+import { pageOfTab } from '../utils/site'
 import { loadActiveBoard, loadBoards, loadConnection, loadLists, loadSettings, loadTheme, updateLists, updateSettings } from '../utils/storage'
 import { tabsOfWindow, toClose } from '../utils/tabs'
 import { findPlace } from './SaveToControl'
@@ -43,7 +44,7 @@ const count = (tabs) => `${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`
 
 function Save({ tab, tabs, boards, settings, place: first }) {
   const [site, setSite] = useState(undefined)
-  const [title, setTitle] = useState(tab.title ?? '')
+  const [title, setTitle] = useState(() => withoutCount(tab.title, tab.url))
   const [note, setNote] = useState('')
   const [place, setPlace] = useState(first)
   const [card, setCard] = useState(null) // the link, once it is saved
@@ -60,8 +61,9 @@ function Save({ tab, tabs, boards, settings, place: first }) {
   // Chrome does not let us read its own pages, its store and PDFs. Those are saved with title and link only.
   useEffect(() => {
     if (!usesHttp(tab.url)) return
-    siteOfTab(tab).then((found) => {
+    pageOfTab(tab, settings.siteDetails).then(({ site: found, title: better }) => {
       setSite(found)
+      setTitle((now) => (now === withoutCount(tab.title, tab.url) ? better : now)) // not when it was typed meanwhile
       const at = savedAt.current
       if (found && at) updateLists(at.boardId, (stored) => addSite(at.cardId, tab.url, found)(stored ?? []))
     }).catch(() => {})
@@ -89,7 +91,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
     act(async () => {
       const item = {
         ...makeCard(tab.url, { title, note }),
-        title: tab.title || tab.url,
+        title: withoutCount(tab.title, tab.url) || tab.url,
         ...(tab.favIconUrl && { favIconUrl: tab.favIconUrl }),
         ...(site && { site }),
       }
