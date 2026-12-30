@@ -61,6 +61,16 @@ The name, description, picture, author and date that a website gives about
 itself, kept with a Card. **Not a Note**: the user did not write it. In Notion
 it has columns of its own. In code: `site`.
 
+## Page text
+
+What the page behind a Card says, without its menus, kept on this computer for
+the search. It belongs to an **address**, not to a Card: two Cards with the same
+address share it. It is never on a Board, so it is in no Export and not in
+Notion. In code: `pageText.js`, keys `organized_page:…`.
+
+A Card is **searched in full** when its whole Page text is there. Otherwise the
+search says so and gives the reason.
+
 ## Tab
 
 A live browser tab, shown in the right sidebar. **A Tab is not a Card.** It has

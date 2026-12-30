@@ -104,9 +104,15 @@ The star on a link makes it a favourite. The sort button can put favourites firs
 
 ### Find them again
 
-Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes and website details, your open tabs and your collections. It copes with typing mistakes, and it can also run commands or search the web.
+Press ⌘K, or Ctrl+K on Windows and Linux. The search covers the links on all your boards, their notes and website details, your open tabs and your collections. It copes with typing mistakes in titles, and it can also run commands or search the web.
 
-The filter button in the search narrows the links down by collection, website, favourites and the day they were added, with or without words. With **Regex** on, what you type is a regular expression: `^[a-c]` finds every title from A to C.
+Turn on **Settings > Links and tabs > Search in page text** to find a link by anything its page says. Tabonize then saves the text of your pages on this computer. Links it finds that way are listed under **Only in the page**, with the passage around your words.
+
+The last line of the search says how many of your links it searched in full. Click it to see the others and the reason, such as a page that needs a sign-in. Open a link from that list or from your board, and Tabonize reads the page in the new tab.
+
+**Fill in saved links**, in the same place in the settings, reads the pages of links you already have. **Read page again** and **Remove page text** are in the menu you get with a right-click on a link.
+
+The filter button in the search narrows the links down by collection, website, favourites and the day they were added, with or without words. With **Regex** on, what you type is a regular expression: `^[a-c]` finds every title from A to C. A regular expression does not search the text of pages.
 
 In a fresh tab, click the page once before you press the keys. Until then, Chrome sends them to its address bar.
 
@@ -123,12 +129,13 @@ In a fresh tab, click the page once before you press the keys. Until then, Chrom
 - **Sort links** in the ⋯ menu of a collection gives that collection a sort of its own. It then no longer follows the sort button.
 - When you drag a link inside a sorted collection, or move a sorted collection, Tabonize asks first. When you break the sort, the order you see becomes the manual order. **Settings > Appearance** turns the question off.
 - Click a collection's title to collapse it. The button next to the sort button collapses or expands all of them, and so does Option-click or Alt-click on a title.
+- **Layout** and **Size** in the ⋯ menu of a collection give that collection a look of its own. The others keep following the board.
 - The ⋯ menu of a collection gives it a colour, or opens all its links as a tab group.
 - Drop an open tab on a link to save it in front of that link. **Settings > Links and tabs** says whether other new links go to the bottom or the top, and where the toolbar button saves.
 - **Save window as collection** keeps the tabs open. **Close tabs after saving a window** in Settings closes them, except pinned ones. Text you typed in those pages can be lost.
 - You can have several boards, and switch between them in the top bar.
 - **Settings > Appearance** has five card layouts, three sizes, and a light, a dark and a system theme. The appearance button in the top bar changes the layout and the size too.
-- **Website details** show the description, picture, author and date of a website. Turn them on in **Settings > Links and tabs**. **Fill in details of saved links** adds them to links you already have.
+- **Website details** show the description, picture, author and date of a website. Turn them on in **Settings > Links and tabs**. **Fill in saved links** adds them to links you already have.
 
 ## Notion sync
 
@@ -143,7 +150,8 @@ Deleting a link here moves its row to the Notion trash, and trashing the row del
 Your boards stay in this browser, and in your own Notion database if you connect one. Some requests do go to other companies and websites:
 
 - **Icons.** A link or open tab without an icon of its own gets one from Google's icon service, which then sees the name of that website. **Settings > Appearance > Get missing icons from Google** turns this off. Names from a home or office network are never sent. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
-- **Website details.** The toolbar button reads the name, description, picture address, author and date from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it. **Fill in details of saved links** does the same for older links, when you start it.
+- **Website details.** The toolbar button reads the name, description, picture address, author and date from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it. **Fill in saved links** does the same for older links, when you start it.
+- **Page text.** This is off until you turn on **Search in page text**. Tabonize then saves the text of the pages you save, on this computer. That includes pages you are signed in to, such as mail, and the text is not encrypted. It is never sent to Notion or anywhere else, and it is not in an exported file. It reads a page in its open tab, or downloads it without your cookies. It does not download addresses that look like they sign you out, end a subscription or hold a one-time key. The text of a deleted link is removed when you open Tabonize a day or more later. **Delete all page text** in the settings removes all of it at once.
 - **Pictures.** They load from the websites themselves, in the Cards and Gallery layouts and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
 - **Notion.** Your Notion key is stored unencrypted in this browser profile, and is sent only to `api.notion.com`.
 
@@ -157,7 +165,7 @@ If you search the web from ⌘K, your words go to the search engine you chose in
 | `storage` | To keep your boards and settings in this browser |
 | `unlimitedStorage` | To store more than Chrome's usual 10 MB |
 | `activeTab` | To read the page you are on when you press the toolbar button |
-| `scripting` | To read a page's name, description, picture address, author and date, from the toolbar button or from an open tab if you turned on Website details |
+| `scripting` | To read a page's name, description, picture address, author and date, from the toolbar button or from an open tab if you turned on Website details. Also its text, if you turned on Search in page text |
 | `search` | To search the web from ⌘K with the search engine you chose in Chrome |
 | `https://api.notion.com/*` | To sync the boards you connect to Notion |
 
@@ -165,7 +173,7 @@ Chrome asks you about these two only when you use the feature. You can say no, a
 
 | Optional permission | Why Tabonize asks |
 |---|---|
-| `https://*/*` and `http://*/*` (all websites) | To read website details for links you save without the toolbar button |
+| `https://*/*` and `http://*/*` (all websites) | To read website details for links you save without the toolbar button, and the text of pages. Website details and Search in page text share this permission |
 | `tabGroups` | To give a tab group the name and colour of its collection. Without it, the group opens without a name |
 
 ## For developers
