@@ -1,11 +1,13 @@
-/* Reads the website details and the page text of links that were saved without them, on all boards. */
+/* Reads the website details and the page text of links that were saved without them, on all boards. By download, or in tabs that it opens and closes. */
 import { addSite } from './boardEdits'
 import { usesHttp } from './helpers'
-import { saveText, withoutText } from './pageText'
-import { loadPage } from './site'
+import { loadTexts, mayReadInTab, saveText, textKey, withoutText } from './pageText'
+import { isRisky } from './page'
+import { loadPage, textOfOpened } from './site'
 import { loadBoards, loadLists, loadSettings, updateLists } from './storage'
 
 const AT_ONCE = 3
+const TAB_WITHIN_MS = 20_000
 const SAVE_EVERY = 8 // each save writes the whole board
 
 /** wants: { details, text }. Gives [{ boardId, id, url, needsSite, needsText }] */
@@ -53,4 +55,53 @@ export async function fillIn({ wants, signal, onProgress }) {
   }))
   await save()
   return changed
+}
+
+/** The addresses that a download could not read and a tab may, each once. */
+export async function linksForTabs() {
+  const boards = await Promise.all((await loadBoards()).map(({ id }) => loadLists(id)))
+  const urls = boards.flatMap((lists) => lists ?? []).flatMap((l) => l.cards).map((c) => c.url).filter((url) => usesHttp(url) && !isRisky(url))
+  const texts = await loadTexts(urls)
+  return [...new Map(urls.filter((url) => mayReadInTab(texts.get(textKey(url)))).map((url) => [textKey(url), url])).values()]
+}
+
+/**
+ * Opens those links in tabs behind this one, reads them as the user sees them, and closes them. Only when the user asks: a
+ * website sees a visit. onProgress({ done, total, texts }). A tab that the user went to stays open.
+ */
+export async function readInTabs({ signal, onProgress }) {
+  const queue = await linksForTabs()
+  const total = queue.length
+  const count = { done: 0, texts: 0 }
+  const { id: windowId } = await chrome.windows.getCurrent()
+  onProgress({ ...count, total })
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (!signal.aborted && (await loadSettings()).pageText === true && queue.length) {
+      const url = queue.shift()
+      let tab
+      const close = async () => {
+        const id = tab?.id
+        tab = undefined
+        if (id !== undefined && !(await chrome.tabs.get(id)).active) await chrome.tabs.remove(id)
+      }
+      const stop = () => { close().catch(() => {}) } // so Stop does not wait for a slow page
+      signal.addEventListener('abort', stop)
+      try {
+        tab = await chrome.tabs.create({ url, windowId, active: false })
+        await chrome.tabs.update(tab.id, { muted: true })
+        const found = await textOfOpened(tab, url, TAB_WITHIN_MS).catch(() => undefined) // Chrome shows an error page
+        await chrome.tabs.get(tab.id)
+        if (!signal.aborted && (found || navigator.onLine)) {
+          const old = (await loadTexts([url])).get(textKey(url))
+          const kept = await saveText(url, found?.text ? found : { text: old?.text, why: found?.why ?? old?.why ?? 'failed', from: 'tab' })
+          if (kept?.text && !kept.why) count.texts++
+        }
+      } catch { /* the tab was closed: the link can be tried again */ }
+      signal.removeEventListener('abort', stop)
+      await close().catch(() => {})
+      if (signal.aborted) return
+      count.done++
+      onProgress({ ...count, total })
+    }
+  }))
 }

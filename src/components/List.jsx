@@ -167,7 +167,7 @@ export default function List({
             {list.title}
             <span className="list-count">{list.cards.length}</span>
             {showsDate.list && addedAt(list) > 0 && <span className="list-date">added {showDay(addedAt(list))}</span>}
-            {sortOf(sort, list.id) !== sort.cards && <span className="list-date">{SORTS.cards[ownSort]}</span>}
+            <span className="list-date">{SORTS.cards[sortOf(sort, list.id)]}</span>
             {lookNames.length > 0 && <span className="list-date">{lookNames.join(', ')}</span>}
             {isShort && (
               <span className="list-peek">

@@ -22,6 +22,8 @@ export async function loadTexts(urls) {
 
 /** A page can be read when there is nothing yet, or when it did not work before. Not when the user removed its text. */
 export const lacksText = (record) => !record || Boolean(record.why && !['removed', 'long'].includes(record.why))
+/** What a download could not read, a tab may. Not when a tab was tried already, nor for a page that is gone, is no page, or may do something when it is opened. */
+export const mayReadInTab = (record) => Boolean(record && record.from !== 'tab' && ['little', 'signIn', 'refused', 'failed', 'private'].includes(record.why))
 /** Those of these links that lack a text. */
 export async function withoutText(links) {
   const texts = await loadTexts(links.map((link) => link.url))
@@ -40,6 +42,7 @@ export async function saveText(url, record, { isAsked = false } = {}) {
     const old = (await area().get([key]))[key]
     if (old?.why === 'removed' && !isAsked) return old
     if (old?.text && (!record.text || (record.why && !old.why) || (old.from === 'tab' && !old.why && record.from !== 'tab'))) return old
+    if (old?.from === 'tab' && !record.text && record.from !== 'tab') return old // what a tab could not read, a download cannot either
     const next = { ...record, at: Date.now() }
     await area().set({ [key]: next })
     return next

@@ -169,7 +169,7 @@ export function loadPage(url, { wantsText = false, isFresh = false } = {}) {
 }
 
 /** Waits until a tab has loaded. Gives the tab, or undefined when it was closed or took too long. */
-function loaded(tabId) {
+function loaded(tabId, within) {
   return new Promise((resolve) => {
     const done = (tab) => {
       clearTimeout(timer)
@@ -179,7 +179,7 @@ function loaded(tabId) {
     }
     const onUpdated = (id, { status }, tab) => { if (id === tabId && status === 'complete') done(tab) }
     const onRemoved = (id) => { if (id === tabId) done(undefined) }
-    const timer = setTimeout(done, OPENS_WITHIN_MS)
+    const timer = setTimeout(done, within)
     chrome.tabs.onUpdated.addListener(onUpdated)
     chrome.tabs.onRemoved.addListener(onRemoved)
     chrome.tabs.get(tabId).then((tab) => { if (tab.status === 'complete' && usesHttp(tab.url)) done(tab) }, () => done(undefined))
@@ -187,9 +187,9 @@ function loaded(tabId) {
 }
 
 /** The text of a link from the tab it was just opened in, or undefined when that tab went on to something else. */
-export async function textOfOpened({ id }, url) {
+export async function textOfOpened({ id }, url, within = OPENS_WITHIN_MS) {
   if (!(await canReadSites())) return undefined
-  const before = await loaded(id)
+  const before = await loaded(id, within)
   if (!before || !usesHttp(before.url)) return undefined
   await wait(DRAWN_AFTER_MS)
   const now = await chrome.tabs.get(id)

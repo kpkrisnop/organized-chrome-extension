@@ -38,7 +38,7 @@ import { DEFAULTS, LAYOUTS, SIZES, withDefaults } from './utils/settings'
 import { chooseOwnLook, NO_LOOK, withLook } from './utils/look'
 import { chooseOwnSort, chooseSort, MANUAL, SORTS, sortBoard, sortOf, withSort } from './utils/sort'
 import { syncBoard } from './utils/sync'
-import { fillIn } from './utils/fillIn'
+import { fillIn, readInTabs } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
 import { titleOf, WHY } from './utils/page'
 import { lacksText, loadTexts, removeText, saveText, textKey, sweepTexts } from './utils/pageText'
@@ -423,7 +423,7 @@ export default function App() {
   }
 
   /* Details for links that were saved without them. It goes on when Settings is closed. */
-  const [fill, setFill] = useState(null) // { done, total, pictures, texts, isRunning, error }
+  const [fill, setFill] = useState(null) // { done, total, pictures, texts, inTabs, isRunning, error }
   const [offer, setOffer] = useState(null) // { count, isReading }: the page after the welcome page
   const stopFill = useRef(null)
   async function handleFillIn() {
@@ -462,6 +462,20 @@ export default function App() {
     } catch (e) {
       stop.abort()
       setFill((last) => ({ ...last, isRunning: false, error: e.message }))
+    }
+  }
+
+  /** The links that a download could not read, in tabs behind this one. */
+  async function handleReadInTabs() {
+    if (fill?.isRunning || !(await canReadSites())) return
+    const stop = new AbortController()
+    stopFill.current = stop
+    try {
+      await readInTabs({ signal: stop.signal, onProgress: (now) => setFill({ ...now, inTabs: true, isRunning: true }) })
+      setFill((last) => ({ ...last, isRunning: false }))
+    } catch (e) {
+      stop.abort()
+      setFill((last) => ({ ...last, inTabs: true, isRunning: false, error: e.message }))
     }
   }
 
@@ -511,6 +525,7 @@ export default function App() {
     { title: 'Collapse all collections', icon: 'collapse', run: collapseAll },
     { title: 'Expand all collections', icon: 'expand', run: expandAll },
     { title: 'Open settings', icon: 'settings', run: () => setSettings({ topic: 'boards' }) },
+    { title: 'Check for updates', icon: 'sync', run: () => setSettings({ topic: 'updates' }) },
     connection
       ? { title: 'Sync now', icon: 'sync', run: () => sync(boardId, { force: true }) }
       : { title: 'Connect this board to Notion', icon: 'sync', run: () => showSettingsOf(boardId) },
@@ -1144,6 +1159,8 @@ export default function App() {
         asksForText={preferences.pageText === null}
         isReading={Boolean(fill?.isRunning)}
         onOfferText={handleOfferText}
+        onReadInTabs={handleReadInTabs}
+        onStopReading={() => stopFill.current?.abort()}
         onOpenLink={handleOpenLink}
         onShowTab={(tab) => showTab(tab).catch((e) => alert(`The tab was not opened. Chrome says: ${e.message}`))}
         onShowList={handleShowList}
@@ -1174,7 +1191,7 @@ export default function App() {
         onClose={closeSettings}
         boards={boards}
         progress={progress}
-        fillIn={{ fill, onStart: handleFillIn, onStop: () => stopFill.current?.abort() }}
+        fillIn={{ fill, onStart: handleFillIn, onReadInTabs: handleReadInTabs, onStop: () => stopFill.current?.abort() }}
         onAddBoard={handleAddBoard}
         onRenameBoard={handleRenameBoard}
         onDeleteBoard={handleDeleteBoard}
