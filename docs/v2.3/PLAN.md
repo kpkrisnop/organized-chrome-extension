@@ -16,7 +16,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 0. Mock: search, welcome page, collection menu
 - [x] 1. Layout and size for each collection
 - [x] 2. Better details from Facebook and similar websites
-- [ ] 3. Read and store page text
+- [x] 3. Read and store page text
 - [ ] 4. Get the text: new links, old links, links you open
 - [ ] 5. Search in page text
 - [ ] 6. Offer it on the welcome page
@@ -70,6 +70,7 @@ KP's Claude does all steps (KP, 2026-12-30), and KP publishes the release.
 **What is kept**
 - The whole text of the page, up to 200,000 characters. A shorter limit would break the promise of the search.
 - Without scripts, styles, menus, headers, footers, sidebars, buttons and lists of choices.
+- A page on a private network is tried like any other. Only when that fails is this the reason.
 - Without lines that three or more pages of the same website share. That needs several pages, so do it when searching or in a pass afterwards, never by throwing the only copy away.
 - YouTube: only the title and description. Comments and recommended videos are noise.
 - It is text from strangers: show it as text, never as HTML.

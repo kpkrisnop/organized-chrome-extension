@@ -566,7 +566,7 @@ export default function App() {
   async function fillSite(id, { id: cardId, url, title: host, customTitle }, tab) {
     const needsTitle = !tab && host && customTitle === host
     const openTitle = needsTitle && (await titleOfOpenTab(url).catch(() => ''))
-    const open = shownSettings.siteDetails && tab && (await pageOfTab(tab, true).catch(() => undefined))
+    const open = shownSettings.siteDetails && tab && (await pageOfTab(tab, { mayDownload: true }).catch(() => undefined))
     const page = open?.site ? open : shownSettings.siteDetails ? await loadPage(url) : undefined
     const better = titleOf(needsTitle ? openTitle || page?.title : customTitle, page?.site, url)
     const title = (needsTitle || tab) && better !== customTitle && better

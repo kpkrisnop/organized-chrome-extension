@@ -1,10 +1,11 @@
 /* The name, description, picture, author and date of a website, from its meta tags. All of it is text from strangers. */
-import { cleanSite, usesHttp } from './helpers'
-import { authorOf, isSignIn, titleOf, withoutCount } from './page'
+import { cleanSite, isInternal, usesHttp } from './helpers'
+import { authorOf, isRisky, isSignIn, textRecord, titleOf, whyOf, withoutCount } from './page'
+import { readText } from './readText'
 import { findOpenTab } from './tabs'
 
 export const ALL_SITES = { origins: ['https://*/*', 'http://*/*'] }
-const MAX_BYTES = 1024 * 1024
+const MAX_BYTES = 4 * 1024 * 1024
 const MAX_MS = 10_000
 
 const hasPermissions = () => typeof chrome !== 'undefined' && !!chrome.permissions
@@ -54,24 +55,27 @@ export function readMeta(page = document) {
 }
 
 const detailsOf = (meta, url) => cleanSite({ ...meta, author: authorOf(meta, url) }, url)
+const run = async (tab, func, args = []) => (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args }))[0].result
 
 /**
- * { site, title } of the page that is open in a tab, or undefined. Where you are signed in, a page can say less about itself
- * than to a stranger. mayDownload: then ask as a stranger too.
+ * { site, title, text } of the page that is open in a tab, or undefined. wantsText: also its text, as textRecord gives it.
+ * Where you are signed in, a page can say less about itself than to a stranger. mayDownload: then ask as a stranger too.
  */
-export async function pageOfTab(tab, mayDownload) {
+export async function pageOfTab(tab, { mayDownload = false, wantsText = false } = {}) {
   if (tab.discarded) return undefined // Chrome put it to sleep, and the script would wait until someone opens it
-  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readMeta })
-  let site = detailsOf(result, tab.url)
-  if (mayDownload && usesHttp(tab.url) && !site?.description && !site?.image && (await canReadSites())) {
-    const page = await pageOfLink(tab.url).catch(() => undefined)
-    if (page?.site) site = { ...page.site, ...site }
+  let site = detailsOf(await run(tab, readMeta), tab.url)
+  let text = wantsText ? textRecord(await run(tab, readText, [tab.url]), tab.title) : undefined
+  const isPoor = (!site?.description && !site?.image) || (text && (!text.text || text.why))
+  if (mayDownload && usesHttp(tab.url) && isPoor && (await canReadSites())) {
+    const page = await pageOfLink(tab.url, wantsText)
+    if (page.site) site = { ...page.site, ...site }
+    if (page.text?.text && (!text?.text || !page.text.why)) text = page.text
   }
-  return { site, title: titleOf(tab.title, site, tab.url) }
+  return { site, title: titleOf(tab.title, site, tab.url), text }
 }
 
 /** The first part of a response as text, in the encoding the page says it has. Many Thai pages are not UTF-8. */
-async function readText(response) {
+async function readBody(response) {
   const reader = response.body.getReader()
   const chunks = []
   let size = 0
@@ -100,14 +104,33 @@ export async function titleOfOpenTab(url) {
   return tab?.status === 'complete' ? withoutCount(tab.title, url) : ''
 }
 
-async function pageOfLink(url) {
-  const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(MAX_MS) })
-  if (!response.ok || !/html/i.test(response.headers.get('content-type') ?? '') || isSignIn(url, response.url)) return undefined
-  const page = new DOMParser().parseFromString(await readText(response), 'text/html') // runs no scripts and loads nothing
-  const meta = readMeta(page)
-  const site = detailsOf(meta, response.url)
-  // Sent on to another website, it is often a page to sign in.
-  return { site, title: hostOf(response.url) === hostOf(url) ? titleOf(meta.title, site, response.url) : '' }
+/** { site, title, text } by download, as someone who is not signed in. Never fails: what is missing has a reason in text.why. */
+async function pageOfLink(url, wantsText) {
+  const nothing = (why) => ({ title: '', text: wantsText ? { why } : undefined })
+  if (isRisky(url)) return nothing('skipped')
+  try {
+    const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(MAX_MS) })
+    const type = response.headers.get('content-type') ?? ''
+    const isHtml = /html/i.test(type)
+    const why = !response.ok ? whyOf(response.status) : isSignIn(url, response.url) ? 'signIn' : !isHtml && !/^text\/(plain|markdown)/i.test(type) ? 'notPage' : ''
+    if (why) {
+      response.body?.cancel().catch(() => {})
+      return nothing(why)
+    }
+    const source = await readBody(response)
+    if (!isHtml) return { title: '', text: wantsText ? textRecord({ text: source.trim().slice(0, 200_000) }, '') : undefined }
+    const page = new DOMParser().parseFromString(source, 'text/html') // runs no scripts and loads nothing
+    const meta = readMeta(page)
+    const site = detailsOf(meta, response.url)
+    return {
+      site,
+      // Sent on to another website, it is often a page to sign in.
+      title: hostOf(response.url) === hostOf(url) ? titleOf(meta.title, site, response.url) : '',
+      text: wantsText ? textRecord(readText(response.url, page), page.title) : undefined,
+    }
+  } catch {
+    return nothing(isInternal(hostOf(url)) ? 'private' : 'failed')
+  }
 }
 
 const known = new Map() // address: promise, so the dialog and the save after it read a page once
@@ -115,19 +138,20 @@ const known = new Map() // address: promise, so the dialog and the save after it
 /** The details of a link, or undefined. */
 export const loadSite = async (url) => (await loadPage(url))?.site
 
-/** { site, title } of a link, or undefined. Never fails: without them a link is just as good. */
-export function loadPage(url) {
+/** { site, title, text } of a link, or undefined. Never fails: without them a link is just as good. */
+export function loadPage(url, wantsText = false) {
   if (!usesHttp(url)) return Promise.resolve(undefined)
-  if (!known.has(url)) {
-    known.set(url, (async () => {
+  const key = `${wantsText} ${url}`
+  if (!known.has(key)) {
+    known.set(key, (async () => {
       if (!(await canReadSites())) return undefined
       const tab = findOpenTab(await chrome.tabs.query({}), url)
-      const open = tab && (await pageOfTab(tab, true).catch(() => undefined))
-      return open?.site ? open : await pageOfLink(url)
+      const open = tab && (await pageOfTab(tab, { mayDownload: true, wantsText }).catch(() => undefined))
+      return open?.site || open?.text?.text ? open : await pageOfLink(url, wantsText)
     })().catch(() => undefined).then((page) => {
-      if (!page?.site) known.delete(url) // the next time it may work
+      if (!page?.site || wantsText) known.delete(key) // the next time it may work, and a text is long
       return page
     }))
   }
-  return known.get(url)
+  return known.get(key)
 }

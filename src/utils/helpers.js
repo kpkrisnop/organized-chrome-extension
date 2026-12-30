@@ -19,7 +19,7 @@ export const showDay = (time, timeZone) => new Date(time).toLocaleDateString(und
 export const byline = (site) => [site?.author, site?.published && showDay(site.published, 'UTC')].filter(Boolean).join(' · ')
 
 /** Names that only mean something in a home or office network, and addresses in numbers. */
-const isInternal = (host) => !host.includes('.') || /^[\d.]+$|^\[|\.(local|localhost|internal|intranet|lan|home|corp|test|home\.arpa)$/i.test(host)
+export const isInternal = (host) => !host.includes('.') || /^[\d.]+$|^\[|\.(local|localhost|internal|intranet|lan|home|corp|test|home\.arpa)$/i.test(host)
 
 /** The icon of a website from Google, which then sees its name. '' for a page Google cannot know. */
 export function getFaviconUrl(url, size = 32) {

@@ -37,6 +37,39 @@ export function titleOf(title, site, url) {
   return saysNothing && site?.author && site.description ? `${site.author}: "${firstWords(site.description)}"` : plain
 }
 
+/* Why the text of a page is not there, or not all of it. */
+export const WHY = {
+  signIn: 'It needs a sign-in',
+  refused: 'The website refused it',
+  gone: 'The page is gone',
+  failed: 'It could not be reached',
+  private: 'It is on a private network',
+  notPage: 'It is not a web page',
+  skipped: 'Opening it can do something, so it was not read',
+  little: 'It has almost no text',
+  removed: 'You removed its text',
+}
+export const whyOf = (status) => ({ 401: 'signIn', 404: 'gone', 410: 'gone' }[status] ?? ([403, 429, 451, 503].includes(status) ? 'refused' : 'failed'))
+
+const LITTLE = 120
+/** What is stored of what readText found: { text }, { why }, or both for a page with almost no text. */
+export function textRecord({ text, hasPassword, isPart }, title) {
+  const isShort = text.length < 1500
+  if (isShort && /just a moment|attention required|access denied|are you a (robot|human)|captcha|security (check|verification)/i.test(title)) return { why: 'refused' }
+  if (isShort && (hasPassword || /^(log|sign) ?in\b/i.test(title?.trim()))) return { why: 'signIn' }
+  if (!text) return { why: 'little' }
+  return text.length < LITTLE || isPart ? { text, why: 'little' } : { text }
+}
+
+/** An address that can do something only by being opened, like ending a subscription, or that is a key itself. */
+export function isRisky(url) {
+  try {
+    const { pathname, search, hash } = new URL(url)
+    return /\/(log-?out|sign-?out|unsubscribe|confirm|verify|delete|invite)(\/|$)/i.test(pathname)
+      || /[?&#](token|auth|secret|sig|signature|session|password|pwd|otp|access_token|id_token)=/i.test(search + hash)
+  } catch { return true }
+}
+
 /** True when a page was asked for, and one to sign in came. */
 export function isSignIn(asked, came) {
   const gate = /(^|[/.])(log-?in|sign-?in|accounts?|auth|sso|oauth2?|checkpoint)([/.]|$)/i
