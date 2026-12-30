@@ -197,7 +197,7 @@ function Preview({ files, stored, target, isFirst, onAgain, onCancel, onImport }
             <>
               <span>Folders inside folders</span>
               <div className="choice" role="radiogroup" aria-label="Folders inside folders">
-                {[[false, 'Own collections'], [true, 'Join with the outer folder']].map(([value, label]) => (
+                {[[false, 'Separate collections'], [true, 'Join with the outer folder']].map(([value, label]) => (
                   <label key={label}>
                     <input type="radio" name="im-nested" checked={isJoined === value} onChange={() => setIsJoined(value)} />
                     <span>{label}</span>

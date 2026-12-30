@@ -130,10 +130,10 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
 
   /** What is true when no link has the words: { title, about } */
   function nothing() {
-    if (!searchesText) return { title: 'No link found', about: 'Only titles, notes, descriptions and addresses were searched, not the text of the pages.' }
+    if (!searchesText) return { title: 'No link found', about: 'Titles, notes, website details and addresses were searched, but not the text of the pages.' }
     if (!pages) return { title: 'No link found yet', about: 'The text of your pages is still loading.' }
     const read = links.length - unread.length
-    if (unread.length) return { title: 'No link found', about: `${read ? `${count(read)} ${read === 1 ? 'does' : 'do'} not have it anywhere. ` : ''}${read ? `${unread.length} ${unread.length === 1 ? 'other' : 'others'}` : count(unread.length)} could not be searched in full: see the list below.` }
+    if (unread.length) return { title: 'No link found', about: `${read ? `${count(read)} ${read === 1 ? 'does' : 'do'} not have it. ` : ''}${read ? `${unread.length} ${unread.length === 1 ? 'other' : 'others'}` : count(unread.length)} could not be searched in full. Click the line below the results to see ${unread.length === 1 ? 'it' : 'them'}.` }
     return { title: `${isFiltered ? 'No link with these filters has' : 'You have no link with'} ${/\s/.test(typed) ? 'these words' : 'this word'}`, about: `${links.length === 1 ? 'The only link was' : `All ${links.length} links were`} searched in full, without the menus of their pages.` }
   }
 

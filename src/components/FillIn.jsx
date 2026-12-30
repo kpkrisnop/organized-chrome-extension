@@ -20,7 +20,7 @@ export default function FillIn({ fill, details, text, onStart, onStop }) {
   const about = isRunning
     ? `Reading ${fill.done} of ${fill.total}. You can go on working, but keep this tab open.`
     : fill?.error ? `Stopped by an error. Chrome says: ${fill.error}`
-      : fill?.done ? `${links(fill.done)} read: ${got}.`
+      : fill?.done ? `${links(fill.done)} checked: ${got}.`
         : missing === 0 ? `No links are missing ${what}`
           : `${missing === null ? 'Links' : links(missing)} without ${what}, on all boards. Tabonize reads the page in its open tab, or downloads it without your cookies.`
 
@@ -35,7 +35,7 @@ export default function FillIn({ fill, details, text, onStart, onStop }) {
           ? <button className="btn" onClick={onStop}>Stop</button>
           : missing > 0 && <button className="btn" onClick={onStart}>{fill ? 'Try the rest again' : 'Fill in now'}</button>}
       </div>
-      {isRunning && <progress className="fill-in-bar" value={fill.done} max={fill.total || 1} aria-label="Links read" />}
+      {isRunning && <progress className="fill-in-bar" value={fill.done} max={fill.total || 1} aria-label="Links checked" />}
     </div>
   )
 }

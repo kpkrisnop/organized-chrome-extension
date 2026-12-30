@@ -17,14 +17,14 @@ export default function Offer({ count, fill, onStart, onStop, onClose }) {
     return (
       <div className="import-screen">
         <div className="offer">
-          <h2>{fill.isRunning ? 'Reading your pages' : fill.error ? 'Reading stopped' : 'Your pages are read'}</h2>
+          <h2>{fill.isRunning ? 'Reading your pages' : fill.error || fill.done < fill.total ? 'Reading stopped' : 'Done'}</h2>
           <p role="status">
             {fill.isRunning
               ? `${fill.done} of ${links(fill.total)}. You can use your board meanwhile, but keep this tab open.`
               : fill.error ? `Chrome says: ${fill.error}`
-                : `${links(fill.done)} read: ${got}. Some websites cannot be read, for example because they need a sign-in.${on.pageText ? ' Search lists those links.' : ''}`}
+                : `${links(fill.done)} checked: ${got}. Some websites cannot be read, for example because they need a sign-in.${on.pageText ? ' Search lists those links.' : ''}`}
           </p>
-          <progress className="fill-in-bar" value={fill.done} max={fill.total || 1} aria-label="Links read" />
+          <progress className="fill-in-bar" value={fill.done} max={fill.total || 1} aria-label="Links checked" />
           <div className="offer-actions">
             <button className="btn btn--main" onClick={onClose}>Go to my board</button>
             {fill.isRunning && <button className="btn" onClick={onStop}>Stop</button>}

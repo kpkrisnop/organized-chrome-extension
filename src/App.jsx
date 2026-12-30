@@ -736,8 +736,8 @@ export default function App() {
     const page = await loadPage(url, { wantsText: true, isFresh: true })
     const read = page?.text
     const kept = await saveText(url, read, { isAsked: Boolean(read?.text) })
-    if (read?.text && kept?.text !== read.text) return setUndoAction({ message: 'The saved text was kept. Open the page first, then read it again' })
-    setUndoAction({ message: read?.text ? 'The page was read again' : `The page was not read. ${WHY[read?.why] ?? WHY.failed}` })
+    if (read?.text && kept?.text !== read.text) return setUndoAction({ message: 'Saved text kept. Open the page and try again' })
+    setUndoAction({ message: read?.text ? 'The page was read again' : `Page not read. ${WHY[read?.why] ?? WHY.failed}` })
   }
 
   async function handleRemoveText(url) {

@@ -14,7 +14,7 @@ export default function SavedText({ isOn, isReading }) {
   }, [isOn, isReading])
 
   async function handleDelete() {
-    if (!confirm(`Delete the saved text of ${pages(size.pages)}? Search then finds these links only by title, note, description and address.`)) return
+    if (!confirm(`Delete the saved text of ${pages(size.pages)}? Search can then no longer find these links by what their pages say.`)) return
     try {
       await clearTexts()
     } catch (e) {

@@ -21,7 +21,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 5. Search in page text
 - [x] 6. Offer it on the welcome page
 - [x] 7. Code check
-- [ ] 8. Language check
+- [x] 8. Language check (done with humanizer; only KP can start unslop, so that part is open)
 - [ ] 9. Release 2.3.0
 
 ## Who does what

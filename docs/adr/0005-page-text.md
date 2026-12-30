@@ -14,8 +14,8 @@ and search in it.
   slow, and it would send private pages to another company. Not in an export, which
   is there to bring boards back.
 - **One text for each address, apart from the boards.** A sync, a move, an undo or an
-  import never touches it, and it can never damage a board. Texts without a link go
-  after a day.
+  import never touches it, and it can never damage a board. Texts without a link are
+  removed once they are a day old.
 - **`chrome.storage.local`, not IndexedDB.** 2,000 pages with 18 MB of text load in
   about 0.1 seconds.
 - **Exact search, and it says what it could not search.** No typing mistake is guessed
