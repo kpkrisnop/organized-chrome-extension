@@ -19,7 +19,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 3. Read and store page text
 - [x] 4. Get the text: new links, old links, links you open
 - [x] 5. Search in page text
-- [ ] 6. Offer it on the welcome page
+- [x] 6. Offer it on the welcome page
 - [ ] 7. Code check
 - [ ] 8. Language check
 - [ ] 9. Release 2.3.0
