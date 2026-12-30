@@ -20,7 +20,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 4. Get the text: new links, old links, links you open
 - [x] 5. Search in page text
 - [x] 6. Offer it on the welcome page
-- [ ] 7. Code check
+- [x] 7. Code check
 - [ ] 8. Language check
 - [ ] 9. Release 2.3.0
 
@@ -71,7 +71,7 @@ KP's Claude does all steps (KP, 2026-12-30), and KP publishes the release.
 - The whole text of the page, up to 200,000 characters. A shorter limit would break the promise of the search.
 - Without scripts, styles, menus, headers, footers, sidebars, buttons and lists of choices.
 - A page on a private network is tried like any other. Only when that fails is this the reason.
-- Without lines that three or more pages of the same website share. That needs several pages, so do it when searching or in a pass afterwards, never by throwing the only copy away.
+- Lines that three or more pages of the same website share come last in the search. They are not left out: a word that is only there would then be reported as missing.
 - YouTube: only the title and description. Comments and recommended videos are noise.
 - It is text from strangers: show it as text, never as HTML.
 

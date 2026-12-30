@@ -29,11 +29,14 @@ check('words can be divided over card and page, and all must be there', () => {
 })
 
 check('invisible spaces, accents and other ways to write a letter do not hide a word', () => {
-  const items = [link('a', '', 'สวน\u200bเฉลิม'), link('b', '', 'un cafe\u0301 noir'), link('c', '', 'น\u0e4d\u0e32')]
+  const items = [link('a', '', 'สวน\u200bเฉลิม'), link('b', '', 'un cafe\u0301 noir'), link('c', '', 'น\u0e4d\u0e32'), link('d', '', 'I don\u2019t use e\u2011mail for \ufb01les')]
   assert.deepEqual(find('สวนเฉลิม', items), ['a'])
   assert.deepEqual(find('café', items), ['b'])
   assert.deepEqual(find('cafe', items), ['b'])
   assert.deepEqual(find('นำ', items), ['c'])
+  assert.deepEqual(find("don't e-mail files", items), ['d'])
+  assert.deepEqual(find('ΟΔΟΣ', [link('e', '', 'η οδός μου'), link('f', '', 'η οδος μου')]), ['f'])
+  assert.deepEqual(find('οδος', [link('g', '', 'Η ΟΔΟΣ')]), ['g'])
 })
 
 check('best first: whole words, close together, several times', () => {
@@ -49,10 +52,11 @@ check('the passage shows the place, with the words marked', () => {
   assert.deepEqual(marked('roses', links[0]), ['How to grow Roses in a dry summer. Water them early.', 'Roses'])
 })
 
-check('a line that three pages of a website share is not searched, one that two share is', () => {
+check('a line that three pages of a website share comes last, but is found', () => {
   const of = (n) => prepareSite(Array.from({ length: n }, (_, i) => ({ text: `Accept cookies\npage ${i}` }))).map((page, i) => ({ name: i, card: '', page }))
-  assert.deepEqual(find('cookies', of(3)), [])
-  assert.deepEqual(find('cookies', of(2)), [0, 1])
+  assert.deepEqual(find('cookies', of(3)), [0, 1, 2])
+  assert.deepEqual(find('cookies', [...of(3), link('own', '', 'my cookies recipe')]), ['own', 0, 1, 2])
+  assert.deepEqual(find('page cookies', of(3)), [0, 1, 2])
   assert.equal(prepareSite([{ why: 'gone' }])[0].text, '')
 })
 

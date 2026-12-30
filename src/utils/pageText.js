@@ -1,9 +1,10 @@
 /*
  * The text of saved pages, for the search. It stays on this computer: not in Notion, not in an export, not on a card.
  * One key for each address, so a link on two boards has one text, and moving it, an undo or a sync changes nothing.
- * { text, at }, { why, at } when it could not be read (see WHY in page.js), or both for a page with almost no text.
+ * { text, from, at }, with from 'tab' for one read in an open tab, { why, at } when it could not be read (see WHY in page.js), or both for a page with almost no text.
  */
 import { pageKey } from './helpers'
+import { loadSettings } from './storage'
 
 const PREFIX = 'organized_page:'
 const DAY_MS = 86_400_000
@@ -20,22 +21,25 @@ export async function loadTexts(urls) {
 }
 
 /** A page can be read when there is nothing yet, or when it did not work before. Not when the user removed its text. */
-const isMissing = (record) => !record || Boolean(record.why && !['removed', 'long'].includes(record.why))
-export const lacksText = async (url) => isMissing((await loadTexts([url])).get(textKey(url)))
+export const lacksText = (record) => !record || Boolean(record.why && !['removed', 'long'].includes(record.why))
 /** Those of these links that lack a text. */
 export async function withoutText(links) {
   const texts = await loadTexts(links.map((link) => link.url))
-  return links.filter((link) => isMissing(texts.get(textKey(link.url))))
+  return links.filter((link) => lacksText(texts.get(textKey(link.url))))
 }
 
-/** A text is never replaced by a failure, and one the user removed only comes back when they ask (isAsked). Gives what is stored then. */
+/**
+ * Gives what is stored then. A text is never replaced by a failure, and one from a tab never by a download: that can be
+ * what strangers see. One the user removed only comes back when they ask (isAsked). Nothing is saved while the setting is off.
+ */
 export async function saveText(url, record, { isAsked = false } = {}) {
   if (!record || !area()) return undefined
   const key = textKey(url)
   return navigator.locks.request(key, async () => {
+    if ((await loadSettings()).pageText !== true) return undefined // here, because a page can take long to answer
     const old = (await area().get([key]))[key]
     if (old?.why === 'removed' && !isAsked) return old
-    if (old?.text && (!record.text || (record.why && !old.why))) return old
+    if (old?.text && (!record.text || (record.why && !old.why) || (old.from === 'tab' && !old.why && record.from !== 'tab'))) return old
     const next = { ...record, at: Date.now() }
     await area().set({ [key]: next })
     return next
@@ -44,9 +48,12 @@ export async function saveText(url, record, { isAsked = false } = {}) {
 
 export const removeText = (url) => navigator.locks.request(textKey(url), () => area().set({ [textKey(url)]: { why: 'removed', at: Date.now() } }))
 
+/** Removes every text. That the user removed one before stays known, so it is not read again. */
 export async function clearTexts() {
   const keys = await allKeys()
-  if (keys.length) await area().remove(keys)
+  const all = keys.length ? await area().get(keys) : {}
+  const gone = keys.filter((key) => all[key]?.why !== 'removed')
+  if (gone.length) await area().remove(gone)
 }
 
 /** { pages, bytes } of the saved texts. */

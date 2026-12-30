@@ -1,6 +1,6 @@
 /* What a page is, from its address, title and meta tags. Pure. */
 
-const tidy = (text, most) => (typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, most) : '')
+const tidy = (text, most) => (typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, most).replace(/[\uD800-\uDBFF]$/, '') : '')
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 
 /* Websites that put the number of new messages in front of the title. Elsewhere it can be the title: (500) Days of Summer. */
@@ -42,6 +42,7 @@ export const WHY = {
   signIn: 'It needs a sign-in',
   refused: 'The website refused it',
   gone: 'The page is gone',
+  moved: 'Its address now leads to the start page',
   failed: 'It could not be reached',
   private: 'It is on a private network',
   notPage: 'It is not a web page',
@@ -58,7 +59,7 @@ const MOST = 200_000 // the limit of readText
 export function textRecord({ text, hasPassword, isPart, isCut }, title) {
   const isShort = text.length < 1500
   if (isShort && /just a moment|attention required|access denied|are you a (robot|human)|captcha|security (check|verification)/i.test(title)) return { why: 'refused' }
-  if (isShort && (hasPassword || /^(log|sign) ?in\b/i.test(title?.trim()))) return { why: 'signIn' }
+  if (isShort && (hasPassword || /^((log|sign) ?in|welcome back)\b/i.test(title?.trim()))) return { why: 'signIn' }
   if (!text) return { why: 'little' }
   if (text.length < LITTLE || isPart) return { text, why: 'little' }
   return isCut || text.length >= MOST ? { text, why: 'long' } : { text }
@@ -68,16 +69,30 @@ export function textRecord({ text, hasPassword, isPart, isCut }, title) {
 export function isRisky(url) {
   try {
     const { pathname, search, hash } = new URL(url)
-    return /\/(log-?out|sign-?out|unsubscribe|confirm|verify|delete|invite)(\/|$)/i.test(pathname)
-      || /[?&#](token|auth|secret|sig|signature|session|password|pwd|otp|access_token|id_token)=/i.test(search + hash)
+    // Everywhere in a name, but a word like confirm only at its start: how-to-confirm-an-order is something to read.
+    const always = /(^|[-_.])(log[-_]?out|sign[-_]?out|unsubscribe|opt[-_]?out|magic[-_]?link|reset[-_]?password)([-_.]|$)/i
+    const alone = /^(confirm|confirmation|verify|verification|activate|activation|delete|invite|invitation)([-_.][a-z]+)?$/i
+    if (pathname.split('/').some((part) => always.test(part) || alone.test(part))) return true
+    return [...new URLSearchParams(search), ...new URLSearchParams(hash.replace(/^#[/!]?/, ''))].some(([name, value]) =>
+      /(^|[-_.])(token|auth|secret|sig|signature|session|password|pwd|otp)$/i.test(name)
+      || (/(^|[-_.])(code|key|ticket)$/i.test(name) && value.length > 9) // a short one is a product
+      || always.test(value) || /^(confirm|verify|activate|delete)$/i.test(value))
   } catch { return true }
 }
 
 /** True when a page was asked for, and one to sign in came. */
 export function isSignIn(asked, came) {
-  const gate = /(^|[/.])(log-?in|sign-?in|accounts?|auth|sso|oauth2?|checkpoint)([/.]|$)/i
+  const gate = /(^|[/.])(log[-_]?in|sign[-_]?in|accounts?|auth|authwall|sso|oauth2?|checkpoint|consent)([/.]|$)/i
   try {
     const [from, to] = [new URL(asked), new URL(came)]
     return from.href !== to.href && gate.test(to.hostname + to.pathname) && !gate.test(from.hostname + from.pathname)
+  } catch { return false }
+}
+
+/** True when the page is gone and its website shows the start page instead. */
+export function isMoved(asked, came) {
+  try {
+    const [from, to] = [new URL(asked), new URL(came)]
+    return hostOf(asked) === hostOf(came) && to.pathname === '/' && !to.search && !/^\/((index|home|default)\b[^/]*)?$/i.test(from.pathname)
   } catch { return false }
 }

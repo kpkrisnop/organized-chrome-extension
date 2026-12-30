@@ -41,7 +41,7 @@ import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
 import { titleOf, WHY } from './utils/page'
-import { lacksText, removeText, saveText, sweepTexts } from './utils/pageText'
+import { lacksText, loadTexts, removeText, saveText, textKey, sweepTexts } from './utils/pageText'
 import { askToReadSites, canReadSites, loadPage, onSitePermission, pageOfTab, READ_BEFORE_CLOSE_MS, stopReadingSites, textOfOpened, titleOfOpenTab } from './utils/site'
 import { askToNameGroups, closeTabs, isBrowserPage, openGroup, openLink, reopen, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
@@ -481,9 +481,12 @@ export default function App() {
     }
   }
 
-  /** The text of a link that has none yet, once the tab it was opened in shows the page. */
+  /** The text of a link that has none yet, or only a downloaded one, once the tab it was opened in shows the page. */
   async function readOpened(tab, url) {
-    if (await lacksText(url)) await saveText(url, await textOfOpened(tab, url))
+    const old = (await loadTexts([url])).get(textKey(url))
+    if (!lacksText(old) && old.from === 'tab') return
+    const text = await textOfOpened(tab, url)
+    if (lacksText(old) || text?.text?.length > (old.text?.length ?? Infinity)) await saveText(url, text) // more than what a stranger sees
   }
 
   function handleOpenLink(url) {
@@ -629,7 +632,7 @@ export default function App() {
     const page = open?.site || open?.text?.text ? open : wantsPage ? await loadPage(url, { wantsText }) : undefined
     if (page?.text) await saveText(url, page.text).catch(() => {}) // the link is there all the same
     const site = shownSettings.siteDetails ? page?.site : undefined
-    const better = titleOf(needsTitle ? openTitle || page?.title : customTitle, page?.site, url)
+    const better = titleOf(needsTitle ? openTitle || page?.plainTitle : customTitle, site, url)
     const title = (needsTitle || tab) && better !== customTitle && better
     if (!site && !title) return
     const edit = (lists) => {
@@ -732,7 +735,8 @@ export default function App() {
     setUndoAction({ message: 'Reading the page' })
     const page = await loadPage(url, { wantsText: true, isFresh: true })
     const read = page?.text
-    await saveText(url, read, { isAsked: Boolean(read?.text) })
+    const kept = await saveText(url, read, { isAsked: Boolean(read?.text) })
+    if (read?.text && kept?.text !== read.text) return setUndoAction({ message: 'The saved text was kept. Open the page first, then read it again' })
     setUndoAction({ message: read?.text ? 'The page was read again' : `The page was not read. ${WHY[read?.why] ?? WHY.failed}` })
   }
 

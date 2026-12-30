@@ -133,8 +133,11 @@ function Save({ tab, tabs, boards, settings, place: first }) {
   async function readTabs({ cards }) {
     const wantsText = settings.pageText === true
     if ((!wantsText && !settings.siteDetails) || !(await canReadSites())) return
-    const pages = await Promise.all(cards.map((_, i) => pageOfTab(tabs[i], { wantsText }).catch(() => undefined)))
-    await Promise.all(cards.map((c, i) => saveText(c.url, pages[i]?.text)))
+    // One tab that never finishes loading must not hold up the others.
+    const pages = await Promise.all(cards.map((c, i) => Promise.race([
+      pageOfTab(tabs[i], { wantsText }).then(async (page) => { await saveText(c.url, page?.text); return page }).catch(() => undefined),
+      new Promise((resolve) => { setTimeout(resolve, READ_BEFORE_CLOSE_MS - 1000) }),
+    ])))
     if (settings.siteDetails) await updateLists(place.boardId, (stored) => cards.reduce((lists, c, i) => (pages[i]?.site ? addSite(c.id, c.url, pages[i].site)(lists) : lists), stored ?? []))
   }
 
