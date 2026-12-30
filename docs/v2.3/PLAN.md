@@ -137,6 +137,15 @@ KP asked for it on 2026-12-30. After step 7 and before the release, a separate a
 
 Version 2.3.0 and the upgrade test from 2.2.0 in the same folder. Update `README.md` (also Permissions and what is stored), `CLAUDE.md` and `CONTEXT.md`. An ADR for page text. KP exports every board first and publishes the release.
 
+## 10. Updates page and progress bar
+
+KP asked for both on 2026-12-30, after trying the build. The bar of **Fill in saved links** looked full from the start in the dark theme. **Settings > Updates** checks for a new version, downloads it, shows the changelog and links to GitHub. It asks GitHub only when that page is opened.
+
+KP then reported three more things from the same build:
+- A word in a Facebook post was not found. Facebook sends a download only the first 200 letters, so **Read in tabs** opens what a download could not read, on a click. Facebook's fields to sign in also made Tabonize refuse the text it had read.
+- The list of links that were not searched could not be scrolled, and it pushed the results away.
+- **Manual order** is shown next to a collection, like every other sort.
+
 ## Next version, not in this one
 
 - **Semantic search** (KP, 2026-12-30): finds the same idea in other words, and an English page from a Thai query. Off by default, in a separate group **Related** labelled as guesses. It never changes "nothing found".

@@ -52,6 +52,8 @@ To put a board back to an exported copy, click **Restore from a file…** in the
 
 ## Update
 
+**Settings > Updates** shows if there is a newer version and what changed. It has buttons for the backup, the download and the reload. You replace the files yourself:
+
 1. Export all boards.
 2. Used the zip? Replace the files inside your `tabonize` folder with the ones from the new zip, and keep the folder where it is.
 
@@ -150,10 +152,11 @@ Deleting a link here moves its row to the Notion trash, and trashing the row del
 Your boards stay in this browser, and in your own Notion database if you connect one. Some requests do go to other companies and websites:
 
 - **Icons.** A link or open tab without an icon of its own gets one from Google's icon service, which then sees the name of that website. **Settings > Appearance > Get missing icons from Google** turns this off. Names from a home or office network are never sent. A link saved from an open tab uses the icon address the website gave, so that icon can come from the website itself.
-- **Website details.** The toolbar button reads the name, description, picture address, author and date from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it. **Fill in saved links** does the same for older links, when you start it.
+- **Website details.** The toolbar button reads the name, description, picture address, author and date from the page you are on. For links you save in other ways, this is off until you turn on **Website details**. Tabonize then reads the open tab, or downloads the page without your cookies. This can happen as soon as you paste a link in the **New link** window, before you save it. **Fill in saved links** does the same for older links, when you start it. **Read in tabs** opens links that could not be read by download in background tabs, reads their page text and closes them. You are signed in there as usual, the websites see a visit, and the links appear in your history. It runs only when you click it.
 - **Page text.** This is off until you turn on **Search in page text**. Tabonize then saves the text of the pages you save, on this computer. That includes pages you are signed in to, such as mail, and the text is not encrypted. It is never sent to Notion or anywhere else, and it is not in an exported file. It reads a page in its open tab, or downloads it without your cookies. It does not download addresses that look like they sign you out, end a subscription or hold a one-time key. When you delete a link, its text is removed the next time you open Tabonize. Text that was saved less than a day ago stays until it is a day old. **Delete all page text** in the settings removes all of it at once.
 - **Pictures.** They load from the websites themselves, in the Cards and Gallery layouts and in the preview when you save a link. A website can see that its picture was loaded, but Tabonize doesn't tell it which page asked. **Settings > Appearance > Show pictures** turns them off.
 - **Notion.** Your Notion key is stored unencrypted in this browser profile, and is sent only to `api.notion.com`.
+- **Updates.** Opening **Settings > Updates** asks `api.github.com` for the list of versions. Your boards are not sent. GitHub sees your IP address, as with any request. Tabonize never checks by itself.
 
 If you search the web from ⌘K, your words go to the search engine you chose in Chrome.
 

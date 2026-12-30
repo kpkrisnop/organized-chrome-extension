@@ -19,11 +19,11 @@ export function prepareSite(records) {
   const count = new Map()
   if (records.length >= SHARED_BY) for (const lines of all) for (const line of new Set(lines)) if (line.length < SHORT_LINE) count.set(line, (count.get(line) ?? 0) + 1)
   const isShared = (line) => count.get(line) >= SHARED_BY
-  return records.map(({ why }, i) => {
+  return records.map(({ why, from }, i) => {
     const own = tidy(all[i].filter((line) => !isShared(line)).join('\n'))
     const shared = tidy([...new Set(all[i].filter(isShared))].join('\n'))
     const text = shared ? `${own}\n${shared}` : own
-    return { text, low: foldAll(text), why, sharedAt: shared ? own.length : Infinity }
+    return { text, low: foldAll(text), why, from, sharedAt: shared ? own.length : Infinity }
   })
 }
 

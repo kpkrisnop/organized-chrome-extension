@@ -6,6 +6,7 @@ export function readText(url, page = document) {
   const MOST = 200_000
   const SKIP = 'SCRIPT STYLE NOSCRIPT TEMPLATE SVG IFRAME OBJECT CANVAS NAV FOOTER ASIDE SELECT DATALIST BUTTON INPUT TEXTAREA DIALOG'.split(' ')
   const SKIP_ROLES = ['navigation', 'contentinfo', 'complementary', 'button', 'menu', 'menubar', 'dialog', 'alertdialog']
+  const POST = '[data-ad-rendering-role="story_message"], [data-ad-comet-preview="message"], [data-ad-preview="message"]' // Facebook can show a post in a dialog
   const INLINE = 'A ABBR B BDI BDO CITE CODE DATA DEL DFN EM FONT I INS KBD LABEL MARK Q S SAMP SMALL SPAN STRONG SUB SUP TIME TT U VAR WBR SLOT'.split(' ')
   const isOpen = Boolean(page.defaultView) // a downloaded page is not drawn, so nothing of it is visible
 
@@ -30,7 +31,7 @@ export function readText(url, page = document) {
     if (node.nodeType !== 1) return
     const tag = node.tagName.toUpperCase()
     const role = node.getAttribute('role')
-    if (!(isHeading && (tag === 'BUTTON' || role === 'button')) && (SKIP.includes(tag) || SKIP_ROLES.includes(role))) return
+    if (!(isHeading && (tag === 'BUTTON' || role === 'button')) && (SKIP.includes(tag) || (SKIP_ROLES.includes(role) && !(role === 'dialog' && node.querySelector(POST))))) return
     if (!isShown && (tag === 'DETAILS' || isHidden(node))) {
       if (!opensByClick(node)) return
       isShown = true
@@ -64,5 +65,7 @@ export function readText(url, page = document) {
 
   if (page.body) walk(page.body)
   endLine()
-  return { text: lines.join('\n').slice(0, MOST), hasPassword: Boolean(page.querySelector('input[type="password"]')), isPart: false, href }
+  // A website can have fields to sign in above something that everyone can read.
+  const hasPost = Boolean(page.querySelector(POST)) || [...page.querySelectorAll('article, [role="article"]')].some((post) => post.textContent.trim().length > 40)
+  return { text: lines.join('\n').slice(0, MOST), hasPassword: Boolean(page.querySelector('input[type="password"]')) && !hasPost, isPart: false, href }
 }

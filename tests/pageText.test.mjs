@@ -18,8 +18,8 @@ const all = (node) => [node, ...node.childNodes.filter((n) => n.nodeType === 1).
 const pageOf = (...children) => {
   const body = el('BODY', {}, ...children)
   const find = (selector) => {
-    const [, tag, name, value] = /^(\w+)(?:\[(\w+)="([^"]*)"\])?$/.exec(selector)
-    return all(body).filter((n) => n.tagName === tag.toUpperCase() && (!name || n.getAttribute(name) === value))
+    const wanted = selector.split(', ').map((one) => /^(\w*)(?:\[([\w-]+)="([^"]*)"\])?$/.exec(one))
+    return all(body).filter((n) => wanted.some(([, tag, name, value]) => (!tag || n.tagName === tag.toUpperCase()) && (!name || n.getAttribute(name) === value)))
   }
   return { body, querySelector: (s) => find(s)[0] ?? null, querySelectorAll: find }
 }
@@ -32,6 +32,14 @@ await check('the text comes in lines, without menus, buttons and scripts', () =>
     el('BUTTON', {}, 'Buy'), el('svg', {}, 'icon'), el('TEXTAREA', {}, 'my draft'), el('FOOTER', {}, 'Imprint'),
   )
   assert.equal(text, 'Trees\nOne big tree.\na\nb')
+})
+
+await check('fields to sign in above a post do not make it a page to sign in', () => {
+  const field = el('INPUT', { type: 'password' })
+  assert.equal(read(field, el('P', {}, 'Welcome')).hasPassword, true)
+  assert.equal(read(field, el('ARTICLE', {}, 'Short')).hasPassword, true)
+  assert.equal(read(field, el('ARTICLE', {}, 'We planted trees in the garden behind our house today')).hasPassword, false)
+  assert.equal(read(field, el('DIV', { 'data-ad-preview': 'message' }, 'สวน')).hasPassword, false)
 })
 
 await check('a heading counts, also in the header of the page or in a button', () => {

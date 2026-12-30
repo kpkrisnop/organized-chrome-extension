@@ -12,6 +12,7 @@ import SaveToControl from './SaveToControl'
 import SettingControl from './SettingControl'
 import FillIn from './FillIn'
 import SavedText from './SavedText'
+import UpdatesPane from './UpdatesPane'
 import Icon from './Icon'
 
 const COMMAND = isMac ? '⌘' : 'Ctrl'
@@ -22,8 +23,9 @@ const TOPICS = {
   look: { title: 'Appearance', icon: 'look', about: 'How your boards look in this browser.' },
   links: { title: 'Links and tabs', icon: 'open', about: 'What happens when you open or save a link.' },
   shortcuts: { title: 'Shortcuts', icon: 'keyboard', about: 'Keys you can use on the New Tab page.' },
+  updates: { title: 'Updates', icon: 'sync', about: 'Opening this page asks GitHub for the list of versions. Your boards are not sent.' },
 }
-const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This browser', ['look', 'links', 'shortcuts']]]
+const GROUPS = [['Boards and Notion', ['boards', 'keys']], ['This browser', ['look', 'links', 'shortcuts']], ['Tabonize', ['updates']]]
 
 /* What the search finds. A setting is added here in the step that makes it work. */
 const ENTRIES = [
@@ -64,6 +66,9 @@ const ENTRIES = [
   { topic: 'shortcuts', name: 'Search', about: 'Links on all boards, open tabs, collections and commands', keys: [COMMAND, 'K'] },
   { topic: 'shortcuts', name: 'Search with one key', about: 'When you are not typing', keys: ['/'] },
   { topic: 'shortcuts', name: 'Settings', about: 'Opens this window', keys: [COMMAND, ','] },
+  { topic: 'updates', name: 'Check for updates', about: 'Your version, the newest one, and how to install it' },
+  { topic: 'updates', name: 'What changed', about: 'The changelog of every version' },
+  { topic: 'updates', name: 'Tabonize on GitHub', about: 'The guide, the source code, and where to report a problem or an idea' },
 ]
 
 const matches = (query, entry) => {
@@ -183,6 +188,7 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               <p className="settings-about">{topic.about}</p>
               {view.topic === 'boards' && overview && <BoardsPane overview={overview} progress={progress} view={view} onView={onView} {...actions} />}
               {view.topic === 'keys' && overview && <KeysPane overview={overview} view={view} onView={onView} onSync={actions.onSync} />}
+              {view.topic === 'updates' && <UpdatesPane />}
               {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane || entry.run || entry.isFillIn || entry.isSavedText)).map((entry) => (entry.isFillIn
                 ? <FillIn key={entry.name} {...fillIn} details={values.siteDetails === true} text={values.pageText === true} />
                 : entry.isSavedText ? <SavedText key={entry.name} isOn={values.pageText === true} isReading={Boolean(fillIn.fill?.isRunning)} />
