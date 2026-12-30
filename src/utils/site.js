@@ -79,7 +79,7 @@ export async function pageOfTab(tab, { mayDownload = false, wantsText = false } 
 }
 
 /** The first part of a response as text, in the encoding the page says it has. Many Thai pages are not UTF-8. */
-async function readBody(response) {
+async function readBody(response) { // { source, isCut }
   const reader = response.body.getReader()
   const chunks = []
   let size = 0
@@ -96,7 +96,7 @@ async function readBody(response) {
     ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(start)?.[1]
   let decoder
   try { decoder = new TextDecoder(charset ?? 'utf-8') } catch { decoder = new TextDecoder() }
-  return decoder.decode(bytes)
+  return { source: decoder.decode(bytes), isCut: size >= MAX_BYTES }
 }
 
 const hostOf = (url) => new URL(url).hostname.replace(/^www\./, '')
@@ -121,8 +121,8 @@ async function pageOfLink(url, wantsText) {
       response.body?.cancel().catch(() => {})
       return nothing(why)
     }
-    const source = await readBody(response)
-    if (!isHtml) return { title: '', text: wantsText ? textRecord({ text: source.trim().slice(0, 200_000) }, '') : undefined }
+    const { source, isCut } = await readBody(response)
+    if (!isHtml) return { title: '', text: wantsText ? textRecord({ text: source.trim().slice(0, 200_000), isCut }, '') : undefined }
     const page = new DOMParser().parseFromString(source, 'text/html') // runs no scripts and loads nothing
     const meta = readMeta(page)
     const site = detailsOf(meta, response.url)
@@ -130,7 +130,7 @@ async function pageOfLink(url, wantsText) {
       site,
       // Sent on to another website, it is often a page to sign in.
       title: hostOf(response.url) === hostOf(url) ? titleOf(meta.title, site, response.url) : '',
-      text: wantsText ? textRecord(readText(response.url, page), page.title) : undefined,
+      text: wantsText ? textRecord({ ...readText(response.url, page), isCut }, page.title) : undefined,
     }
   } catch {
     return nothing(isInternal(hostOf(url)) ? 'private' : 'failed')

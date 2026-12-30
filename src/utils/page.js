@@ -47,18 +47,21 @@ export const WHY = {
   notPage: 'It is not a web page',
   skipped: 'Opening it can do something, so it was not read',
   little: 'It has almost no text',
+  long: 'It is very long, so only its first part is saved',
   removed: 'You removed its text',
 }
 export const whyOf = (status) => ({ 401: 'signIn', 404: 'gone', 410: 'gone' }[status] ?? ([403, 429, 451, 503].includes(status) ? 'refused' : 'failed'))
 
 const LITTLE = 120
+const MOST = 200_000 // the limit of readText
 /** What is stored of what readText found: { text }, { why }, or both for a page with almost no text. */
-export function textRecord({ text, hasPassword, isPart }, title) {
+export function textRecord({ text, hasPassword, isPart, isCut }, title) {
   const isShort = text.length < 1500
   if (isShort && /just a moment|attention required|access denied|are you a (robot|human)|captcha|security (check|verification)/i.test(title)) return { why: 'refused' }
   if (isShort && (hasPassword || /^(log|sign) ?in\b/i.test(title?.trim()))) return { why: 'signIn' }
   if (!text) return { why: 'little' }
-  return text.length < LITTLE || isPart ? { text, why: 'little' } : { text }
+  if (text.length < LITTLE || isPart) return { text, why: 'little' }
+  return isCut || text.length >= MOST ? { text, why: 'long' } : { text }
 }
 
 /** An address that can do something only by being opened, like ending a subscription, or that is a key itself. */

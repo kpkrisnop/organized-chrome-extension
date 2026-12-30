@@ -1106,6 +1106,7 @@ export default function App() {
         lists={lists}
         tabs={activeTabs}
         commands={commands()}
+        searchesText={wantsText}
         onOpenLink={handleOpenLink}
         onShowTab={(tab) => showTab(tab).catch((e) => alert(`The tab was not opened. Chrome says: ${e.message}`))}
         onShowList={handleShowList}

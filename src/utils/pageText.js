@@ -20,7 +20,7 @@ export async function loadTexts(urls) {
 }
 
 /** A page can be read when there is nothing yet, or when it did not work before. Not when the user removed its text. */
-const isMissing = (record) => !record || Boolean(record.why && record.why !== 'removed')
+const isMissing = (record) => !record || Boolean(record.why && !['removed', 'long'].includes(record.why))
 export const lacksText = async (url) => isMissing((await loadTexts([url])).get(textKey(url)))
 /** Those of these links that lack a text. */
 export async function withoutText(links) {

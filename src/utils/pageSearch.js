@@ -1,0 +1,100 @@
+/*
+ * Search in the text of saved pages. Pure, and exact: nothing that has the words is left out, and nothing is guessed.
+ * A page here is { text, low, why }: low is what is searched, and a position in it is a position in text.
+ */
+import { foldAll, queryWords } from './fuzzy.js'
+
+const SHARED_BY = 3 // pages of one website with the same line: a menu, a cookie notice
+const SHORT_LINE = 200
+const MOST_PLACES = 30 // of one word in one page. Only the order of the results depends on it
+const NEAR = 300
+const BEFORE = 60
+const PASSAGE = 220
+
+/** Prepares the pages of one website. records: [{ text, why }], as they are stored. The stored text stays whole. */
+export function prepareSite(records) {
+  const all = records.map(({ text = '' }) => text.split('\n'))
+  const count = new Map()
+  if (records.length >= SHARED_BY) for (const lines of all) for (const line of new Set(lines)) if (line.length < SHORT_LINE) count.set(line, (count.get(line) ?? 0) + 1)
+  return records.map(({ why }, i) => {
+    const text = tidy(all[i].filter((line) => !(count.get(line) >= SHARED_BY)).join('\n'))
+    return { text, low: foldAll(text), why }
+  })
+}
+
+/** One way to write what looks the same. Thai pages often have invisible spaces between words. */
+export const tidy = (text) => text.replace(/[\u00ad\u200b\u2060\ufeff]/g, '').normalize('NFC').replace(/\u0e4d\u0e32/g, '\u0e33')
+
+const wordsOf = (query) => [...new Set(queryWords(tidy(query)))]
+
+// Thai and Chinese have no spaces, so there every place can be a whole word.
+const isLetter = (char) => char !== undefined && /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u.test(char)
+
+/** Where a word is: [{ at, weight }], 3 for a whole word, 2 for the start of one, 1 for inside. */
+function places(low, word) {
+  const found = []
+  for (let at = low.indexOf(word); at >= 0 && found.length < MOST_PLACES; at = low.indexOf(word, at + word.length)) {
+    const starts = !isLetter(word[0]) || !isLetter(low[at - 1])
+    const ends = !isLetter(word.at(-1)) || !isLetter(low[at + word.length])
+    found.push({ at, weight: starts ? (ends ? 3 : 2) : 1 })
+  }
+  return found
+}
+
+/** The place where most of the words stand close together, and how good it is. */
+function bestPlace(all) {
+  const rarest = all.reduce((a, b) => (b.length < a.length ? b : a))
+  let best = { score: -Infinity }
+  for (const { at } of rarest) {
+    let score = 0
+    for (const some of all) {
+      let nearest = -Infinity
+      for (const place of some) nearest = Math.max(nearest, place.weight * 30 - Math.min(NEAR, Math.abs(place.at - at)) / 5)
+      score += nearest
+    }
+    if (score > best.score) best = { at, score }
+  }
+  return { at: best.at, score: best.score / all.length }
+}
+
+/**
+ * items: [{ card, page }], card the folded text of the card, page a prepared page or undefined.
+ * Returns [{ item, at, score }] for those that have every word, at least one of them only in the page. Best first.
+ */
+export function searchPages(query, items) {
+  const words = wordsOf(query)
+  if (!words.length) return []
+  const found = []
+  for (const item of items) {
+    const low = item.page?.low
+    if (!low) continue
+    let isOnCard = true
+    const hasAll = words.every((word) => {
+      if (item.card.includes(word)) return true
+      isOnCard = false
+      return low.includes(word)
+    })
+    if (!hasAll || isOnCard) continue
+    const all = words.map((word) => places(low, word)).filter((some) => some.length)
+    const { at, score } = bestPlace(all)
+    const times = Math.min(...all.map((some) => some.length))
+    found.push({ item, at, score: score + 8 * Math.log2(times) })
+  }
+  return found.sort((a, b) => b.score - a.score)
+}
+
+/** The text around a place, on one line: { text, hits }, with hits the positions to mark. */
+export function passageOf({ text, low }, at, query) {
+  let from = Math.max(0, at - BEFORE)
+  if (from) {
+    const space = text.slice(from, at).search(/\s/)
+    if (space >= 0) from += space + 1
+    while (from < at && /[\p{M}\uDC00-\uDFFF]/u.test(text[from])) from++ // a Thai vowel sign belongs to the letter before it
+  }
+  const part = low.slice(from, from + PASSAGE)
+  const hits = new Set()
+  for (const word of wordsOf(query)) {
+    for (let i = part.indexOf(word); i >= 0; i = part.indexOf(word, i + word.length)) for (let k = 0; k < word.length; k++) hits.add(i + k + (from ? 1 : 0))
+  }
+  return { text: (from ? '…' : '') + text.slice(from, from + PASSAGE).replace(/\s/g, ' '), hits: [...hits] }
+}

@@ -18,7 +18,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 2. Better details from Facebook and similar websites
 - [x] 3. Read and store page text
 - [x] 4. Get the text: new links, old links, links you open
-- [ ] 5. Search in page text
+- [x] 5. Search in page text
 - [ ] 6. Offer it on the welcome page
 - [ ] 7. Code check
 - [ ] 8. Language check
@@ -108,7 +108,7 @@ KP's Claude does all steps (KP, 2026-12-30), and KP publishes the release.
 - A match in the page shows the passage around it with the words marked.
 - Letters in order and typing mistakes give a group of their own, **Similar titles**, last. It does not count as found.
 - The last line: **311 of 502 links searched in full.** It opens a list of the others with the reason and an **Open** button.
-- When nothing was found, the text says only what is true: "311 links do not have it anywhere. 191 others could only be searched by title, note and description." **You have no link with this word** appears only when all links were searched in full.
+- When nothing was found, the text says only what is true: "311 links do not have it anywhere. 191 others could only be searched by title, note and description." **No link found** is its title. **You have no link with this word** appears only when all links were searched in full.
 - Filters and regex work as before. A regex does not search the page text in this version.
 - Pure code with tests in `npm test`: Thai without spaces, words split between card and page, no match, a word in 5,000 pages.
 - Under 50 ms for a search over 2,000 links. Loading the texts must not delay the first letter typed in ⌘K.
