@@ -1,3 +1,5 @@
+import { withoutCount } from './page.js'
+
 export function generateId() {
   return Math.random().toString(36).slice(2, 9) + Date.now().toString(36)
 }
@@ -57,9 +59,9 @@ export function makeCard(link, { title = '', note = '' } = {}) {
 /** An open tab as a card. */
 export const cardOfTab = (tab) => ({
   id: generateId(),
-  title: tab.title || tab.url,
+  title: withoutCount(tab.title, tab.url) || tab.url,
   url: tab.url,
-  customTitle: tab.title || tab.url,
+  customTitle: withoutCount(tab.title, tab.url) || tab.url,
   customDescription: '',
   favIconUrl: tab.favIconUrl || '',
   added: new Date().toISOString(),

@@ -39,7 +39,8 @@ import { chooseOwnSort, chooseSort, MANUAL, SORTS, sortBoard, sortOf, withSort }
 import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
-import { askToReadSites, canReadSites, loadPage, onSitePermission, siteOfTab, stopReadingSites, titleOfOpenTab } from './utils/site'
+import { titleOf } from './utils/page'
+import { askToReadSites, canReadSites, loadPage, onSitePermission, pageOfTab, stopReadingSites, titleOfOpenTab } from './utils/site'
 import { askToNameGroups, closeTabs, isBrowserPage, openGroup, openLink, reopen, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
 
@@ -565,12 +566,13 @@ export default function App() {
   async function fillSite(id, { id: cardId, url, title: host, customTitle }, tab) {
     const needsTitle = !tab && host && customTitle === host
     const openTitle = needsTitle && (await titleOfOpenTab(url).catch(() => ''))
-    const site = shownSettings.siteDetails && tab && (await siteOfTab(tab).catch(() => undefined))
-    const page = site ? { site } : shownSettings.siteDetails ? await loadPage(url) : undefined
-    const title = needsTitle && (openTitle || page?.title)
+    const open = shownSettings.siteDetails && tab && (await pageOfTab(tab, true).catch(() => undefined))
+    const page = open?.site ? open : shownSettings.siteDetails ? await loadPage(url) : undefined
+    const better = titleOf(needsTitle ? openTitle || page?.title : customTitle, page?.site, url)
+    const title = (needsTitle || tab) && better !== customTitle && better
     if (!page?.site && !title) return
     const edit = (lists) => {
-      const named = title ? nameCard(cardId, url, host, title)(lists) : lists
+      const named = title ? nameCard(cardId, url, customTitle, title)(lists) : lists
       return page?.site ? addSite(cardId, url, page.site)(named) : named
     }
     if (boardRef.current === id) commit(edit)
