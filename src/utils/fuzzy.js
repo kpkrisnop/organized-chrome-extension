@@ -14,7 +14,8 @@ const fold = (char) => {
   return lower.length === 1 ? lower : base
 }
 export function foldAll(text) {
-  const lower = /[\u00c0-\u024f]/.test(text) ? '' : text.toLowerCase() // much faster, for whole pages
+  if (text.includes('ς')) return foldAll(text.replaceAll('ς', 'σ')) // the same letter at the end of a Greek word
+  const lower = /[\u00c0-\u024fΣ]/.test(text) ? '' : text.toLowerCase() // much faster, for whole pages
   return lower.length === text.length ? lower : Array.from({ length: text.length }, (_, i) => fold(text[i])).join('')
 }
 

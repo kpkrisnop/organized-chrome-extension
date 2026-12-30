@@ -134,7 +134,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
     if (!pages) return { title: 'No link found yet', about: 'The text of your pages is still loading.' }
     const read = links.length - unread.length
     if (unread.length) return { title: 'No link found', about: `${read ? `${count(read)} ${read === 1 ? 'does' : 'do'} not have it anywhere. ` : ''}${read ? `${unread.length} ${unread.length === 1 ? 'other' : 'others'}` : count(unread.length)} could not be searched in full: see the list below.` }
-    return { title: `${isFiltered ? 'No link with these filters has' : 'You have no link with'} ${/\s/.test(typed) ? 'these words' : 'this word'}`, about: `${links.length === 1 ? 'The only link was' : `All ${links.length} links were`} searched in full.` }
+    return { title: `${isFiltered ? 'No link with these filters has' : 'You have no link with'} ${/\s/.test(typed) ? 'these words' : 'this word'}`, about: `${links.length === 1 ? 'The only link was' : `All ${links.length} links were`} searched in full, without the menus of their pages.` }
   }
 
   const all = shown.flatMap((g) => g.found)
@@ -216,7 +216,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
         </div>
       )}
       <p className="palette-hint" role="status">{hint}</p>
-      <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={listRef}>
+      <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={listRef} onMouseDown={(e) => e.preventDefault()}>
         {shown.map((group) => (group.isNone ? (
           <div key={group.name} className="palette-none" role="status">
             <b>{nothing().title}</b>
@@ -254,7 +254,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
       {searchesText && !usesRegex && links.length > 0 && (
         <div className="palette-cover">
           {pages ? (
-            <button aria-expanded={showsUnread && unread.length > 0} disabled={!unread.length} onClick={() => setShowsUnread(!showsUnread)}>
+            <button aria-expanded={showsUnread && unread.length > 0} disabled={!unread.length} onMouseDown={(e) => e.preventDefault()} onClick={() => setShowsUnread(!showsUnread)}>
               {unread.length > 0 && <Icon name={showsUnread ? 'down' : 'right'} size={12} />}
               {links.length - unread.length} of {count(links.length)} {typed ? 'searched' : 'can be searched'} in full{isReading && '. Reading more, keep this tab open'}
             </button>

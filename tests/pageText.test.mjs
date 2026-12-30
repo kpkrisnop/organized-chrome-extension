@@ -34,6 +34,10 @@ await check('the text comes in lines, without menus, buttons and scripts', () =>
   assert.equal(text, 'Trees\nOne big tree.\na\nb')
 })
 
+await check('a heading counts, also in the header of the page or in a button', () => {
+  assert.equal(read(el('HEADER', {}, 'Logo', el('NAV', {}, el('H2', {}, 'Menu')), el('H1', {}, 'Heron facts')), el('H3', {}, el('BUTTON', {}, 'Refund policy')), el('BUTTON', {}, 'Buy')).text, 'Heron facts\nRefund policy')
+})
+
 await check('a Thai word in two parts stays one word, and a long page is kept up to the limit', () => {
   assert.equal(read(el('P', {}, 'สวน', el('SPAN', {}, 'เฉลิม'))).text, 'สวนเฉลิม')
   const long = read(...Array.from({ length: 3000 }, (_, i) => el('P', {}, `${i} ${'x'.repeat(95)}`))).text
@@ -41,10 +45,10 @@ await check('a Thai word in two parts stays one word, and a long page is kept up
 })
 
 await check('of a video only the title and its own description', () => {
-  const script = (id, text) => el('SCRIPT', {}, `var a={"shortDescription":${JSON.stringify(text)},"videoId":"${id}"}`)
+  const script = (id, text) => el('SCRIPT', {}, `var a={"videoDetails":{"videoId":"${id}","shortDescription":${JSON.stringify(text)}},"next":{"videoId":"me"}}`)
   const video = (...scripts) => readText('https://www.youtube.com/watch?v=me', pageOf(el('META', { property: 'og:title' }), ...scripts, el('P', {}, 'a comment')))
   assert.equal(video(script('other', 'No'), script('me', 'Chapter "1"\nกีตาร์')).text, 'Chapter "1"\nกีตาร์')
-  assert.deepEqual(video(script('other', 'No')), { text: '', hasPassword: false, isPart: true })
+  assert.deepEqual(video(script('other', 'No')), { text: '', hasPassword: false, isPart: true, href: undefined })
 })
 
 await check('each reason why a text is missing', () => {
@@ -59,12 +63,13 @@ await check('each reason why a text is missing', () => {
 })
 
 await check('an address that does something is not opened, a normal one is', () => {
-  for (const url of ['https://a.example/logout', 'https://a.example/list/unsubscribe/5', 'https://a.example/x?a=1&token=abc', 'https://a.example/#access_token=1', 'no']) assert.ok(isRisky(url), url)
-  for (const url of ['https://a.example/how-to-confirm-an-order', 'https://a.example/?v=1&id=2', 'https://a.example/design/tokens']) assert.ok(!isRisky(url), url)
+  for (const url of ['https://a.example/logout', 'https://a.example/list/unsubscribe/5', 'https://a.example/x?a=1&token=abc', 'https://a.example/#access_token=1', 'no', 'https://a.example/logout.php', 'https://a.example/users/sign_out', 'https://a.example/email-unsubscribe?u=1', 'https://a.example/confirm-email/abc', 'https://a.example/activate/abc', 'https://a.example/magic-link/abc', 'https://a.example/x?action=logout', 'https://a.example/x?confirmation_token=1', 'https://a.example/x?X-Amz-Signature=1', 'https://a.example/x?code=0123456789abc']) assert.ok(isRisky(url), url)
+  for (const url of ['https://a.example/how-to-confirm-an-order', 'https://a.example/?v=1&id=2', 'https://a.example/design/tokens', 'https://a.example/x?code=A12', 'https://a.example/verify-that-a-file-is-safe']) assert.ok(!isRisky(url), url)
 })
 
 /* ── Where it is kept ── */
-let disk = {}
+const ON = { organized_settings: { pageText: true } }
+let disk = { ...ON }
 const pick = (keys) => Object.fromEntries(Object.entries(disk).filter(([k]) => keys === null || keys.includes(k)))
 globalThis.chrome = { storage: { local: {
   get: async (keys) => structuredClone(pick(keys)), set: async (v) => { Object.assign(disk, structuredClone(v)) },
@@ -99,18 +104,35 @@ await check('a removed text comes back only when it is asked for', async () => {
   assert.deepEqual(await textOf(url), { text: 'again' })
 })
 
+await check('what you see in a tab is not replaced by what strangers see', async () => {
+  const url = 'https://mail.example/1'
+  await saveText(url, { text: 'my private walrus', from: 'tab' })
+  await saveText(url, { text: 'Try our product' })
+  await saveText(url, { text: 'Try our product' }, { isAsked: true })
+  assert.equal((await textOf(url)).text, 'my private walrus')
+  await saveText(url, { text: 'newer', from: 'tab' })
+  assert.equal((await textOf(url)).text, 'newer')
+})
+
+await check('nothing is saved while the setting is off', async () => {
+  disk.organized_settings = { pageText: false }
+  await saveText('https://off.example', { text: 'late' })
+  assert.deepEqual(await textOf('https://off.example'), {})
+  disk.organized_settings = { pageText: true }
+})
+
 await check('unused texts go after a day, and nothing else goes', async () => {
-  disk = { organized_lists: ['board'], [textKey('https://old.example')]: { text: 'a', at: Date.now() - 2 * 86_400_000 }, [textKey('https://new.example')]: { text: 'b', at: Date.now() }, [textKey('https://used.example')]: { text: 'c', at: 0 } }
+  disk = { ...ON, organized_lists: ['board'], [textKey('https://old.example')]: { text: 'a', at: Date.now() - 2 * 86_400_000 }, [textKey('https://new.example')]: { text: 'b', at: Date.now() }, [textKey('https://used.example')]: { text: 'c', at: 0 } }
   await sweepTexts(['http://used.example/'])
-  assert.deepEqual(Object.keys(disk).sort(), ['organized_lists', textKey('https://new.example'), textKey('https://used.example')].sort())
+  assert.deepEqual(Object.keys(disk).sort(), ['organized_lists', 'organized_settings', textKey('https://new.example'), textKey('https://used.example')].sort())
   const { pages, bytes } = await sizeOfTexts()
   assert.ok(pages === 2 && bytes > 0)
   await clearTexts()
-  assert.deepEqual(disk, { organized_lists: ['board'] })
+  assert.deepEqual(disk, { ...ON, organized_lists: ['board'] })
 })
 
 await check('a change of a board does not touch the texts', async () => {
-  disk = {}
+  disk = { ...ON }
   await saveText('https://a.example', { text: 'a' })
   await updateLists('b2', () => [{ id: 'l', title: 'L', cards: [] }])
   disk.organized_boards = [{ id: 'main', name: 'M' }, { id: 'b2', name: 'B' }]

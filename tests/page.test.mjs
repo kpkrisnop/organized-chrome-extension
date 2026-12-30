@@ -1,6 +1,6 @@
 /* Titles, authors and sign-in pages. The posts are made up. Run: npm test */
 import assert from 'node:assert/strict'
-import { authorOf, isSignIn, titleOf, withoutCount } from '../src/utils/page.js'
+import { authorOf, isMoved, isSignIn, titleOf, withoutCount } from '../src/utils/page.js'
 
 const check = (name, work) => { try { work(); console.log('ok   ' + name) } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message) } }
 const post = 'https://www.facebook.com/somchai/posts/abc'
@@ -44,6 +44,11 @@ check('a page to sign in is not the page that was asked for', () => {
   assert.ok(isSignIn(post, 'https://www.facebook.com/login/?next=x'))
   assert.ok(isSignIn('https://mail.example/', 'https://accounts.example/v3/signin'))
   assert.ok(!isSignIn(post, post))
+  assert.ok(isSignIn('https://a.example/x', 'https://a.example/users/sign_in'))
+  assert.ok(isSignIn('https://www.youtube.com/watch?v=1', 'https://consent.youtube.com/m?x=1'))
+  assert.ok(isMoved('https://a.example/old/post', 'https://www.a.example/'))
+  assert.ok(!isMoved('https://a.example/index.html', 'https://a.example/'))
+  assert.ok(!isMoved('https://short.example/x', 'https://a.example/'))
   assert.ok(!isSignIn('https://a.example/login', 'https://a.example/login/'))
   assert.ok(!isSignIn('https://a.example/x', 'https://a.example/blogin-tips'))
 })

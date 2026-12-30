@@ -1,6 +1,7 @@
 /*
  * Search in the text of saved pages. Pure, and exact: nothing that has the words is left out, and nothing is guessed.
- * A page here is { text, low, why }: low is what is searched, and a position in it is a position in text.
+ * A page here is { text, low, why, sharedAt }: low is what is searched, and a position in it is a position in text.
+ * From sharedAt on come the lines that other pages of the website have too. A word found only there counts, but comes last.
  */
 import { foldAll, queryWords } from './fuzzy.js'
 
@@ -17,14 +18,21 @@ export function prepareSite(records) {
   const all = records.map(({ text = '' }) => text.split('\n'))
   const count = new Map()
   if (records.length >= SHARED_BY) for (const lines of all) for (const line of new Set(lines)) if (line.length < SHORT_LINE) count.set(line, (count.get(line) ?? 0) + 1)
+  const isShared = (line) => count.get(line) >= SHARED_BY
   return records.map(({ why }, i) => {
-    const text = tidy(all[i].filter((line) => !(count.get(line) >= SHARED_BY)).join('\n'))
-    return { text, low: foldAll(text), why }
+    const own = tidy(all[i].filter((line) => !isShared(line)).join('\n'))
+    const shared = tidy([...new Set(all[i].filter(isShared))].join('\n'))
+    const text = shared ? `${own}\n${shared}` : own
+    return { text, low: foldAll(text), why, sharedAt: shared ? own.length : Infinity }
   })
 }
 
-/** One way to write what looks the same. Thai pages often have invisible spaces between words. */
-export const tidy = (text) => text.replace(/[\u00ad\u200b\u2060\ufeff]/g, '').normalize('NFC').replace(/\u0e4d\u0e32/g, '\u0e33')
+/** One way to write what looks the same: signs, ligatures, and Thai vowels. Thai pages often have invisible spaces between words. */
+export const tidy = (text) => text
+  .replace(/[\u00ad\u200b\u200c\u2060\ufeff]/g, '')
+  .replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2015]/g, '-')
+  .normalize('NFKC')
+  .replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g, '$1\u0e33').replace(/\u0e40\u0e40/g, '\u0e41')
 
 const wordsOf = (query) => [...new Set(queryWords(tidy(query)))]
 
@@ -36,14 +44,14 @@ function isLetter(text, at) {
 }
 
 /** Where a word is: [{ at, weight }], 3 for a whole word, 2 for the start of one, 1 for inside. */
-function places(low, word) {
+function places(low, word, sharedAt) {
   const found = []
   const startsOpen = !isLetter(word, 0)
   const endsOpen = !isLetter(word, word.length - 1)
   for (let at = low.indexOf(word); at >= 0 && found.length < MOST_PLACES; at = low.indexOf(word, at + word.length)) {
     const starts = startsOpen || !isLetter(low, at - 1)
     const ends = endsOpen || !isLetter(low, at + word.length)
-    found.push({ at, weight: starts ? (ends ? 3 : 2) : 1 })
+    found.push({ at, weight: at > sharedAt ? 0 : starts ? (ends ? 3 : 2) : 1 })
   }
   return found
 }
@@ -86,10 +94,10 @@ export function searchPages(query, items) {
       return low.includes(word)
     })
     if (!hasAll || isOnCard) continue
-    const all = words.map((word) => places(low, word)).filter((some) => some.length)
+    const all = words.map((word) => places(low, word, item.page.sharedAt)).filter((some) => some.length)
     const { at, score } = bestPlace(all)
     const times = Math.min(...all.map((some) => some.length))
-    found.push({ item, at, score: score + 8 * Math.log2(times) })
+    found.push({ item, at, score: score + 8 * Math.log2(times) - (at > item.page.sharedAt ? 1000 : 0) })
   }
   return found.sort((a, b) => b.score - a.score)
 }
