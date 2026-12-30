@@ -61,7 +61,7 @@ function Save({ tab, tabs, boards, settings, place: first }) {
   // Chrome does not let us read its own pages, its store and PDFs. Those are saved with title and link only.
   useEffect(() => {
     if (!usesHttp(tab.url)) return
-    pageOfTab(tab, settings.siteDetails).then(({ site: found, title: better }) => {
+    pageOfTab(tab, { mayDownload: settings.siteDetails }).then(({ site: found, title: better }) => {
       setSite(found)
       setTitle((now) => (now === withoutCount(tab.title, tab.url) ? better : now)) // not when it was typed meanwhile
       const at = savedAt.current
