@@ -15,6 +15,7 @@ import Navbar from './components/Navbar'
 import Board from './components/Board'
 import Sidebar, { CANCEL } from './components/Sidebar'
 import ImportScreen from './components/ImportScreen'
+import Offer from './components/Offer'
 import UndoToast from './components/UndoToast'
 import OrderDialog from './components/OrderDialog'
 import SelectionBar from './components/SelectionBar'
@@ -323,6 +324,7 @@ export default function App() {
   /** On the welcome page: the first board fills the empty one that is open, and the others are new. */
   async function handleFirstImport(imported) {
     const id = boardId
+    if (preferences.pageText === null) setOffer({ count: imported.reduce((sum, b) => sum + countLinks(b.lists), 0) }) // it shows when the board is no longer empty
     const [first, ...rest] = imported
     let isEmpty
     try {
@@ -342,7 +344,10 @@ export default function App() {
     return { done: [], error }
   }
 
-  const handleStartEmpty = () => commit(() => [{ id: generateId(), title: 'My links', cards: [] }])
+  function handleStartEmpty() {
+    if (preferences.pageText === null) setOffer({ count: 0 })
+    commit(() => [{ id: generateId(), title: 'My links', cards: [] }])
+  }
 
   async function handleOpenBoard(id) {
     closeSettings()
@@ -418,12 +423,35 @@ export default function App() {
   }
 
   /* Details for links that were saved without them. It goes on when Settings is closed. */
-  const [fill, setFill] = useState(null) // { done, total, pictures, isRunning, error }
+  const [fill, setFill] = useState(null) // { done, total, pictures, texts, isRunning, error }
+  const [offer, setOffer] = useState(null) // { count, isReading }: the page after the welcome page
   const stopFill = useRef(null)
   async function handleFillIn() {
     const wants = { details: Boolean(shownSettings.siteDetails), text: wantsText }
     // Right after the click, so Chrome may ask.
     if (!wants.details && !wants.text) wants.details = await handleReading(['siteDetails'], true)
+    await readOldLinks(wants)
+  }
+
+  /** The answer to the page after the welcome page. names: what is turned on. The others are answered too, so nothing asks again. */
+  async function handleOffer(names) {
+    const isOn = names.length > 0 && (await handleReading(names, true)) // first, because Chrome only asks right after the click
+    const others = Object.fromEntries(READS.filter((name) => (isOn ? !names.includes(name) : preferences[name] === null)).map((name) => [name, false]))
+    setPreferences((all) => ({ ...all, ...others }))
+    updateSettings(others).catch(() => {}) // then it asks once more
+    if (names.length && !isOn) setUndoAction({ message: 'Nothing was turned on. You can do it later in Settings' })
+    if (!isOn || !offer.count) return setOffer(null)
+    setOffer({ ...offer, isReading: true })
+    await readOldLinks({ details: names.includes('siteDetails'), text: names.includes('pageText') })
+  }
+
+  /** From the search. Turns page text on and reads the links that are there. */
+  async function handleOfferText(isOn) {
+    if (await handleReading(['pageText'], isOn)) await readOldLinks({ details: shownSettings.siteDetails === true, text: true })
+  }
+
+  async function readOldLinks(wants) {
+    if (fill?.isRunning) return
     if (!(await canReadSites())) return
     const stop = new AbortController()
     stopFill.current = stop
@@ -975,7 +1003,9 @@ export default function App() {
     {!isLoaded ? (
       <div className="loading">Loading…</div>
     ) : isFirstRun ? (
-      <ImportScreen onImport={handleFirstImport} onStartEmpty={handleStartEmpty} onConnect={() => showSettingsOf(boardId)} />
+      <ImportScreen onImport={handleFirstImport} onStartEmpty={handleStartEmpty} onConnect={() => { setOffer(null); showSettingsOf(boardId) }} />
+    ) : offer ? (
+      <Offer count={offer.count} fill={offer.isReading ? fill : null} onStart={handleOffer} onStop={() => stopFill.current?.abort()} onClose={() => setOffer(null)} />
     ) : (
     <DndContext
       sensors={sensors}
@@ -1107,6 +1137,9 @@ export default function App() {
         tabs={activeTabs}
         commands={commands()}
         searchesText={wantsText}
+        asksForText={preferences.pageText === null}
+        isReading={Boolean(fill?.isRunning)}
+        onOfferText={handleOfferText}
         onOpenLink={handleOpenLink}
         onShowTab={(tab) => showTab(tab).catch((e) => alert(`The tab was not opened. Chrome says: ${e.message}`))}
         onShowList={handleShowList}

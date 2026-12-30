@@ -20,8 +20,8 @@ const NAMES = { card: 'On the card', page: 'Only in the page', similar: 'Similar
 /** What can be found: { title, note, detail, url or icon, icons, run }. `other` is searched but not shown. */
 const entry = (item, other = '') => ({ ...item, search: { title: prepare(item.title), other: prepare(other) } })
 
-/** Search over everything. searchesText: also in the text of the pages. commands: [{ title, icon, run }]. Each `on…` gets what was chosen. */
-export default function Palette({ boards, boardId, lists, tabs, commands, searchesText, onOpenLink, onShowTab, onShowList, onSearchWeb, onClose }) {
+/** Search over everything. searchesText: also in the text of the pages. asksForText: offer that. commands: [{ title, icon, run }]. Each `on…` gets what was chosen. */
+export default function Palette({ boards, boardId, lists, tabs, commands, searchesText, asksForText, isReading, onOfferText, onOpenLink, onShowTab, onShowList, onSearchWeb, onClose }) {
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState(0)
   const [hasFilters, setHasFilters] = useState(false) // the row is open. Closed, it keeps what was chosen but does nothing
@@ -205,6 +205,16 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
           onDone={() => inputRef.current.focus()}
         />
       )}
+      {asksForText && (
+        <div className="palette-offer">
+          <p>
+            Search can also look inside your pages. Their text is saved on this computer only. This includes pages you are signed in to, and it is not encrypted.
+            Chrome asks for permission first.
+          </p>
+          <button className="btn btn--main" onClick={() => { onOfferText(true); inputRef.current.focus() }}>Turn on and read my links</button>
+          <button className="btn" onClick={() => { onOfferText(false); inputRef.current.focus() }}>No thanks</button>
+        </div>
+      )}
       <p className="palette-hint" role="status">{hint}</p>
       <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={listRef}>
         {shown.map((group) => (group.isNone ? (
@@ -246,7 +256,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
           {pages ? (
             <button aria-expanded={showsUnread && unread.length > 0} disabled={!unread.length} onClick={() => setShowsUnread(!showsUnread)}>
               {unread.length > 0 && <Icon name={showsUnread ? 'down' : 'right'} size={12} />}
-              {links.length - unread.length} of {count(links.length)} {typed ? 'searched' : 'can be searched'} in full
+              {links.length - unread.length} of {count(links.length)} {typed ? 'searched' : 'can be searched'} in full{isReading && '. Reading more, keep this tab open'}
             </button>
           ) : <p>Loading the text of your pages</p>}
           {showsUnread && unread.length > 0 && (
