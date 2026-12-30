@@ -13,7 +13,10 @@ const fold = (char) => {
   const lower = base.toLowerCase()
   return lower.length === 1 ? lower : base
 }
-const foldAll = (text) => Array.from({ length: text.length }, (_, i) => fold(text[i])).join('')
+export function foldAll(text) {
+  const lower = /[\u00c0-\u024f]/.test(text) ? '' : text.toLowerCase() // much faster, for whole pages
+  return lower.length === text.length ? lower : Array.from({ length: text.length }, (_, i) => fold(text[i])).join('')
+}
 
 /** The words of a text, also the parts of a name like GitHub. A part starts a word but does not end one. */
 export function prepare(text) {
@@ -77,13 +80,14 @@ function typos(query, word, most) {
   return count <= most ? { count, length: last.lastIndexOf(count) } : null
 }
 
-/** Best first: a whole word, the start of a word, inside a word, letters in order, one or two typos. */
-function matchWord(query, { text, words }) {
+/** Best first: a whole word, the start of a word, inside a word, and unless isExact, letters in order, one or two typos. */
+function matchWord(query, { text, words }, isExact) {
+  const at = text.indexOf(query)
+  if (at < 0 && isExact) return null
   const starts = words.filter((w) => w.text.startsWith(query))
   const whole = starts.find((w) => w.text.length === query.length)
   if (whole) return { score: whole.isPart ? WORD_START : WHOLE_WORD, hits: range(whole.start, query.length) }
   if (starts.length) return { score: WORD_START, hits: range(starts[0].start, query.length) }
-  const at = text.indexOf(query)
   if (at >= 0) return { score: INSIDE, hits: range(at, query.length) }
 
   const across = acrossWords(query, words)
@@ -109,23 +113,26 @@ export const queryWords = (query) => foldAll(query).split(/\s+/).filter(Boolean)
 
 /**
  * Every word of the query must be in the title or in the other texts.
- * Returns { score, hits }, with hits the positions in the title to mark, or null.
+ * In long texts, letters in order and typos match almost anything, so they only count in the title.
+ * Returns { score, hits, isExact }, with hits the positions in the title to mark, or null. isExact: every word is really there.
  */
 export function match(words, title, other) {
   let score = 0
+  let isExact = true
   const hits = []
   for (const word of words) {
     const inTitle = matchWord(word, title)
     const titleScore = inTitle ? inTitle.score + IN_TITLE : 0
-    const inOther = other && titleScore <= WHOLE_WORD ? matchWord(word, other) : null
+    const inOther = other && titleScore <= WHOLE_WORD ? matchWord(word, other, true) : null
     if (!inTitle && !inOther) return null
     score += Math.max(titleScore, inOther?.score ?? 0)
     if (inTitle) hits.push(...inTitle.hits)
+    if (!inOther && !title.text.includes(word)) isExact = false
   }
-  return { score: words.length ? score / words.length : 0, hits }
+  return { score: words.length ? score / words.length : 0, hits, isExact }
 }
 
-/** items: [{ title, other }], prepared. Returns [{ item, score, hits }], best first; equal ones keep their order. */
+/** items: [{ title, other }], prepared. Returns [{ item, score, hits, isExact }], best first; equal ones keep their order. */
 export function search(query, items, most = Infinity) {
   const words = queryWords(query)
   return items
