@@ -2,6 +2,7 @@
  * The text of saved pages, for the search. It stays on this computer: not in Notion, not in an export, not on a card.
  * One key for each address, so a link on two boards has one text, and moving it, an undo or a sync changes nothing.
  * { text, from, at }, with from 'tab' for one read in an open tab, { why, at } when it could not be read (see WHY in page.js), or both for a page with almost no text.
+ * tried: when a tab last tried it and did not get to see the page.
  */
 import { pageKey } from './helpers'
 import { loadSettings } from './storage'
@@ -22,8 +23,8 @@ export async function loadTexts(urls) {
 
 /** A page can be read when there is nothing yet, or when it did not work before. Not when the user removed its text. */
 export const lacksText = (record) => !record || Boolean(record.why && !['removed', 'long'].includes(record.why))
-/** What a download could not read, a tab may. Not when a tab was tried already, nor for a page that is gone, is no page, or may do something when it is opened. */
-export const mayReadInTab = (record) => Boolean(record && record.from !== 'tab' && ['little', 'signIn', 'refused', 'failed', 'private'].includes(record.why))
+/** What a download could not read, a tab may. Not when a tab saw the page already, nor for a page that is gone or is no page. After a try that did not see it, not for a day. */
+export const mayReadInTab = (record) => Boolean(record && record.from !== 'tab' && !(Math.abs(Date.now() - record.tried) < DAY_MS) && ['little', 'signIn', 'refused', 'failed', 'private'].includes(record.why))
 /** Those of these links that lack a text. */
 export async function withoutText(links) {
   const texts = await loadTexts(links.map((link) => link.url))
@@ -43,11 +44,22 @@ export async function saveText(url, record, { isAsked = false } = {}) {
     if (old?.why === 'removed' && !isAsked) return old
     if (old?.text && (!record.text || (record.why && !old.why) || (old.from === 'tab' && !old.why && record.from !== 'tab'))) return old
     if (old?.from === 'tab' && !record.text && record.from !== 'tab') return old // what a tab could not read, a download cannot either
-    const next = { ...record, at: Date.now() }
+    if (old?.why === 'noPage' && !record.text && record.from !== 'tab' && !isAsked) return old // else each run would download that file again
+    const next = { ...(old?.tried && !record.text && record.from !== 'tab' && { tried: old.tried }), ...record, at: Date.now() }
     await area().set({ [key]: next })
     return next
   })
 }
+
+/** A tab tried this page and did not see it. The reason stays, or is a better one. Gives what is stored then. */
+export const saveTry = (url, why) => navigator.locks.request(textKey(url), async () => {
+  const key = textKey(url)
+  const old = (await area().get([key]))[key]
+  if (!mayReadInTab(old) || (await loadSettings()).pageText !== true) return old
+  const next = { ...old, ...(why && { why }), tried: Date.now() }
+  await area().set({ [key]: next })
+  return next
+})
 
 export const removeText = (url) => navigator.locks.request(textKey(url), () => area().set({ [textKey(url)]: { why: 'removed', at: Date.now() } }))
 

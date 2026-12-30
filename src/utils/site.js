@@ -71,20 +71,21 @@ async function run(tab, func, args = []) {
 }
 
 /**
- * { site, title, plainTitle, text } of the page that is open in a tab, or undefined. wantsText: also its text, as textRecord gives it.
+ * { site, title, plainTitle, text, hasPassword } of the page that is open in a tab, or undefined. wantsText: also its text, as textRecord gives it.
  * Where you are signed in, a page can say less about itself than to a stranger. mayDownload: then ask as a stranger too.
  */
 export async function pageOfTab(tab, { mayDownload = false, wantsText = false } = {}) {
   if (tab.discarded) return undefined // Chrome put it to sleep, and the script would wait until someone opens it
   let site = detailsOf(await run(tab, readMeta), tab.url)
-  let text = wantsText ? { ...textRecord(await run(tab, readText, [tab.url]), tab.title), from: 'tab' } : undefined
+  const read = wantsText ? await run(tab, readText, [tab.url]) : undefined
+  let text = read && { ...textRecord(read, tab.title), from: 'tab' }
   const isPoor = (!site?.description && !site?.image) || (text && (!text.text || text.why))
   if (mayDownload && usesHttp(tab.url) && isPoor && (await canReadSites())) {
     const page = await pageOfLink(tab.url, wantsText)
     if (page.site) site = { ...page.site, ...site }
     if (page.text?.text && (!text?.text || (text.why && !page.text.why))) text = page.text // never instead of all that you can see
   }
-  return { site, title: titleOf(tab.title, site, tab.url), plainTitle: withoutCount(tab.title, tab.url), text }
+  return { site, title: titleOf(tab.title, site, tab.url), plainTitle: withoutCount(tab.title, tab.url), text, hasPassword: Boolean(read?.hasPassword) }
 }
 
 /** The first part of a response as text, in the encoding the page says it has. Many Thai pages are not UTF-8. */
@@ -186,8 +187,8 @@ function loaded(tabId, within) {
   })
 }
 
-/** The text of a link from the tab it was just opened in, or undefined when that tab went on to something else. */
-export async function textOfOpened({ id }, url, within = OPENS_WITHIN_MS) {
+/** The text of a link from the tab it was just opened in, or undefined when the page was not seen there. hasText: there is a good text already, and a page with a password field is not worth it, however long. */
+export async function textOfOpened({ id }, url, { within = OPENS_WITHIN_MS, hasText = false } = {}) {
   if (!(await canReadSites())) return undefined
   const before = await loaded(id, within)
   if (!before || !usesHttp(before.url)) return undefined
@@ -195,5 +196,7 @@ export async function textOfOpened({ id }, url, within = OPENS_WITHIN_MS) {
   const now = await chrome.tabs.get(id)
   if (now.url !== before.url || now.status !== 'complete') return undefined
   if (isSignIn(url, now.url)) return { why: 'signIn' }
-  return (await pageOfTab(now, { wantsText: true }))?.text
+  if (isMoved(url, now.url)) return { why: 'moved' }
+  const page = await pageOfTab(now, { wantsText: true })
+  return hasText && page?.hasPassword ? undefined : page?.text
 }

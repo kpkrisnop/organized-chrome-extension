@@ -11,6 +11,14 @@ check('missing and unknown settings get their default, and settings of a later v
   assert.deepEqual(settings, { ...DEFAULTS, size: 'large', showTabs: false, later: 'kept' })
 })
 
+check('a closed line of the top bar stays closed, and damaged values do not', () => {
+  const at = { board: 'b', at: 5 }
+  const stored = { offerNote: false, tabsNote: false, importedSince: [at] }
+  assert.deepEqual(withDefaults(stored), { ...DEFAULTS, ...stored })
+  assert.deepEqual(withDefaults({ offerNote: 0, tabsNote: 'no', importedSince: 'b' }), DEFAULTS)
+  assert.deepEqual(withDefaults({ importedSince: [null, 7, { board: 'b' }, { at: 5 }, at] }).importedSince, [at])
+})
+
 check('an open tab is found by its whole address, first in this window', () => {
   const tabs = [
     { id: 1, windowId: 1, url: 'https://example.com/' },

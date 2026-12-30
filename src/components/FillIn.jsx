@@ -5,14 +5,14 @@ const links = (n) => `${n} ${n === 1 ? 'link' : 'links'}`
 
 export const TABS_ABOUT = 'Some pages show their text only in a tab. Tabonize can open these links in background tabs, read them and close them. You are signed in there as usual, and they appear in your history.'
 
-/** The line in Settings that fills in old links. fill: { done, total, pictures, texts, isRunning, error } or null before the first run. details, text: what is turned on. */
-export default function FillIn({ fill: last, details, text, onStart, onReadInTabs, onStop }) {
+/** The line in Settings that fills in old links. fill: { done, total, pictures, texts, isRunning, error } or null before the first run. isElsewhere: another page of Tabonize reads. details, text: what is turned on. */
+export default function FillIn({ fill: last, isElsewhere, details, text, onStart, onReadInTabs, onStop }) {
   const fill = last?.inTabs ? null : last
   const inTabs = last?.inTabs ? last : null
   const [forTabs, setForTabs] = useState(0)
   const [missing, setMissing] = useState(null)
   const isRunning = Boolean(fill?.isRunning)
-  const isBusy = Boolean(last?.isRunning)
+  const isBusy = Boolean(last?.isRunning || isElsewhere)
   const wantsDetails = Boolean(details || !text) // with both off, the button turns the details on
   useEffect(() => {
     if (isBusy) return
@@ -30,7 +30,7 @@ export default function FillIn({ fill: last, details, text, onStart, onReadInTab
 
   const what = [wantsDetails && 'website details', text && 'page text'].filter(Boolean).join(' or ')
   const got = [wantsDetails && `${fill?.pictures} with a picture`, text && `${fill?.texts} with page text`].filter(Boolean).join(', ')
-  const about = isRunning
+  const about = isElsewhere ? 'Another page is reading your links. You can go on here when it is done.' : isRunning
     ? `Reading ${fill.done} of ${fill.total}. You can go on working, but keep this tab open.`
     : fill?.error ? `Stopped by an error. Chrome says: ${fill.error}`
       : fill?.done ? `${links(fill.done)} checked: ${got}.`
@@ -40,7 +40,7 @@ export default function FillIn({ fill: last, details, text, onStart, onReadInTab
   const tabsAbout = inTabs?.isRunning
     ? `Reading ${inTabs.done} of ${inTabs.total} in tabs. You can go on working, but keep this tab open.`
     : inTabs?.error ? `Stopped by an error. Chrome says: ${inTabs.error}`
-      : `${inTabs?.done ? `${links(inTabs.done)} opened: ${inTabs.texts} with page text. ` : ''}${forTabs ? `${links(forTabs)} could not be read by download. ${TABS_ABOUT}` : ''}`
+      : `${inTabs?.done ? `${links(inTabs.done)} checked: ${inTabs.texts} with page text. ` : ''}${forTabs ? `${links(forTabs)} could not be read by download. ${TABS_ABOUT}` : ''}`
 
   return (
     <>

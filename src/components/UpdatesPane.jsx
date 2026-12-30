@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { exportAllBoards } from '../utils/exportFile'
 import { fetchReleases, isNewer, REPO } from '../utils/updates'
 
-const installed = chrome.runtime.getManifest().version
+const installed = globalThis.chrome?.runtime?.getManifest?.().version ?? '' // npm run dev shows the page without an extension
 const FRESH = 10 * 60 * 1000
 let last = null // { releases, at }: opening this page again soon does not ask GitHub again
 

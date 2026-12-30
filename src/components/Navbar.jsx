@@ -22,6 +22,7 @@ const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'system' }
 export default function Navbar({
   theme, onTheme, boards, boardId, onSwitchBoard, onAddBoard, notion, onSync, onOpenSettings,
   sort, onSort, hasLists, isAllCollapsed, onToggleAll, settings, onSetting, onSearch, onNewLink, onNewList, onSaveWindow,
+  children, // the line in the middle
 }) {
   const { connection, status, progress } = notion
   const hint = syncHint(notion)
@@ -55,6 +56,7 @@ export default function Navbar({
           ]}
         />
       </div>
+      {children}
       <div className="navbar-actions">
         <button className="icon-btn" onClick={onSearch} title={`Search (${isMac ? '⌘K' : 'Ctrl+K'})`} aria-label="Search">
           <Icon name="search" />

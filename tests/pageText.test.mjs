@@ -1,7 +1,7 @@
 /* The text of a page, why it is missing, and where it is kept. The pages are made up. Run: npm test */
 import assert from 'node:assert/strict'
 import { isRisky, textRecord, whyOf } from '../src/utils/page'
-import { clearTexts, loadTexts, removeText, saveText, sizeOfTexts, sweepTexts, textKey } from '../src/utils/pageText'
+import { clearTexts, loadTexts, mayReadInTab, removeText, saveText, saveTry, sizeOfTexts, sweepTexts, textKey } from '../src/utils/pageText'
 import { readText } from '../src/utils/readText'
 import { deleteBoard, updateLists } from '../src/utils/storage'
 
@@ -10,7 +10,7 @@ const check = async (name, work) => { try { await work(); console.log('ok   ' + 
 
 /* ── A page that is not drawn ── */
 const el = (tagName, attributes = {}, ...children) => ({
-  nodeType: 1, tagName, getAttribute: (name) => attributes[name] ?? null,
+  nodeType: 1, tagName, querySelector(selector) { return pageOf(...this.childNodes).querySelector(selector) }, getAttribute: (name) => attributes[name] ?? null,
   childNodes: children.map((c) => (typeof c === 'string' ? { nodeType: 3, data: c } : c)),
   get textContent() { return children.map((c) => (typeof c === 'string' ? c : c.textContent)).join('') },
 })
@@ -38,8 +38,18 @@ await check('fields to sign in above a post do not make it a page to sign in', (
   const field = el('INPUT', { type: 'password' })
   assert.equal(read(field, el('P', {}, 'Welcome')).hasPassword, true)
   assert.equal(read(field, el('ARTICLE', {}, 'Short')).hasPassword, true)
-  assert.equal(read(field, el('ARTICLE', {}, 'We planted trees in the garden behind our house today')).hasPassword, false)
+  const long = 'We planted trees in the garden behind our house today. '.repeat(3)
+  assert.equal(read(field, el('ARTICLE', {}, long)).hasPassword, false)
+  assert.equal(read(field, el('DIV', { role: 'article' }, long)).hasPassword, false)
+  assert.equal(read(field, el('ARTICLE', {}, 'Short', el('SCRIPT', {}, long), el('BUTTON', {}, long))).hasPassword, true) // nobody sees that text
   assert.equal(read(field, el('DIV', { 'data-ad-preview': 'message' }, 'สวน')).hasPassword, false)
+})
+
+await check('an article that holds the password field is the page to sign in', () => {
+  const login = el('ARTICLE', {}, el('H1', {}, 'My account'), el('P', {}, 'Username or email address, remember me, lost your password? '.repeat(4)), el('FORM', {}, el('INPUT', { type: 'password' })))
+  assert.equal(read(login).hasPassword, true)
+  assert.deepEqual(textRecord(read(login), 'My account'), { why: 'signIn' })
+  assert.equal(read(login, el('ARTICLE', {}, 'Something that everyone can read. '.repeat(5))).hasPassword, false)
 })
 
 await check('a heading counts, also in the header of the page or in a button', () => {
@@ -120,6 +130,33 @@ await check('what you see in a tab is not replaced by what strangers see', async
   assert.equal((await textOf(url)).text, 'my private walrus')
   await saveText(url, { text: 'newer', from: 'tab' })
   assert.equal((await textOf(url)).text, 'newer')
+})
+
+await check('a try that did not see the page is offered again a day later, also after a new download', async () => {
+  const url = 'https://slow.example/1'
+  const may = async () => mayReadInTab((await loadTexts([url])).get(textKey(url)))
+  await saveText(url, { why: 'signIn' })
+  assert.equal(await may(), true)
+  await saveTry(url)
+  assert.equal((await textOf(url)).why, 'signIn')
+  assert.equal(await may(), false)
+  await saveText(url, { why: 'refused' })
+  assert.equal(await may(), false)
+  disk[textKey(url)].tried -= 25 * 3_600_000
+  assert.equal(await may(), true)
+  await saveText(url, { text: 'seen', from: 'tab' })
+  await saveTry(url)
+  assert.deepEqual(await textOf(url), { text: 'seen', from: 'tab' })
+})
+
+await check('a file is not tried again', async () => {
+  const url = 'https://file.example/1'
+  await saveText(url, { why: 'signIn' })
+  await saveTry(url, 'noPage')
+  await saveText(url, { why: 'signIn' })
+  const record = (await loadTexts([url])).get(textKey(url))
+  assert.equal(record.why, 'noPage')
+  assert.equal(mayReadInTab({ ...record, tried: 1 }), false)
 })
 
 await check('nothing is saved while the setting is off', async () => {

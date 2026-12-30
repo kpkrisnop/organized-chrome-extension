@@ -18,6 +18,9 @@ import ImportScreen from './components/ImportScreen'
 import Offer from './components/Offer'
 import UndoToast from './components/UndoToast'
 import OrderDialog from './components/OrderDialog'
+import TabsDialog from './components/TabsDialog'
+import TopNote from './components/TopNote'
+import useLinkCounts from './components/useLinkCounts'
 import SelectionBar from './components/SelectionBar'
 import Palette from './components/Palette'
 import LinkDialog from './components/LinkDialog'
@@ -41,6 +44,8 @@ import { syncBoard } from './utils/sync'
 import { fillIn, readInTabs } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
 import { titleOf, WHY } from './utils/page'
+import { onOtherReading, readAlone } from './utils/reading'
+import { noteOf } from './utils/topNote'
 import { lacksText, loadTexts, removeText, saveText, textKey, sweepTexts } from './utils/pageText'
 import { askToReadSites, canReadSites, loadPage, onSitePermission, pageOfTab, READ_BEFORE_CLOSE_MS, stopReadingSites, textOfOpened, titleOfOpenTab } from './utils/site'
 import { askToNameGroups, closeTabs, isBrowserPage, openGroup, openLink, reopen, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
@@ -302,6 +307,7 @@ export default function App() {
    */
   async function handleImport(imported) {
     const done = []
+    const finish = (result) => { noteImport(done.map((d) => d.id)); return result }
     const add = ({ id, name, lists }, isNew) => done.push({ id, name, links: countLinks(lists), isNew })
     try {
       const fresh = imported.filter((b) => !b.to)
@@ -314,11 +320,19 @@ export default function App() {
         if (to === boardRef.current) setUndoAction(null) // it belongs to the board as it was. The change shows, and that sends it
         else sync(to)
       }
-      return { done }
+      return finish({ done })
     } catch (e) {
       const missed = imported.filter((b) => !done.some((d) => (b.to ? d.id === b.to : d.isNew))).map((b) => `“${b.name}”`).join(', ')
-      return { done, error: `Not saved: ${missed}. The reason: ${e.message}` }
+      return finish({ done, error: `Not saved: ${missed}. The reason: ${e.message}` })
     }
+  }
+
+  /** The line about tabs in the top bar was closed. It may come back for the links of these boards, see topNote.js. */
+  async function noteImport(ids) {
+    try {
+      const { tabsNote, importedSince } = await loadSettings()
+      if (!tabsNote && ids.length) await updateSettings({ importedSince: [...importedSince.filter((i) => !ids.includes(i.board)), ...ids.map((board) => ({ board, at: Date.now() }))] })
+    } catch { /* the line stays closed */ }
   }
 
   /** On the welcome page: the first board fills the empty one that is open, and the others are new. */
@@ -332,6 +346,7 @@ export default function App() {
         isEmpty = !stored?.length // another tab can have filled it meanwhile
         return isEmpty ? first.lists : stored
       })
+      if (isEmpty) await noteImport([id])
       if (isEmpty && !(await loadConnection(id))) await handleRenameBoard(id, first.name.trim() || 'Imported links')
     } catch (e) {
       if (!isEmpty || !(await loadLists(id))?.length) return { done: [], error: `Chrome says: ${e.message}` }
@@ -423,9 +438,35 @@ export default function App() {
   }
 
   /* Details for links that were saved without them. It goes on when Settings is closed. */
-  const [fill, setFill] = useState(null) // { done, total, pictures, texts, inTabs, isRunning, error }
-  const [offer, setOffer] = useState(null) // { count, isReading }: the page after the welcome page
+  const [fill, setFill] = useState(null) // { done, total, pictures, sites, texts, full, inTabs, wantsText, isRunning, isStopping, error }
+  const [seenFill, setSeenFill] = useState(null) // the `fill` whose result was closed in the top bar
+  const [offer, setOffer] = useState(null) // { count, isReading, isLater }: the page after the welcome page, isLater when it is opened from the top bar
   const stopFill = useRef(null)
+  function stopReading() {
+    stopFill.current?.abort()
+    setFill((last) => (last?.isRunning ? { ...last, isStopping: true } : last)) // its tabs still have to close
+  }
+
+  const [isElsewhere, setIsElsewhere] = useState(false) // another page of Tabonize is reading
+  useEffect(() => onOtherReading(setIsElsewhere), [])
+
+  /* The line in the top bar. The count waits until the board is there, and rests while something is read. */
+  const [asksTabs, setAsksTabs] = useState(0) // how many links, while it is asked if they may open in tabs
+  const wasLoaded = useRef(false)
+  if (isLoaded) wasLoaded.current = true
+  const wantsCount = preferences.pageText === null ? preferences.offerNote : wantsText && (preferences.tabsNote || preferences.importedSince.length > 0)
+  const counts = useLinkCounts(wasLoaded.current && !fill?.isRunning && !isElsewhere && wantsCount, wantsText)
+  const note = useMemo(
+    () => noteOf({ fill, isSeen: seenFill === fill, isElsewhere, settings: preferences, mayRead: wantsText, counts }),
+    [fill, seenFill, isElsewhere, preferences, wantsText, counts],
+  )
+  const closeNote = useCallback(() => {
+    if (note?.kind === 'done') return setSeenFill(fill)
+    const changes = note?.kind === 'offer' ? { offerNote: false } : { tabsNote: false, importedSince: [] }
+    setPreferences((all) => ({ ...all, ...changes }))
+    updateSettings(changes).catch((e) => alert(`This setting was not saved. Chrome says: ${e.message}`))
+  }, [note, fill])
+
   async function handleFillIn() {
     const wants = { details: Boolean(shownSettings.siteDetails), text: wantsText }
     // Right after the click, so Chrome may ask.
@@ -450,34 +491,32 @@ export default function App() {
     if (await handleReading(['pageText'], isOn)) await readOldLinks({ details: shownSettings.siteDetails === true, text: true })
   }
 
-  async function readOldLinks(wants) {
-    if (fill?.isRunning) return
-    if (!(await canReadSites())) return
-    const stop = new AbortController()
-    stopFill.current = stop
-    try {
-      const changed = await fillIn({ wants, signal: stop.signal, onProgress: (now) => setFill({ ...now, isRunning: true }) })
-      for (const id of changed) if (id !== boardRef.current) syncSoon(id) // the open board notices by itself
-      setFill((last) => ({ ...last, isRunning: false }))
-    } catch (e) {
-      stop.abort()
-      setFill((last) => ({ ...last, isRunning: false, error: e.message }))
-    }
-  }
-
-  /** The links that a download could not read, in tabs behind this one. */
-  async function handleReadInTabs() {
+  /** Not when a page of Tabonize is reading already: that one goes on. kind: what stays the same in `fill`. work gets { signal, onProgress }. */
+  async function startReading(kind, work) {
     if (fill?.isRunning || !(await canReadSites())) return
     const stop = new AbortController()
-    stopFill.current = stop
-    try {
-      await readInTabs({ signal: stop.signal, onProgress: (now) => setFill({ ...now, inTabs: true, isRunning: true }) })
-      setFill((last) => ({ ...last, isRunning: false }))
-    } catch (e) {
-      stop.abort()
-      setFill((last) => ({ ...last, inTabs: true, isRunning: false, error: e.message }))
-    }
+    const show = (now) => setFill({ ...now, ...kind, isRunning: true, isStopping: stop.signal.aborted })
+    const isDone = await readAlone(async () => {
+      stopFill.current = stop
+      show({ done: 0, total: 0, pictures: 0, texts: 0 }) // at once: finding the links takes a moment
+      try {
+        await work({ signal: stop.signal, onProgress: show })
+        setFill((last) => ({ ...last, isRunning: false }))
+      } catch (e) {
+        stop.abort()
+        setFill((last) => ({ ...last, isRunning: false, error: e.message }))
+      }
+    })
+    if (!isDone) setOffer(null) // the top bar says that another page reads
   }
+
+  const readOldLinks = (wants) => startReading({ wantsText: wants.text }, async (options) => {
+    const changed = await fillIn({ wants, ...options })
+    for (const id of changed) if (id !== boardRef.current) syncSoon(id) // the open board notices by itself
+  })
+
+  /** The links that a download could not read, in tabs behind this one. */
+  const handleReadInTabs = () => startReading({ inTabs: true }, readInTabs)
 
   /** A setting of this computer. The theme has its own key, older than the others. */
   async function handleSetting(name, value) {
@@ -498,9 +537,10 @@ export default function App() {
   /** The text of a link that has none yet, or only a downloaded one, once the tab it was opened in shows the page. */
   async function readOpened(tab, url) {
     const old = (await loadTexts([url])).get(textKey(url))
-    if (!lacksText(old) && old.from === 'tab') return
-    const text = await textOfOpened(tab, url)
-    if (lacksText(old) || text?.text?.length > (old.text?.length ?? Infinity)) await saveText(url, text) // more than what a stranger sees
+    const hasText = !lacksText(old)
+    if (hasText && old.from === 'tab') return
+    const text = await textOfOpened(tab, url, { hasText })
+    if (!hasText || (!text?.why && text?.text?.length > (old.text?.length ?? Infinity))) await saveText(url, text) // more than what a stranger sees
   }
 
   function handleOpenLink(url) {
@@ -1024,7 +1064,7 @@ export default function App() {
     ) : isFirstRun ? (
       <ImportScreen onImport={handleFirstImport} onStartEmpty={handleStartEmpty} onConnect={() => { setOffer(null); showSettingsOf(boardId) }} />
     ) : offer ? (
-      <Offer count={offer.count} fill={offer.isReading ? fill : null} onStart={handleOffer} onStop={() => stopFill.current?.abort()} onClose={() => setOffer(null)} />
+      <Offer count={offer.count} isLater={offer.isLater} settings={preferences} fill={offer.isReading ? fill : null} onStart={handleOffer} onStop={stopReading} onClose={() => { setSeenFill(fill); setOffer(null) }} onBack={() => setOffer(null)} />
     ) : (
     <DndContext
       sensors={sensors}
@@ -1058,7 +1098,9 @@ export default function App() {
           onNewLink={handleNewLink}
           onNewList={() => handleNewList(lists[0]?.id ?? null)}
           onSaveWindow={handleSaveWindow}
-        />
+        >
+          <TopNote note={note} onSetUp={() => setOffer({ count: counts.links, isLater: true })} onReadInTabs={() => setAsksTabs(counts.forTabs.length)} onStop={stopReading} onClose={closeNote} />
+        </Navbar>
         <div className="main-layout">
           <Board
             key={boardId}
@@ -1148,6 +1190,8 @@ export default function App() {
       />
     )}
 
+    {asksTabs > 0 && <TabsDialog count={asksTabs} onRead={() => { setAsksTabs(0); handleReadInTabs() }} onCancel={() => setAsksTabs(0)} />}
+
     {isSearching && lists && (
       <Palette
         boards={boards}
@@ -1158,9 +1202,10 @@ export default function App() {
         searchesText={wantsText}
         asksForText={preferences.pageText === null}
         isReading={Boolean(fill?.isRunning)}
+        isElsewhere={isElsewhere}
         onOfferText={handleOfferText}
         onReadInTabs={handleReadInTabs}
-        onStopReading={() => stopFill.current?.abort()}
+        onStopReading={stopReading}
         onOpenLink={handleOpenLink}
         onShowTab={(tab) => showTab(tab).catch((e) => alert(`The tab was not opened. Chrome says: ${e.message}`))}
         onShowList={handleShowList}
@@ -1191,7 +1236,7 @@ export default function App() {
         onClose={closeSettings}
         boards={boards}
         progress={progress}
-        fillIn={{ fill, onStart: handleFillIn, onReadInTabs: handleReadInTabs, onStop: () => stopFill.current?.abort() }}
+        fillIn={{ fill, isElsewhere, onStart: handleFillIn, onReadInTabs: handleReadInTabs, onStop: stopReading }}
         onAddBoard={handleAddBoard}
         onRenameBoard={handleRenameBoard}
         onDeleteBoard={handleDeleteBoard}

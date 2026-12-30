@@ -146,6 +146,21 @@ KP then reported three more things from the same build:
 - The list of links that were not searched could not be scrolled, and it pushed the results away.
 - **Manual order** is shown next to a collection, like every other sort.
 
+## 11. A line in the top bar
+
+KP asked for it on 2026-12-30 and approved a mock. One quiet line in the middle of the top bar, the first of these that applies:
+
+1. **Reading 42 of 180** with a bar and **Stop**, for **Fill in saved links** and **Read in tabs**.
+2. **Done**, with how many more links are searched in full, or **Reading stopped**. It goes away after 6 seconds, which start when you look at the page.
+3. **Another page is reading your links**, when Tabonize is open twice. Only one page reads at a time.
+4. **Search can look inside your pages**, until page text is answered anywhere. **Set up** opens the page of step 6. Nothing is turned on from the bar.
+5. **180 more links could be searched in full**: those that a download could not read and a tab may. **Read in tabs** asks first.
+
+- Closing 4 or 5 hides that line for good on this computer. 5 comes back only when a later import or restore brings links that a download could not read.
+- Under 1100 px it is one button that opens the same line.
+- **Read in tabs** never closes a tab you went to. A link whose page did not show in its tab, such as one that was too slow, is offered again after a day.
+- One line fades into the next, and the bar is seen full before **Done**. With less motion in the system settings only the opacity changes.
+
 ## Next version, not in this one
 
 - **Semantic search** (KP, 2026-12-30): finds the same idea in other words, and an English page from a Thai query. Off by default, in a separate group **Related** labelled as guesses. It never changes "nothing found".

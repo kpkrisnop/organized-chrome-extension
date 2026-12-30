@@ -12,6 +12,11 @@ export function readText(url, page = document) {
 
   const href = page.defaultView?.location.href
 
+  // A website can have fields to sign in above something that everyone can read. An article that holds those fields is the page to sign in.
+  let hasPost = Boolean(page.querySelector(POST))
+  const PASSWORD = 'input[type="password"]'
+  const POST_LENGTH = 120 // less is almost no text, see page.js
+
   const lines = []
   let size = 0
   let line = ''
@@ -38,6 +43,7 @@ export function readText(url, page = document) {
     }
     const isLine = !INLINE.includes(tag)
     if (isLine) endLine()
+    const before = size
     const inside = {
       isContent: isContent || tag === 'ARTICLE' || tag === 'MAIN',
       isHead: isHead || (!isContent && (tag === 'HEADER' || role === 'banner')),
@@ -47,6 +53,7 @@ export function readText(url, page = document) {
     for (const child of node.shadowRoot?.childNodes ?? []) walk(child, inside)
     for (const child of node.childNodes) walk(child, inside)
     if (isLine) endLine()
+    if ((tag === 'ARTICLE' || role === 'article') && size - before > POST_LENGTH && !node.querySelector(PASSWORD)) hasPost = true
   }
 
   const { hostname, pathname, searchParams } = new URL(url)
@@ -65,7 +72,5 @@ export function readText(url, page = document) {
 
   if (page.body) walk(page.body)
   endLine()
-  // A website can have fields to sign in above something that everyone can read.
-  const hasPost = Boolean(page.querySelector(POST)) || [...page.querySelectorAll('article, [role="article"]')].some((post) => post.textContent.trim().length > 40)
-  return { text: lines.join('\n').slice(0, MOST), hasPassword: Boolean(page.querySelector('input[type="password"]')) && !hasPost, isPart: false, href }
+  return { text: lines.join('\n').slice(0, MOST), hasPassword: Boolean(page.querySelector(PASSWORD)) && !hasPost, isPart: false, href }
 }
