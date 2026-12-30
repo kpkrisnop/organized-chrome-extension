@@ -33,7 +33,7 @@ To replace a key, open it in **Settings > Notion keys**, paste the new token and
 
 The first five are needed for syncing. Tabonize adds the others by itself. If you have a column with one of those names but another type, Tabonize leaves it alone and does not sync that detail.
 
-Other columns are yours. Do not rename or retype these; the title column may have any name. In Notion, group a view by Collection and sort by Link Order to see the board as it is here.
+Other columns are yours. Do not rename the columns in this table or change their type. Only the title column may have any name. In Notion, group a view by Collection and sort by Link Order to see the board as it is here.
 
 ### Update from 2.0.0
 
@@ -52,9 +52,9 @@ The first computer that syncs gives its order of collections to the others. If t
 - **Undo** brings the same row back from the Notion trash, with your own columns.
 - **A full workspace:** edits are still sent. If more than half of the board was replaced, the old rows stay until there is room.
 - **Deleting** moves the row to the Notion trash, and trashing a row removes the link here.
-- **More than half of a board (and more than 10 links) removed at once:** Tabonize asks before it trashes the rows. The same the other way: if that many rows are gone from Notion, it asks before it removes the links here, and sends nothing until it is answered. Links that you keep get new rows; the old ones stay as they are, with your own columns.
+- **More than half of a board (and more than 10 links) removed at once:** Tabonize asks before it trashes the rows. The same the other way: if that many rows are gone from Notion, it asks before it removes the links here, and sends nothing until you answer. Links that you keep get new rows; the old ones stay as they are, with your own columns.
 - **Notion cannot be read, the database is in the trash, or every row is gone:** nothing is removed here. That includes the only link of a board: if it was removed on purpose, disconnect and connect again.
-- **Emptied Name, URL or Collection** in Notion is filled in again. An emptied Description is taken over.
+- **Emptied Name, URL or Collection** in Notion is filled in again. If you empty a Description there, the note here is emptied too.
 - **Import** into a connected board changes Notion too. The same link in the same collection keeps its row.
 
 ## Limits
@@ -65,5 +65,10 @@ The first computer that syncs gives its order of collections to the others. If t
 - A link over 2000 characters, or one other computers would refuse (`javascript:`, `data:`), is left empty in Notion. If the row had a link before, Notion keeps the old one.
 - A title over 2000 or a note over 50,000 characters is cut in Notion and on other computers.
 - A free Notion workspace with two or more members has a limited number of blocks, and each row is one.
-- A link can end up there twice, and none is lost, when the same link was changed in two places before they knew of each other: its row was removed while two computers gave it different names, or it was deleted here, edited on another computer, and then brought back with Undo, or the connection dropped while it was sent as a new row and its address was changed in Notion right after. Tabonize keeps both, because it cannot tell them from a link that you saved twice. **Settings > Boards > Find duplicate links** shows them when the address is the same.
+- A link can end up there twice when it was changed in two places before they knew of each other. No link is lost. It can happen when:
+  - its row was removed while two computers gave it different names
+  - it was deleted here, edited on another computer, and then brought back with Undo
+  - the connection dropped while it was sent as a new row, and its address was changed in Notion right after
+
+  Tabonize keeps both, because it cannot tell them from a link that you saved twice. **Settings > Boards > Find duplicate links** shows them when the address is the same.
 - The key is stored unencrypted in this browser profile and is sent only to api.notion.com.

@@ -267,7 +267,7 @@ function BoardFile({ board, isLast, onRestore, onDelete }) {
         <div className="settings-box settings-box--danger" role="alert">
           {connection
             ? `Delete "${board.name}" from this browser? The Notion database "${connection.name}" stays as it is. Changes that were not synced yet are lost.`
-            : `Delete "${board.name}"? It is not in Notion, so its ${links(board.links)} are gone for good. Export the board first if you want to keep them.`}
+            : `Delete "${board.name}"? It is not in Notion, so you lose its ${links(board.links)} for good. Export the board first if you want to keep them.`}
           <div className="settings-actions">
             <button className="btn btn--delete" onClick={() => onDelete(board.id)}>Delete board</button>
             <button className="btn" autoFocus onClick={() => setAsking(false)}>Cancel</button>

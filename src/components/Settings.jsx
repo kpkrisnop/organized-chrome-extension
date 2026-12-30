@@ -43,7 +43,7 @@ const ENTRIES = [
     options: LAYOUTS.map((name) => [name, nameOf(name)]),
   },
   {
-    topic: 'look', name: 'Card size', about: 'Width and text size of every card', setting: 'size',
+    topic: 'look', name: 'Card size', about: 'Width and text size of the cards', setting: 'size',
     options: SIZES.map((name) => [name, nameOf(name)]),
   },
   { topic: 'look', name: 'Show notes', about: 'In Cards and List. A link without a note shows the description from its website', setting: 'showNotes' },
