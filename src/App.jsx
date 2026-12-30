@@ -23,7 +23,7 @@ import LinkDialog from './components/LinkDialog'
 import useSystemTheme from './components/useSystemTheme'
 import Settings from './components/Settings'
 import SiteIcon, { GoogleIcons } from './components/SiteIcon'
-import { cardOfTab, generateId, isMac, knownColor, listOfTabs, makeCard } from './utils/helpers'
+import { cardOfTab, generateId, isMac, knownColor, listOfTabs, makeCard, usesHttp } from './utils/helpers'
 import {
   addBoards, connectionKey, deleteBoard, listsKey, loadActiveBoard, loadBoards, loadConnection, loadLists,
   loadSettings, loadCollapsed, loadLook, loadSort, loadStatus, loadTheme, onStorageChange, removeOldBackup, saveActiveBoard, saveTheme, SETTINGS_KEY, statusKey, THEME_KEY,
@@ -39,15 +39,17 @@ import { chooseOwnSort, chooseSort, MANUAL, SORTS, sortBoard, sortOf, withSort }
 import { syncBoard } from './utils/sync'
 import { fillIn } from './utils/fillIn'
 import { countLinks } from './utils/importPlan'
-import { titleOf } from './utils/page'
-import { askToReadSites, canReadSites, loadPage, onSitePermission, pageOfTab, stopReadingSites, titleOfOpenTab } from './utils/site'
+import { titleOf, WHY } from './utils/page'
+import { lacksText, removeText, saveText, sweepTexts } from './utils/pageText'
+import { askToReadSites, canReadSites, loadPage, onSitePermission, pageOfTab, READ_BEFORE_CLOSE_MS, stopReadingSites, textOfOpened, titleOfOpenTab } from './utils/site'
 import { askToNameGroups, closeTabs, isBrowserPage, openGroup, openLink, reopen, searchWeb, showTab, tabsOfWindow } from './utils/tabs'
 import './styles/global.css'
 
 const SYNC_DEBOUNCE_MS = 3_000
 const ASK_ABOVE = 15 // links to open at once
 const SYNC_EVERY_MS = 60_000
-const READ_BEFORE_CLOSE_MS = 3_000 // the website details of tabs that are closed after the save
+const SWEEP_AFTER_MS = 10_000
+const READS = ['siteDetails', 'pageText'] // the settings that read websites
 // The collections become one line when one of them is dragged, so their places are measured again.
 const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
 const AUTO_SCROLL = { layoutShiftCompensation: false } // Board does this, also where it cannot scroll
@@ -383,14 +385,33 @@ export default function App() {
     canReadSites().then(setMaySites)
     return onSitePermission(setMaySites)
   }, [])
-  const shownSettings = { ...preferences, siteDetails: preferences.siteDetails === true ? maySites : preferences.siteDetails }
+  const shownSettings = { ...preferences }
+  for (const name of READS) if (preferences[name] === true) shownSettings[name] = maySites
+  const wantsText = shownSettings.pageText === true
 
-  async function handleSiteDetails(isOn) {
+  // Texts of links that are gone. Not at once: the board comes first.
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const all = await Promise.all((await loadBoards()).map((b) => loadLists(b.id)))
+        await sweepTexts(all.flatMap((lists) => lists ?? []).flatMap((l) => l.cards).map((c) => c.url))
+      } catch { /* the next start tries again */ }
+    }, SWEEP_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
+  /** names: from READS. They share one permission, which goes when the last of them is turned off. Gives true when they are on. */
+  async function handleReading(names, isOn) {
     try {
-      const given = isOn ? await askToReadSites() : (await stopReadingSites(), false)
-      setMaySites(given)
-      setPreferences((all) => ({ ...all, siteDetails: given }))
-      await updateSettings({ siteDetails: given })
+      const others = READS.filter((name) => !names.includes(name) && preferences[name] === true)
+      const given = isOn && (await askToReadSites())
+      if (!isOn && !others.length) await stopReadingSites()
+      setMaySites(given || (!isOn && others.length > 0 && maySites))
+      const changes = Object.fromEntries(names.map((name) => [name, given]))
+      if (!maySites) for (const name of others) changes[name] = false // it was off on screen, and this permission is not for it
+      setPreferences((all) => ({ ...all, ...changes }))
+      await updateSettings(changes)
+      return given
     } catch (e) {
       alert(`This setting was not changed. Chrome says: ${e.message}`)
     }
@@ -400,12 +421,14 @@ export default function App() {
   const [fill, setFill] = useState(null) // { done, total, pictures, isRunning, error }
   const stopFill = useRef(null)
   async function handleFillIn() {
-    if (!shownSettings.siteDetails) await handleSiteDetails(true) // right after the click, so Chrome may ask
+    const wants = { details: Boolean(shownSettings.siteDetails), text: wantsText }
+    // Right after the click, so Chrome may ask.
+    if (!wants.details && !wants.text) wants.details = await handleReading(['siteDetails'], true)
     if (!(await canReadSites())) return
     const stop = new AbortController()
     stopFill.current = stop
     try {
-      const changed = await fillIn({ signal: stop.signal, onProgress: (now) => setFill({ ...now, isRunning: true }) })
+      const changed = await fillIn({ wants, signal: stop.signal, onProgress: (now) => setFill({ ...now, isRunning: true }) })
       for (const id of changed) if (id !== boardRef.current) syncSoon(id) // the open board notices by itself
       setFill((last) => ({ ...last, isRunning: false }))
     } catch (e) {
@@ -416,7 +439,7 @@ export default function App() {
 
   /** A setting of this computer. The theme has its own key, older than the others. */
   async function handleSetting(name, value) {
-    if (name === 'siteDetails') return handleSiteDetails(value)
+    if (READS.includes(name)) return handleReading([name], value)
     try {
       if (name === 'theme') {
         setTheme(value)
@@ -430,8 +453,15 @@ export default function App() {
     }
   }
 
+  /** The text of a link that has none yet, once the tab it was opened in shows the page. */
+  async function readOpened(tab, url) {
+    if (await lacksText(url)) await saveText(url, await textOfOpened(tab, url))
+  }
+
   function handleOpenLink(url) {
-    openLink(url, preferences).catch((e) => alert(`The link was not opened. Chrome says: ${e.message}`))
+    openLink(url, preferences)
+      .then((tab) => { if (tab && wantsText) readOpened(tab, url).catch(() => {}) })
+      .catch((e) => alert(`The link was not opened. Chrome says: ${e.message}`))
   }
 
   /** Shows a collection of any board, unfolded. */
@@ -566,14 +596,17 @@ export default function App() {
   async function fillSite(id, { id: cardId, url, title: host, customTitle }, tab) {
     const needsTitle = !tab && host && customTitle === host
     const openTitle = needsTitle && (await titleOfOpenTab(url).catch(() => ''))
-    const open = shownSettings.siteDetails && tab && (await pageOfTab(tab, { mayDownload: true }).catch(() => undefined))
-    const page = open?.site ? open : shownSettings.siteDetails ? await loadPage(url) : undefined
+    const wantsPage = shownSettings.siteDetails || wantsText
+    const open = wantsPage && tab && (await pageOfTab(tab, { mayDownload: true, wantsText }).catch(() => undefined))
+    const page = open?.site || open?.text?.text ? open : wantsPage ? await loadPage(url, { wantsText }) : undefined
+    if (page?.text) await saveText(url, page.text).catch(() => {}) // the link is there all the same
+    const site = shownSettings.siteDetails ? page?.site : undefined
     const better = titleOf(needsTitle ? openTitle || page?.title : customTitle, page?.site, url)
     const title = (needsTitle || tab) && better !== customTitle && better
-    if (!page?.site && !title) return
+    if (!site && !title) return
     const edit = (lists) => {
       const named = title ? nameCard(cardId, url, customTitle, title)(lists) : lists
-      return page?.site ? addSite(cardId, url, page.site)(named) : named
+      return site ? addSite(cardId, url, site)(named) : named
     }
     if (boardRef.current === id) commit(edit)
     else updateLists(id, (stored) => edit(stored ?? [])).catch(() => {}) // another board is open by now
@@ -667,6 +700,20 @@ export default function App() {
 
   const handleCardStar = (card) => commit(starCard(card.id, !card.starred))
 
+  async function handleReadAgain(url) {
+    setUndoAction({ message: 'Reading the page' })
+    const page = await loadPage(url, { wantsText: true, isFresh: true })
+    const read = page?.text
+    await saveText(url, read, { isAsked: Boolean(read?.text) })
+    setUndoAction({ message: read?.text ? 'The page was read again' : `The page was not read. ${WHY[read?.why] ?? WHY.failed}` })
+  }
+
+  async function handleRemoveText(url) {
+    await removeText(url)
+    setUndoAction({ message: 'Page text removed' })
+  }
+  const notDone = (e) => alert(`This was not saved. Chrome says: ${e.message}`)
+
   const cardMenu = (card, listId) => [
     { label: 'Edit', icon: 'edit', onSelect: () => setLink({ listId, card, focus: 'title' }) },
     { label: card.starred ? 'Remove from favourites' : 'Add to favourites', icon: 'star', onSelect: () => handleCardStar(card) },
@@ -675,6 +722,11 @@ export default function App() {
       label: 'Move to', icon: 'move',
       items: lists.filter((l) => l.id !== listId).map((l) => ({ label: l.title, icon: 'list', onSelect: () => handleCardMove(card, l.id) })),
     }] : []),
+    ...(wantsText && usesHttp(card.url) ? [
+      null,
+      { label: 'Read page again', icon: 'sync', onSelect: () => handleReadAgain(card.url).catch(notDone) },
+      { label: 'Remove page text', icon: 'close', onSelect: () => handleRemoveText(card.url).catch(notDone) },
+    ] : []),
     null,
     { label: 'Delete', icon: 'trash', isDanger: true, onSelect: () => handleCardDelete(listId, card.id) },
   ]
@@ -1069,7 +1121,7 @@ export default function App() {
         boardId={boardId}
         lists={lists}
         settings={shownSettings}
-        onSiteDetails={handleSiteDetails}
+        onSiteDetails={(isOn) => handleReading(['siteDetails'], isOn)}
         onSave={handleSaveLink}
         onClose={() => setLink(null)}
       />

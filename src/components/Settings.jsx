@@ -11,6 +11,7 @@ import KeysPane from './KeysPane'
 import SaveToControl from './SaveToControl'
 import SettingControl from './SettingControl'
 import FillIn from './FillIn'
+import SavedText from './SavedText'
 import Icon from './Icon'
 
 const COMMAND = isMac ? '⌘' : 'Ctrl'
@@ -57,7 +58,9 @@ const ENTRIES = [
   { topic: 'links', name: 'Toolbar button saves to', about: 'You can still choose another place each time', setting: 'saveTo', isPlace: true },
   { topic: 'links', name: 'Close tabs after saving a window', about: 'Text you typed in those pages can be lost. Pinned tabs stay open, and Undo opens the others again', setting: 'closeSavedTabs' },
   { topic: 'links', name: 'Website details', about: 'Read the name, description, picture, author and date of a website when you add a link. Chrome asks for permission first', setting: 'siteDetails' },
-  { topic: 'links', name: 'Fill in details of saved links', about: 'Read the website details of links that have none', isFillIn: true },
+  { topic: 'links', name: 'Search in page text', about: 'Saves the text of your pages on this computer, so search can find them. This includes pages you are signed in to, and it is not encrypted. It is never sent to Notion or anywhere else', setting: 'pageText' },
+  { topic: 'links', name: 'Saved page text', about: 'See how much is saved, or delete it', isSavedText: true },
+  { topic: 'links', name: 'Fill in saved links', about: 'Read the website details and the page text of links that have none', isFillIn: true },
   { topic: 'shortcuts', name: 'Search', about: 'Links on all boards, open tabs, collections and commands', keys: [COMMAND, 'K'] },
   { topic: 'shortcuts', name: 'Search with one key', about: 'When you are not typing', keys: ['/'] },
   { topic: 'shortcuts', name: 'Settings', about: 'Opens this window', keys: [COMMAND, ','] },
@@ -180,8 +183,9 @@ export default function Settings({ view, onView, onClose, values, onChange, boar
               <p className="settings-about">{topic.about}</p>
               {view.topic === 'boards' && overview && <BoardsPane overview={overview} progress={progress} view={view} onView={onView} {...actions} />}
               {view.topic === 'keys' && overview && <KeysPane overview={overview} view={view} onView={onView} onSync={actions.onSync} />}
-              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane || entry.run || entry.isFillIn)).map((entry) => (entry.isFillIn
-                ? <FillIn key={entry.name} {...fillIn} />
+              {ENTRIES.filter((entry) => entry.topic === view.topic && (entry.setting || entry.keys || entry.pane || entry.run || entry.isFillIn || entry.isSavedText)).map((entry) => (entry.isFillIn
+                ? <FillIn key={entry.name} {...fillIn} details={values.siteDetails === true} text={values.pageText === true} />
+                : entry.isSavedText ? <SavedText key={entry.name} isOn={values.pageText === true} isReading={Boolean(fillIn.fill?.isRunning)} />
                 : <Row key={entry.name} entry={entry}>{control(entry)}</Row>
               ))}
             </>

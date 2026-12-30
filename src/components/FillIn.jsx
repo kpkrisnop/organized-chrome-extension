@@ -1,26 +1,34 @@
 import { useEffect, useState } from 'react'
-import { linksWithoutDetails } from '../utils/fillIn'
+import { linksToFill } from '../utils/fillIn'
 
 const links = (n) => `${n} ${n === 1 ? 'link' : 'links'}`
 
-/** The line in Settings that fills in old links. fill: { done, total, pictures, isRunning, error } or null before the first run. */
-export default function FillIn({ fill, onStart, onStop }) {
+/** The line in Settings that fills in old links. fill: { done, total, pictures, texts, isRunning, error } or null before the first run. details, text: what is turned on. */
+export default function FillIn({ fill, details, text, onStart, onStop }) {
   const [missing, setMissing] = useState(null)
   const isRunning = Boolean(fill?.isRunning)
-  useEffect(() => { if (!isRunning) linksWithoutDetails().then((all) => setMissing(all.length)) }, [isRunning])
+  const wantsDetails = Boolean(details || !text) // with both off, the button turns the details on
+  useEffect(() => {
+    if (isRunning) return
+    let isCurrent = true
+    linksToFill({ details: wantsDetails, text }).then((all) => { if (isCurrent) setMissing(all.length) })
+    return () => { isCurrent = false }
+  }, [isRunning, wantsDetails, text])
 
+  const what = [wantsDetails && 'website details', text && 'page text'].filter(Boolean).join(' or ')
+  const got = [wantsDetails && `${fill?.pictures} with a picture`, text && `${fill?.texts} with page text`].filter(Boolean).join(', ')
   const about = isRunning
     ? `Reading ${fill.done} of ${fill.total}. You can go on working, but keep this tab open.`
     : fill?.error ? `Stopped by an error. Chrome says: ${fill.error}`
-      : fill ? `${links(fill.done)} read: ${fill.pictures} with a picture. The others show their icon.`
-        : missing === 0 ? 'No links are missing website details'
-          : `${missing === null ? 'Links' : links(missing)} without website details, on all boards. Tabonize reads the page in its open tab, or downloads it without your cookies.`
+      : fill?.done ? `${links(fill.done)} read: ${got}.`
+        : missing === 0 ? `No links are missing ${what}`
+          : `${missing === null ? 'Links' : links(missing)} without ${what}, on all boards. Tabonize reads the page in its open tab, or downloads it without your cookies.`
 
   return (
     <div className="settings-row settings-row--tall">
       <div className="fill-in">
         <div>
-          <b>Fill in details of saved links</b>
+          <b>Fill in saved links</b>
           <small role="status">{about}</small>
         </div>
         {isRunning

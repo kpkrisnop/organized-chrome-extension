@@ -7,6 +7,10 @@ import { findOpenTab } from './tabs'
 export const ALL_SITES = { origins: ['https://*/*', 'http://*/*'] }
 const MAX_BYTES = 4 * 1024 * 1024
 const MAX_MS = 10_000
+const KNOWN_MS = 60_000 // how long a page with its text is remembered
+export const READ_BEFORE_CLOSE_MS = 3_000 // for tabs that are closed after the save
+const OPENS_WITHIN_MS = 60_000
+const DRAWN_AFTER_MS = 2_500 // many pages are only filled in after they have loaded
 
 const hasPermissions = () => typeof chrome !== 'undefined' && !!chrome.permissions
 export const canReadSites = async () => hasPermissions() && chrome.permissions.contains(ALL_SITES)
@@ -135,13 +139,11 @@ async function pageOfLink(url, wantsText) {
 
 const known = new Map() // address: promise, so the dialog and the save after it read a page once
 
-/** The details of a link, or undefined. */
-export const loadSite = async (url) => (await loadPage(url))?.site
-
-/** { site, title, text } of a link, or undefined. Never fails: without them a link is just as good. */
-export function loadPage(url, wantsText = false) {
+/** { site, title, text } of a link, or undefined. Never fails: without them a link is just as good. isFresh: read it again. */
+export function loadPage(url, { wantsText = false, isFresh = false } = {}) {
   if (!usesHttp(url)) return Promise.resolve(undefined)
   const key = `${wantsText} ${url}`
+  if (isFresh) known.delete(key)
   if (!known.has(key)) {
     known.set(key, (async () => {
       if (!(await canReadSites())) return undefined
@@ -149,9 +151,40 @@ export function loadPage(url, wantsText = false) {
       const open = tab && (await pageOfTab(tab, { mayDownload: true, wantsText }).catch(() => undefined))
       return open?.site || open?.text?.text ? open : await pageOfLink(url, wantsText)
     })().catch(() => undefined).then((page) => {
-      if (!page?.site || wantsText) known.delete(key) // the next time it may work, and a text is long
+      if (!page?.site) known.delete(key) // the next time it may work
+      else if (wantsText) setTimeout(() => known.delete(key), KNOWN_MS) // a text is long
       return page
     }))
   }
   return known.get(key)
+}
+
+/** Waits until a tab has loaded. Gives the tab, or undefined when it was closed or took too long. */
+function loaded(tabId) {
+  return new Promise((resolve) => {
+    const done = (tab) => {
+      clearTimeout(timer)
+      chrome.tabs.onUpdated.removeListener(onUpdated)
+      chrome.tabs.onRemoved.removeListener(onRemoved)
+      resolve(tab)
+    }
+    const onUpdated = (id, { status }, tab) => { if (id === tabId && status === 'complete') done(tab) }
+    const onRemoved = (id) => { if (id === tabId) done(undefined) }
+    const timer = setTimeout(done, OPENS_WITHIN_MS)
+    chrome.tabs.onUpdated.addListener(onUpdated)
+    chrome.tabs.onRemoved.addListener(onRemoved)
+    chrome.tabs.get(tabId).then((tab) => { if (tab.status === 'complete' && usesHttp(tab.url)) done(tab) }, () => done(undefined))
+  })
+}
+
+/** The text of a link from the tab it was just opened in, or undefined when that tab went on to something else. */
+export async function textOfOpened({ id }, url) {
+  if (!(await canReadSites())) return undefined
+  const before = await loaded(id)
+  if (!before || !usesHttp(before.url)) return undefined
+  await new Promise((resolve) => { setTimeout(resolve, DRAWN_AFTER_MS) })
+  const now = await chrome.tabs.get(id)
+  if (now.url !== before.url || now.status !== 'complete') return undefined
+  if (isSignIn(url, now.url)) return { why: 'signIn' }
+  return (await pageOfTab(now, { wantsText: true }))?.text
 }

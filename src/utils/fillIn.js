@@ -1,27 +1,28 @@
-/* Reads the website details of links that were saved without them, on all boards. */
+/* Reads the website details and the page text of links that were saved without them, on all boards. */
 import { addSite } from './boardEdits'
 import { usesHttp } from './helpers'
-import { loadSite } from './site'
+import { saveText, withoutText } from './pageText'
+import { loadPage } from './site'
 import { loadBoards, loadLists, updateLists } from './storage'
 
 const AT_ONCE = 3
 const SAVE_EVERY = 8 // each save writes the whole board
 
-/** [{ boardId, id, url }] */
-export async function linksWithoutDetails() {
-  const all = await Promise.all((await loadBoards()).map(async ({ id: boardId }) =>
-    ((await loadLists(boardId)) ?? []).flatMap((l) => l.cards).filter((c) => !c.site && usesHttp(c.url)).map(({ id, url }) => ({ boardId, id, url }))))
-  return all.flat()
+/** wants: { details, text }. Gives [{ boardId, id, url, needsSite }] */
+export async function linksToFill(wants) {
+  const all = (await Promise.all((await loadBoards()).map(async ({ id: boardId }) =>
+    ((await loadLists(boardId)) ?? []).flatMap((l) => l.cards).filter((c) => usesHttp(c.url)).map(({ id, url, site }) => ({ boardId, id, url, needsSite: wants.details && !site }))))).flat()
+  const lacking = new Set(wants.text ? await withoutText(all) : [])
+  return all.filter((link) => link.needsSite || lacking.has(link))
 }
 
-/** onProgress({ done, total, pictures }) after each link. Stops soon after the signal; what was read by then is kept. Returns the ids of the boards that changed. */
-export async function fillIn({ signal, onProgress }) {
-  const queue = await linksWithoutDetails()
+/** onProgress({ done, total, pictures, texts }) after each link. Stops soon after the signal; what was read by then is kept. Returns the ids of the boards that changed. */
+export async function fillIn({ wants, signal, onProgress }) {
+  const queue = await linksToFill(wants)
   const total = queue.length
   const changed = new Set()
   let found = []
-  let done = 0
-  let pictures = 0
+  const count = { done: 0, pictures: 0, texts: 0 }
   const save = async () => {
     const ready = Map.groupBy(found, (f) => f.boardId)
     found = []
@@ -30,14 +31,19 @@ export async function fillIn({ signal, onProgress }) {
       changed.add(boardId)
     }
   }
-  onProgress({ done, total, pictures })
+  onProgress({ ...count, total })
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     while (queue.length && !signal.aborted) {
-      const link = queue.shift()
-      const site = await loadSite(link.url)
-      if (site) found.push({ ...link, site })
-      if (site?.image) pictures++
-      onProgress({ done: ++done, total, pictures })
+      const { needsSite, ...link } = queue.shift()
+      const page = await loadPage(link.url, { wantsText: wants.text })
+      if (page?.text) {
+        const kept = await saveText(link.url, page.text)
+        if (kept?.text) count.texts++
+      }
+      if (needsSite && page?.site) found.push({ ...link, site: page.site })
+      if (needsSite && page?.site?.image) count.pictures++
+      count.done++
+      onProgress({ ...count, total })
       if (found.length >= SAVE_EVERY) await save()
     }
   }))

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isSamePage, toUrl } from '../utils/helpers'
-import { loadSite } from '../utils/site'
+import { loadPage } from '../utils/site'
 import Dialog from './Dialog'
 import SitePreview from './SitePreview'
 import useAllBoards from './useAllBoards'
@@ -37,8 +37,8 @@ export default function LinkDialog({ link, boards, boardId, lists, settings, onS
     if (!settings.siteDetails || !/[^\s.]\.[^\s.]/.test(url)) return
     let isCurrent = true
     const timer = setTimeout(async () => {
-      const found = await loadSite(toUrl(url))
-      if (isCurrent) setSite(found)
+      const page = await loadPage(toUrl(url), { wantsText: settings.pageText === true }) // the save after it needs the text
+      if (isCurrent) setSite(page?.site)
     }, READ_AFTER_MS)
     return () => { isCurrent = false; clearTimeout(timer) }
   }, [url, settings.siteDetails]) // eslint-disable-line react-hooks/exhaustive-deps

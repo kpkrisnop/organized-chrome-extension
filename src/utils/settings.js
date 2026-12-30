@@ -22,13 +22,14 @@ const VALUES = {
   openIn: OPEN_IN,
   switchToOpenTab: [true, false],
   siteDetails: [true, false, null], // null: not asked yet
+  pageText: [true, false, null], // the same
 }
 
 export const DEFAULTS = {
   layout: 'compact', size: 'medium', showNotes: true, showPictures: true, showTabs: true, askBeforeOrder: true, googleIcons: true, tabsOf: 'all',
   newLinksAt: 'bottom', closeSavedTabs: false,
   saveTo: null, // where the toolbar button saves: { boardId, listId, title }, or null for the place used last
-  openIn: 'new', switchToOpenTab: true, siteDetails: null,
+  openIn: 'new', switchToOpenTab: true, siteDetails: null, pageText: null,
 }
 
 /** What is missing, or was written by a version that knows other values, gets its default. */
