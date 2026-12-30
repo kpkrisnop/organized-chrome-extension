@@ -49,6 +49,7 @@ check('a page to sign in is not the page that was asked for', () => {
   assert.ok(isMoved('https://a.example/old/post', 'https://www.a.example/'))
   assert.ok(!isMoved('https://a.example/index.html', 'https://a.example/'))
   assert.ok(!isMoved('https://short.example/x', 'https://a.example/'))
+  assert.ok(!isMoved('https://a.example/x', 'https://a.example/#/x')) // some apps show every page there
   assert.ok(!isSignIn('https://a.example/login', 'https://a.example/login/'))
   assert.ok(!isSignIn('https://a.example/x', 'https://a.example/blogin-tips'))
 })

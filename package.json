@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/helpers.test.mjs && node tests/importFile.test.mjs && node tests/importPlan.test.mjs && esbuild tests/exportFile.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && node tests/boardEdits.test.mjs && node tests/settings.test.mjs && node tests/sort.test.mjs && node tests/look.test.mjs && node tests/updates.test.mjs && node tests/page.test.mjs && esbuild tests/pageText.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && node tests/fuzzy.test.mjs && node tests/pageSearch.test.mjs && node tests/filters.test.mjs && node tests/duplicates.test.mjs && esbuild tests/sync.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module"
+    "test": "node tests/helpers.test.mjs && node tests/importFile.test.mjs && node tests/importPlan.test.mjs && esbuild tests/exportFile.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && node tests/boardEdits.test.mjs && node tests/settings.test.mjs && node tests/topNote.test.mjs && node tests/sort.test.mjs && node tests/look.test.mjs && node tests/updates.test.mjs && node tests/page.test.mjs && esbuild tests/pageText.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && node tests/fuzzy.test.mjs && node tests/pageSearch.test.mjs && node tests/filters.test.mjs && node tests/duplicates.test.mjs && esbuild tests/sync.test.mjs --bundle --platform=node --format=esm --log-level=warning | node --input-type=module"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

@@ -6,9 +6,9 @@ const CHOICES = [
   ['pageText', 'Search in page text', 'Saves the text of your pages on this computer. This includes pages you are signed in to, and it is not encrypted. It is never sent to Notion or anywhere else'],
 ]
 
-/** The page after the welcome page: what Tabonize can read. count: the links on the new boards. fill: as FillIn gets it. onStart gets the names of what is on. */
-export default function Offer({ count, fill, onStart, onStop, onClose }) {
-  const [on, setOn] = useState({ siteDetails: true, pageText: true })
+/** The page after the welcome page: what Tabonize can read. count: the links on the new boards. fill: as FillIn gets it. onStart gets the names of what is on. isLater: opened from the board, where onBack goes without an answer. settings: an earlier no to one of them stays. */
+export default function Offer({ count, isLater, settings, fill, onStart, onStop, onClose, onBack }) {
+  const [on, setOn] = useState({ siteDetails: settings.siteDetails !== false, pageText: settings.pageText !== false })
   const [isAsking, setIsAsking] = useState(false)
   const chosen = Object.keys(on).filter((name) => on[name])
 
@@ -37,7 +37,7 @@ export default function Offer({ count, fill, onStart, onStop, onClose }) {
   return (
     <div className="import-screen">
       <div className="offer">
-        <h2>{count ? `${links(count)} imported` : 'Your board is ready'}</h2>
+        <h2>{isLater ? 'Search inside your pages' : count ? `${links(count)} imported` : 'Your board is ready'}</h2>
         <p>Tabonize can read the pages behind your links, so you can find a link by anything its page says.</p>
         <div>
           {CHOICES.map(([name, title, about]) => (
@@ -54,9 +54,10 @@ export default function Offer({ count, fill, onStart, onStop, onClose }) {
             disabled={!chosen.length || isAsking}
             onClick={() => { setIsAsking(true); onStart(chosen).finally(() => setIsAsking(false)) }}
           >
-            {count ? `Turn on and read ${links(count)}` : 'Turn on'}
+            {count && (on.pageText || !isLater) ? `Turn on and read ${links(count)}` : 'Turn on'}
           </button>
-          <button className="btn" disabled={isAsking} onClick={() => onStart([])}>Not now</button>
+          <button className="btn" disabled={isAsking} onClick={() => onStart([])}>{isLater ? 'No thanks' : 'Not now'}</button>
+          {isLater && <button className="btn" disabled={isAsking} onClick={onBack}>Back to my board</button>}
         </div>
         <p>You can change this in Settings, under Links and tabs.</p>
       </div>

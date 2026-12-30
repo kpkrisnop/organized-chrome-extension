@@ -29,6 +29,7 @@ const PATHS = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   move: 'M5 12h14M13 6l6 6-6 6',
   window: 'M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01',
+  page: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
   board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   key: 'M8 15a4 4 0 114-4M11 12l9 9M17 18l2-2',
   keyboard: 'M3 7h18v10H3zM8 14h8M7 10h.01M11 10h.01M15 10h.01',

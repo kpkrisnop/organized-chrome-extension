@@ -22,7 +22,7 @@ const NAMES = { card: 'On the card', page: 'Only in the page', similar: 'Similar
 const entry = (item, other = '') => ({ ...item, search: { title: prepare(item.title), other: prepare(other) } })
 
 /** Search over everything. searchesText: also in the text of the pages. asksForText: offer that. commands: [{ title, icon, run }]. Each `on…` gets what was chosen. */
-export default function Palette({ boards, boardId, lists, tabs, commands, searchesText, asksForText, isReading, onOfferText, onReadInTabs, onStopReading, onOpenLink, onShowTab, onShowList, onSearchWeb, onClose }) {
+export default function Palette({ boards, boardId, lists, tabs, commands, searchesText, asksForText, isReading, isElsewhere, onOfferText, onReadInTabs, onStopReading, onOpenLink, onShowTab, onShowList, onSearchWeb, onClose }) {
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState(0)
   const [hasFilters, setHasFilters] = useState(false) // the row is open. Closed, it keeps what was chosen but does nothing
@@ -85,7 +85,7 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
     const page = pages.get(textKey(item.url))
     return page && !page.why ? [] : [{ item, why: page ? WHY[page.why] ?? WHY.failed : /^https?:/i.test(item.url) ? 'Not read yet' : WHY.notPage }]
   }) : []), [links, pages])
-  const forTabs = useMemo(() => new Set(unread.map(({ item }) => item.url).filter((url) => mayReadInTab(pages?.get(textKey(url))) && !isRisky(url)).map(textKey)).size, [unread, pages])
+  const hasForTabs = useMemo(() => unread.some(({ item: { url } }) => mayReadInTab(pages?.get(textKey(url))) && !isRisky(url)), [unread, pages])
   const regex = useRegex(usesRegex ? query : '', links) // a space at the end counts in a regex
 
   const shown = useMemo(() => {
@@ -258,10 +258,10 @@ export default function Palette({ boards, boardId, lists, tabs, commands, search
           {pages ? (
             <button aria-expanded={showsUnread && unread.length > 0} disabled={!unread.length} onMouseDown={(e) => e.preventDefault()} onClick={() => setShowsUnread(!showsUnread)}>
               {unread.length > 0 && <Icon name={showsUnread ? 'down' : 'right'} size={12} />}
-              {links.length - unread.length} of {count(links.length)} {typed ? 'searched' : 'can be searched'} in full{isReading && '. Reading more, keep this tab open'}
+              {links.length - unread.length} of {count(links.length)} {typed ? 'searched' : 'can be searched'} in full{isReading ? '. Reading more, keep this tab open' : isElsewhere && '. Another page is reading more'}
             </button>
           ) : <p>Loading the text of your pages</p>}
-          {showsUnread && (isReading || forTabs > 0) && (
+          {showsUnread && (isReading || (hasForTabs && !isElsewhere)) && (
             <div className="palette-in-tabs">
               {isReading ? (
                 <><p>Reading your pages.</p><button className="btn" onClick={onStopReading}>Stop</button></>

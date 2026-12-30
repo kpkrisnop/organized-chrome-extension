@@ -46,6 +46,7 @@ export const WHY = {
   failed: 'It could not be reached',
   private: 'It is on a private network',
   notPage: 'It is not a web page',
+  noPage: 'No page opened in the tab. It may be a file',
   skipped: 'It may sign you out or change something',
   little: 'Almost no text was found on it',
   long: 'It is very long, so only its first part is saved',
@@ -93,6 +94,6 @@ export function isSignIn(asked, came) {
 export function isMoved(asked, came) {
   try {
     const [from, to] = [new URL(asked), new URL(came)]
-    return hostOf(asked) === hostOf(came) && to.pathname === '/' && !to.search && !/^\/((index|home|default)\b[^/]*)?$/i.test(from.pathname)
+    return hostOf(asked) === hostOf(came) && to.pathname === '/' && !to.search && !/^#[/!]/.test(to.hash) && !/^\/((index|home|default)\b[^/]*)?$/i.test(from.pathname)
   } catch { return false }
 }
