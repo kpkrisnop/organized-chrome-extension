@@ -6,6 +6,8 @@ import Card from './Card'
 import Icon from './Icon'
 import Menu from './Menu'
 import SiteIcon from './SiteIcon'
+import { lookOf } from '../utils/look'
+import { LAYOUTS, nameOf, SIZES } from '../utils/settings'
 import { SORTS, sortOf } from '../utils/sort'
 import { COLORS, addedAt, isMac, knownColor, makeCard, showDay } from '../utils/helpers'
 
@@ -15,7 +17,7 @@ const TOGGLE_HINT = `Collapse or expand. ${isMac ? 'Option' : 'Alt'}-click for a
 
 /** isLine: only the header, while a collection is dragged. showsDate: { list, cards }, when they are sorted by it. */
 export default function List({
-  list, settings, showsDate, sort, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onSort, onDelete,
+  list, settings, look, showsDate, sort, isLine, isCollapsed, isNew, onInsertBefore, onToggle, onExpand, onRename, onColor, onOpenAll, onMove, onSort, onLook, onDelete,
   onCardAdd, onCardOpen, onCardStar, cardMenu, selected, onSelect,
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -66,10 +68,11 @@ export default function List({
     style.minHeight = isCardDrag && !isLine ? `${element.current.offsetHeight}px` : ''
   })
 
+  const { layout, size } = lookOf(settings, look, list.id)
   const show = {
-    note: settings.showNotes && ['cards', 'list'].includes(settings.layout),
-    picture: settings.showPictures && ['cards', 'gallery'].includes(settings.layout),
-    tile: settings.layout === 'gallery',
+    note: settings.showNotes && ['cards', 'list'].includes(layout),
+    picture: settings.showPictures && ['cards', 'gallery'].includes(layout),
+    tile: layout === 'gallery',
   }
   const isShort = isLine || isCollapsed
   const ownSort = sort.own[list.id]
@@ -78,6 +81,13 @@ export default function List({
     null,
     ...Object.entries(SORTS.cards).map(([how, label]) => ({ label, checked: ownSort === how, onSelect: () => onSort(list.id, how) })),
   ]
+  const ownLook = look.own[list.id] ?? {}
+  const lookItems = (part, values) => [
+    { label: `Same as the board: ${nameOf(settings[part])}`, checked: !ownLook[part], onSelect: () => onLook(list.id, part, null) },
+    null,
+    ...values.map((value) => ({ label: nameOf(value), checked: ownLook[part] === value, onSelect: () => onLook(list.id, part, value) })),
+  ]
+  const lookNames = ['layout', 'size'].filter((part) => ownLook[part] && ownLook[part] !== settings[part]).map((part) => nameOf(ownLook[part]))
   const toggle = (e) => onToggle(list.id, { all: e.altKey })
 
   /* ── Title editing ── */
@@ -123,6 +133,8 @@ export default function List({
       id={`list-${list.id}`}
       style={style}
       data-color={knownColor(list.color)}
+      data-layout={layout}
+      data-size={size}
       className={`list${isShort ? ' list--short' : ''}${isOver || isWaiting ? ' list--over' : ''}${isDragging ? ' list--dragging' : ''}`}
     >
       {onInsertBefore && (
@@ -156,6 +168,7 @@ export default function List({
             <span className="list-count">{list.cards.length}</span>
             {showsDate.list && addedAt(list) > 0 && <span className="list-date">added {showDay(addedAt(list))}</span>}
             {sortOf(sort, list.id) !== sort.cards && <span className="list-date">{SORTS.cards[ownSort]}</span>}
+            {lookNames.length > 0 && <span className="list-date">{lookNames.join(', ')}</span>}
             {isShort && (
               <span className="list-peek">
                 {list.cards.slice(0, PEEK).map((card) => (
@@ -175,6 +188,8 @@ export default function List({
             { label: 'Move to top', icon: 'top', onSelect: () => onMove(list.id, 'top') },
             { label: 'Move to bottom', icon: 'bottom', onSelect: () => onMove(list.id, 'bottom') },
             { label: 'Sort links', icon: 'sort', items: sortItems },
+            { label: 'Layout', icon: 'look', items: lookItems('layout', LAYOUTS) },
+            { label: 'Size', icon: 'expand', items: lookItems('size', SIZES) },
             { colors: COLORS, value: knownColor(list.color), onSelect: (color) => onColor(list.id, color) },
             null,
             { label: 'Delete', icon: 'trash', isDanger: true, onSelect: () => onDelete(list.id) },
@@ -183,7 +198,7 @@ export default function List({
       </div>
 
       {/* Cards */}
-      {!isShort && <SortableContext items={cardIds} strategy={settings.layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
+      {!isShort && <SortableContext items={cardIds} strategy={layout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
         <div ref={setDroppableRef} className="list-cards">
           {list.cards.map((card) => (
             <Card

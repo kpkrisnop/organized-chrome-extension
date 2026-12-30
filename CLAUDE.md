@@ -72,7 +72,7 @@ Full rules for users in [docs/notion.md](docs/notion.md), reasons in [docs/adr/0
 - A setting gets its line in `ENTRIES` (`Settings.jsx`) in the step that makes it work. With `setting` (and `options` for a choice) it gets its control by itself, also in the search results.
 - `organized_settings` holds what was changed from the defaults in `src/utils/settings.js`; read it through `loadSettings` or `withDefaults`. `organized_theme` is `light`, `dark` or `system`; `loadTheme` stores `system` for a new user and `light` for one from before 2.2.0 who never chose; `localStorage` has a copy that `public/theme.js` reads before the first paint. Both show at once in every open tab.
 - `organized_view:<board>` holds the collapsed collections and the sort (`sort.js`). `sort.own` has the collections that do not follow the board: read it through `sortOf`. A `manual` in there only lasts until the board gets another sort for its links (`chooseSort`). `lists` in `App.jsx` is always the manual order; `shownLists` is what you see. Moving something sorted by hand goes through `changeOrder`: it asks (`askBeforeOrder`), then the order on screen becomes the manual one. It is not part of the board, so it never starts a sync. A colour is part of the board (`list.color`, a name from `COLORS`), but not in Notion.
-- Card layout and size are `data-layout` and `data-size` on the board, and CSS variables (`--card-*`). Compact and Medium are the look of 1.1.0.
+- Card layout and size are `data-layout` and `data-size` on each collection, never on the board, and CSS variables (`--card-*`). `look.own` in `organized_view:<board>` has the collections that do not follow the board: read it through `lookOf` (`look.js`). Compact and Medium are the look of 1.1.0.
 
 ## Development Commands
 

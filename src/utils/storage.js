@@ -1,5 +1,6 @@
 import { generateId } from './helpers'
 import { freeName } from './importPlan'
+import { withLook } from './look'
 import { withDefaults } from './settings'
 import { withSort } from './sort'
 
@@ -131,6 +132,12 @@ export const loadSort = async (boardId) => withSort((await read(viewKey(boardId)
 export const updateSort = (boardId, change) =>
   navigator.locks.request(`organized-view:${boardId}`, async () =>
     store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), sort: change(await loadSort(boardId)) } }))
+
+/** { own }: the layout and size of single collections, see look.js. */
+export const loadLook = async (boardId) => withLook((await read(viewKey(boardId)))?.look)
+export const updateLook = (boardId, change) =>
+  navigator.locks.request(`organized-view:${boardId}`, async () =>
+    store({ [viewKey(boardId)]: { ...(await read(viewKey(boardId))), look: change(await loadLook(boardId)) } }))
 
 /* ── Notion ── */
 

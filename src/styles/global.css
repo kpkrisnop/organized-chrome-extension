@@ -194,14 +194,11 @@ input { font-family: inherit; }
   padding: 20px;
   overflow-x: hidden;
   overflow-y: auto;
-  --card-width: 220px;
-  --card-text: 13px;
-  --card-space: 8px;
-  --card-icon: 16px;
 }
 
-.board[data-size="small"] { --card-width: 170px; --card-text: 12px; --card-space: 5px; --card-icon: 14px; }
-.board[data-size="large"] { --card-width: 290px; --card-text: 15px; --card-space: 12px; --card-icon: 20px; }
+.list { --card-width: 220px; --card-text: 13px; --card-space: 8px; --card-icon: 16px; } /* medium */
+.list[data-size="small"] { --card-width: 170px; --card-text: 12px; --card-space: 5px; --card-icon: 14px; }
+.list[data-size="large"] { --card-width: 290px; --card-text: 15px; --card-space: 12px; --card-icon: 20px; }
 
 @media (max-width: 640px) { .board { padding: 12px; } }
 
