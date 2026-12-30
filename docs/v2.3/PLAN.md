@@ -22,7 +22,7 @@ No AI and no server. Page text stays on this computer.
 - [x] 6. Offer it on the welcome page
 - [x] 7. Code check
 - [x] 8. Language check (done with humanizer; only KP can start unslop, so that part is open)
-- [ ] 9. Release 2.3.0
+- [x] 9. Release 2.3.0 (upgrade from 2.2.0 tested on 2026-12-30; KP publishes it)
 
 ## Who does what
 
