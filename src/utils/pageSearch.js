@@ -8,6 +8,7 @@ const SHARED_BY = 3 // pages of one website with the same line: a menu, a cookie
 const SHORT_LINE = 200
 const MOST_PLACES = 30 // of one word in one page. Only the order of the results depends on it
 const NEAR = 300
+const GOOD = 80 // for each word: whole words within some 50 letters. It cannot get much better, so the rest is not tried
 const BEFORE = 60
 const PASSAGE = 220
 
@@ -28,14 +29,20 @@ export const tidy = (text) => text.replace(/[\u00ad\u200b\u2060\ufeff]/g, '').no
 const wordsOf = (query) => [...new Set(queryWords(tidy(query)))]
 
 // Thai and Chinese have no spaces, so there every place can be a whole word.
-const isLetter = (char) => char !== undefined && /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u.test(char)
+function isLetter(text, at) {
+  const code = text.charCodeAt(at) // NaN outside the text
+  if (code < 128) return (code > 96 && code < 123) || (code > 47 && code < 58) // the text is in small letters. This runs very often
+  return code >= 128 && !(code >= 0x0e00 && code < 0x0e80) && /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u.test(text[at])
+}
 
 /** Where a word is: [{ at, weight }], 3 for a whole word, 2 for the start of one, 1 for inside. */
 function places(low, word) {
   const found = []
+  const startsOpen = !isLetter(word, 0)
+  const endsOpen = !isLetter(word, word.length - 1)
   for (let at = low.indexOf(word); at >= 0 && found.length < MOST_PLACES; at = low.indexOf(word, at + word.length)) {
-    const starts = !isLetter(word[0]) || !isLetter(low[at - 1])
-    const ends = !isLetter(word.at(-1)) || !isLetter(low[at + word.length])
+    const starts = startsOpen || !isLetter(low, at - 1)
+    const ends = endsOpen || !isLetter(low, at + word.length)
     found.push({ at, weight: starts ? (ends ? 3 : 2) : 1 })
   }
   return found
@@ -49,10 +56,14 @@ function bestPlace(all) {
     let score = 0
     for (const some of all) {
       let nearest = -Infinity
-      for (const place of some) nearest = Math.max(nearest, place.weight * 30 - Math.min(NEAR, Math.abs(place.at - at)) / 5)
+      for (const place of some) {
+        const worth = place.weight * 30 - Math.min(NEAR, Math.abs(place.at - at)) / 5
+        if (worth > nearest) nearest = worth
+      }
       score += nearest
     }
     if (score > best.score) best = { at, score }
+    if (score >= GOOD * all.length) break
   }
   return { at: best.at, score: best.score / all.length }
 }
